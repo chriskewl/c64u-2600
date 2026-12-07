@@ -1,0 +1,71 @@
+# C64U 2600 Loader
+
+Runs Atari 2600 games on the **Commodore 64 Ultimate (C64U)**: each 2600 ROM
+is translated ahead of time into native 6502 code for the C64, and a runtime
+recreates the 2600's graphics by racing the C64's raster beam with the C64U's
+turbo CPU.
+
+by Chris Kewl - <https://chriskewl.com>
+
+> Status: in development. The first test game runs on real C64U hardware with
+> a clean, stable picture; speed work is in progress. Sound, collisions, bank
+> switching, the disk loader menu and the desktop converter are still to come.
+
+## How it works
+
+1. **Translate** (`tools/recomp.py`): every 2600 instruction becomes C64 code
+   with a label for its 2600 address. Reads and writes to the 2600's TIA
+   (graphics) and RIOT (timer, inputs) chips become runtime calls. The 2600
+   stack and JSR/RTS are emulated in 2600 RAM, with a hash table mapping
+   return addresses to code. 2600 CPU cycles are counted statically per block
+   so every graphics write lands at the right pixel.
+2. **Render** (`src/render.asm`): each 2600 scanline's graphics writes are
+   collected, fingerprinted, and only redrawn when the line changed since the
+   last frame. Lines are composed into a 160-pixel picture table.
+3. **Display** (`src/main.asm`): a raster interrupt draws the picture by
+   changing the border color in step with the beam, two dots per 2600 pixel.
+   Start-up calibration times the real drawing code against the raster, and
+   the per-line sync tunes itself every frame, so the picture stays straight
+   regardless of the turbo CPU's exact timing.
+
+Colors map from the 2600 NTSC palette to the C64's 16 by CIE Lab distance
+(`tools/palette.py`), with a fallback shade when two 2600 colors would land
+on the same C64 color.
+
+## Converting a game
+
+Needs `python3` and the [ACME](https://sourceforge.net/projects/acme-crossass/)
+assembler.
+
+```
+./build.sh path/to/game.a26 mygame [games/mygame]
+```
+
+This writes `out/mygame.prg` and `out/mygame.cfg`. Put both on the C64U; the
+`.cfg` switches on the C64U turbo registers while the game runs. Currently
+only plain 4K ROMs are supported.
+
+## Testing
+
+`test/` holds a 2600 reference model (`ref2600.py` + `tia.py`, matched against
+Stella) and a C64 simulator with C64U turbo and raster-interrupt behavior
+(`c64sim.py`, needs the VICE C64 ROMs; set `C64ROMS` if they aren't in
+`/usr/share/vice/C64`).
+
+```
+test/check.sh path/to/game.a26 mygame [games/mygame]   # pixel check vs the reference
+python3 test/c64run.py build/mygame 20000000           # run the .prg in the simulator
+```
+
+`probe/timing_probe.asm` is a small C64U timing test used while tuning the
+beam racing.
+
+## Layout
+
+| Folder | What's in it |
+|---|---|
+| `src/` | the C64 program: display and start-up, runtime, renderer, tables |
+| `tools/` | the translator, palette conversion, C64U config template |
+| `test/` | reference model, pixel check, profilers, C64 simulator |
+| `games/` | per-game code-address lists (no ROMs) |
+| `probe/` | hardware timing probe |

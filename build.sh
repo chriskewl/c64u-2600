@@ -1,0 +1,26 @@
+#!/bin/sh
+# C64U 2600 Loader - convert one 4K Atari 2600 ROM into a C64U program.
+# by Chris Kewl
+#
+# usage: ./build.sh ROM NAME [GAMEDIR]
+#   ROM      the 2600 ROM image (.a26/.bin, 4K)
+#   NAME     output name: writes out/NAME.prg and out/NAME.cfg
+#   GAMEDIR  optional folder with extra.txt (extra code entry points) and
+#            rts.txt (extra return/jump-table targets), e.g. games/qb
+# needs: python3, acme
+set -e
+ROM="$1"; NAME="$2"; GAMEDIR="$3"
+[ -n "$ROM" ] && [ -n "$NAME" ] || { echo "usage: $0 ROM NAME [GAMEDIR]"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+B="$HERE/build/$NAME"
+mkdir -p "$B" "$HERE/out"
+cp "$HERE"/src/*.asm "$B/"
+cp "$ROM" "$B/game.rom"
+EXTRA=""
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && EXTRA="$EXTRA --extra $GAMEDIR/extra.txt"
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
+python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA --topline 32
+(cd "$B" && acme -l game.lbl main.asm)
+cp "$B/game.prg" "$HERE/out/$NAME.prg"
+cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"
+echo "built out/$NAME.prg and out/$NAME.cfg"

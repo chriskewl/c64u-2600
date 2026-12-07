@@ -1,0 +1,1525 @@
+; C64U 2600 LOADER - single-game test build
+; by Chris Kewl
+;
+; Memory on the C64U while a game runs ($01 = $35: RAM everywhere but I/O):
+;   $0002-$007f runtime + renderer variables, $0080-$00ff 2600 RAM
+;   $0200-$07ff renderer buffers          $0810-$0fff this program
+;   $1000-$1fff 2600 ROM (mirror)         $2000-$20ff nibble table, $2100+ variables
+;   $3000-$7fff runtime, renderer, game   $e000-$efff line-drawing code (built at start)
+;   $8000-$cfff picture: 80 columns x 192 rows (2 pixels per byte)
+;   $f000-$ffff 2600 ROM (vectors patched)
+; The 2600 ROM for $f000 travels in the file at $9000 and is moved at start.
+;
+; Keys: joystick in port 2, F1 = game reset, F3 = game select,
+;       <- or RUN/STOP+RESTORE = quit (resets the C64).
+
+        !cpu 6502
+        !to "game.prg", cbm
+IMG     = $8000
+DRAW    = $e000
+WAITK   = $2b00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
+NIB     = $2000
+ROMTMP  = $9000
+TABTMP  = $a000          ; renderer tables, stored after the ROM copy
+TOP     = 56
+LINES   = 192
+BORDER  = 0
+COLS    = 80
+TESTFRAMES = 40          ; VICE test mode stops after this many frames
+
+; program variables (absolute: the runtime clears zero page)
+        * = $2100
+cpl     !byte 0
+maxl    !byte 0
+turbo   !byte 0
+oldturbo !byte 0
+period  !word 0
+offset  !byte 126
+mode    !byte 0
+tailv   !byte 1
+fvec    !word f0
+fine    !byte 0
+wchg    !byte 0
+ftries  !byte 0
+lcur    !byte 0
+tail    !byte 1
+tailsum !byte 0
+den     !word 0
+base    !byte 0
+rem     !word 0
+err     !word 0
+ssum    !word 0
+rr      !word 0
+rpad    !byte 0
+padn    !byte 0
+colhi   !byte 0
+ysave   !byte 0
+xsave   !byte 0
+lo      !word 0
+hi      !word 0
+mid     !word 0
+na      !word 0
+th      !byte 0
+tl      !byte 0
+a0      !byte 0
+a1      !byte 0
+a2      !byte 0
+d0      !byte 0
+d1      !byte 0
+r0      !byte 0
+r1      !byte 0
+tgt     !byte 0
+frames  !byte 0
+hbeat   !byte 0
+frames2 !word 0
+sv19    !byte 0
+svdc    !byte 0
+svdd    !byte 0
+spur    !word 0
+rcount  !word 0
+enl     !byte 0
+enh     !byte 0
+exl     !byte 0
+exh     !byte 0
+ex19    !byte 0
+lastpc  !word 0
+tlines  !byte 0
+joy     !byte 0
+eptr    = $fb            ; emit pointer (only used before the game starts)
+
+        * = $0801
+        !word basend, 10
+        !byte $9e
+        !text "2061"
+        !byte 0
+basend  !word 0
+
+; ------------------------------------------------------------------
+start   sei
+        cld
+        ldx #$ff
+        txs
+        lda #$93
+        jsr $ffd2
+        ldx #0
+-       lda t_title,x
+        beq +
+        jsr $ffd2
+        inx
+        bne -
++       sei                      ; the KERNAL (JiffyDOS) printing turns IRQs back on
+        lda #$7f                 ; silence CIA1 IRQs and CIA2 NMIs, acknowledge
+        sta $dc0d
+        sta $dd0d
+        lda $dc0d
+        lda $dd0d
+        lda #0                   ; no VIC interrupts, acknowledge any pending
+        sta $d01a
+        lda #$ff
+        sta $d019
+        ; video standard: highest raster line
+        lda #0
+        sta maxl
+        lda #2                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step2
+        ldy #>m_step2
+        jsr dtext
+        pla
+        sta $01
+
+-       lda $d011
+        bpl -
+--      lda $d012
+        cmp maxl
+        bcc +
+        sta maxl
++       lda $d011
+        bmi --
+        lda maxl
+        ldx #63
+        cmp #$30
+        bcs +
+        ldx #65
+        cmp #$06
+        bcs +
+        ldx #64
++       stx cpl
+
+        lda #5                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step5
+        ldy #>m_step5
+        jsr dtext
+        pla
+        sta $01
+
+        lda $d031                ; turbo registers there? ($ff without them, as SIDAmp checks)
+        sta oldturbo
+        sta tlines               ; (shown on the info screen)
+        cmp #$ff
+        beq +
+        lda #1
+        sta turbo
++
+        lda #6                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step6
+        ldy #>m_step6
+        jsr dtext
+        pla
+        sta $01
+
+        ; move the 2600 ROM copy to $f000 and patch the vectors
+        lda #$36                 ; BASIC out: the tables at $a000 are RAM
+        sta $01
+        ldx #0
+-
+!for .p, 0, 15 {
+        lda ROMTMP + .p * 256, x
+        sta $f000 + .p * 256, x
+}
+        inx
+        bne -
+-
+!for .p, 0, 5 {
+        lda TABTMP + .p * 256, x   ; renderer tables -> $e800
+        sta $e800 + .p * 256, x
+}
+        inx
+        bne -
+        lda #$35                 ; RAM under BASIC and KERNAL, I/O on
+        sta $01
+        lda #7                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step7
+        ldy #>m_step7
+        jsr dtext
+        pla
+        sta $01
+
+        lda #<nmi
+        sta $fffa
+        lda #>nmi
+        sta $fffb
+        lda #<irq
+        sta $fffe
+        lda #>irq
+        sta $ffff
+        lda #3                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step3
+        ldy #>m_step3
+        jsr dtext
+        pla
+        sta $01
+
+        ; picture: black
+        lda #0
+        sta eptr
+        lda #>IMG
+        sta eptr+1
+        ldy #0
+        tya
+-       sta (eptr),y
+        iny
+        bne -
+        inc eptr+1
+        ldx eptr+1
+        cpx #$d0
+        bne -
+        lda #4                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step4
+        ldy #>m_step4
+        jsr dtext
+        pla
+        sta $01
+
+        lda #$7f                 ; CIA interrupts off
+        sta $dc0d
+        sta $dd0d
+        lda $dc0d
+        lda $dd0d
+        lda #0
+        sta $d015                ; no sprites
+        sta $d01a
+        lda #$0b                 ; display off: everything is border color
+        sta $d011
+        lda #8                   ; DIAG: orange = display off reached
+        sta $d020
+
+        lda turbo
+        bne +
+        jmp skipturbo
++       lda #$8f                 ; fastest speed, badline timing off (display is off now)
+        sta $d031
+        jsr calib
+        lda period+1             ; under 1000 cycles a line: the speed did not go up
+        cmp #>1000
+        bcs +
+        lda #0
+        sta turbo
+        lda oldturbo
+        sta $d031
+        jmp skipturbo
++
+        lda #14                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step14
+        ldy #>m_step14
+        jsr dtext
+        pla
+        sta $01
+
+        jsr makenib
+        jsr build
+        jsr calib2               ; time the real drawing code, rebuild (twice)
+        jsr build
+        jsr calib2
+        jsr build
+        lda #13                 ; DIAG: step marker
+        sta $d020
+        lda $01                  ; DIAG: show the step on screen (needs I/O on)
+        pha
+        ldx #2
+        lda #<m_step13
+        ldy #>m_step13
+        jsr dtext
+        pla
+        sta $01
+
+        lda #TOP-4               ; raster interrupt a few lines before the picture
+        sta $d012
+        lda #$0b
+        sta $d011
+        lda #1
+        sta $d019
+        sta $d01a
+skipturbo
++       jsr showinfo             ; DIAG 9: turbo + line length on screen for 2 s
+        jsr rt_init
+        lda #1                   ; DIAG: white = game starting
+        sta $d020
+        lda turbo
+        beq +
+        cli
+        jmp game_reset
++       lda #<brkcatch           ; VICE test: catch a crash
+        sta $fffe
+        lda #>brkcatch
+        sta $ffff
+        jmp game_reset
+
+brkcatch                         ; save the stack page at $0e00, SP at $0f80, halt
+        tsx
+        stx $0f80
+        ldx #0
+-       lda $0100,x
+        sta $0e00,x
+        inx
+        bne -
+-       jmp -
+
+t_title !pet 13, "c64u 2600 loader - test build 24", 13, 0
+ramtest_lo !byte $00, $ff, $00, $00, $ff
+ramtest_hi !byte $80, $9f, $a0, $c0, $cf
+ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
+        jmp ramfail
+
+; ------------------------------------------------------------------
+; frame_hook: called by the renderer at each new 2600 frame
+frame_hook
+        inc frames2
+        bne +
+        inc frames2+1
++       lda turbo
+        bne +
+        inc frames
+        lda frames
+        cmp #TESTFRAMES
+        bcc +
+test_done                        ; test mode (no turbo): stop, exit VICE if possible
+        lda #0
+        sta $d7ff                ; VICE debug cartridge: exit
+-       jmp -
++       rts
+t_img   !text "IMG"
+
+; ------------------------------------------------------------------
+; raster interrupt: race the beam for 192 lines, then read the inputs
+irq     pha
+        txa
+        pha
+        tya
+        pha
+        cld
+        tsx                      ; DIAG: where the game was (PCL/PCH on the stack)
+        lda $0105,x
+        sta lastpc
+        lda $0106,x
+        sta lastpc+1
+        lda $d019                ; raster interrupt? (bit 0)
+        sta sv19
+        and #1
+        bne irq_r
+        lda $dc0d                ; DIAG: not the raster - note and clear every source
+        sta svdc
+        lda $dd0d
+        sta svdd
+        lda #$ff
+        sta $d019
+        inc spur
+        bne +
+        inc spur+1
++       pla
+        tay
+        pla
+        tax
+        pla
+        rti
+irq_r   jsr rdl              ; DIAG 15: raster line at entry
+        sta enl
+        lda $d011
+        sta enh
+        inc rcount
+        bne +
+        inc rcount+1
++
+        lda #1
+        sta $d019
+-       jsr rdl                  ; wait for the first line (stable reads)
+        cmp #TOP
+        bne -
+        sta lcur
+        ldy #0
+lineB   lda mode                 ; 4  (mode 1 = follow raster, 2 = count cycles)
+        bne lineC                ; 3 taken in mode 2
+        lda lcur                 ; mode 1: wait for the next raster line,
+pl      cmp $d012                ; checking every 6 cycles (unrolled)
+        bne pe0
+        cmp $d012
+        bne pe1
+        cmp $d012
+        bne pe2
+        cmp $d012
+        bne pe3
+        cmp $d012
+        bne pe4
+        cmp $d012
+        bne pe5
+        cmp $d012
+        bne pe6
+        cmp $d012
+        beq pl                   ; 7 cycles back to the top
+        lda #7                   ; changed on the last check (1 cycle quicker)
+        jmp pc
+pe0     lda #0                   ; every exit takes the same time
+        jmp pc
+pe1     lda #1
+        jmp pc
+pe2     lda #2
+        jmp pc
+pe3     lda #3
+        jmp pc
+pe4     lda #4
+        jmp pc
+pe5     lda #5
+        jmp pc
+pe6     lda #6
+        jmp pc
+pc      sta WAITK,y              ; which check saw the change (phase)
+        inc lcur
+        jmp (fvec)               ; fine delay 0-5 cycles, tuned each frame
+lineC   ldx offset               ; 4 + 8*offset - 1
+-       bit $02
+        dex
+        bne -
+        jsr DRAW                 ; 6 + pixels + 8 + padding + 6
+        ldx tailv                ; 4 + 8*tail - 1  (tailv = 1 in mode 1)
+-       bit $02
+        dex
+        bne -
+        iny                      ; 7
+        cpy #LINES
+        beq +
+        jmp lineB
++       lda frames2              ; DIAG: bands change color when a 2600 frame completes
+        sta $d020
+        jsr input
+        jsr tune
+        jsr rdl                  ; DIAG 15: raster line and pending flags at exit
+        sta exl
+        lda $d011
+        sta exh
+        lda $d019
+        sta ex19
+        lda #1                   ; overran into the next frame? drop it so the game gets time
+        sta $d019
+        pla
+        tay
+        pla
+        tax
+        pla
+nmi_rti rti
+
+; input: joystick port 2 and keys -> 2600 inputs
+input   lda #$ff
+        sta $dc00
+        lda $dc00
+        sta joy
+        and #$0f                 ; up/down/left/right -> SWCHA bits 4-7
+        asl
+        asl
+        asl
+        asl
+        ora #$0f
+        sta swcha
+        lda joy
+        and #$10
+        beq +
+        lda #$80
++       sta inpt4
+        lda #$fe                 ; F1 (bit 4) reset, F3 (bit 5) select, F7 (bit 3) debug
+        sta $dc00
+        lda $dc01
+        tax
+        and #$08
+        bne +
+        jmp dump
++
+        lda #$0b
+        cpx #$ff
+        beq ++
+        pha
+        txa
+        and #$10
+        bne +
+        pla
+        and #$fe
+        pha
++       txa
+        and #$20
+        bne +
+        pla
+        and #$fd
+        pha
++       pla
+++      sta swchb
+        lda #$7f                 ; 1 (bit 0) = mode 1, 2 (bit 3) = mode 2
+        sta $dc00
+        lda $dc01
+        tax
+        and #$01
+        bne +
+        lda #0
+        sta mode
++       txa
+        and #$08
+        bne +
+        lda #1
+        sta mode
++       lda #$df                 ; + (bit 0) right, - (bit 3) left
+        sta $dc00
+        lda $dc01
+        tax
+        and #$01
+        bne +
+        lda offset
+        cmp #250
+        bcs +
+        inc offset
++       txa
+        and #$08
+        bne +
+        lda offset
+        cmp #2
+        bcc +
+        dec offset               ; (offset stays >= 1)
++       jsr settail
+        lda #$7f                 ; back arrow (bit 1), RUN/STOP (bit 7)
+        sta $dc00
+        lda $dc01
+        and #$82
+        cmp #$82
+        bne quit
+        lda #$ff
+        sta $dc00
+        rts
+
+; settail: tail for mode 2 = tailsum - offset (at least 1); mode 1 uses 1
+settail lda #1
+        ldx mode
+        beq ++
+        lda tailsum
+        sec
+        sbc offset
+        beq +
+        bcs ++
++       lda #1
+++      sta tailv
+        rts
+
+nmi
+quit    sei
+        lda oldturbo
+        cmp #$ff
+        beq +
+        sta $d031
++       lda #0
+        sta $d01a
+        lda #$37
+        sta $01
+        lda #$1b
+        sta $d011
+        lda #$ff
+        sta $dc00
+        jmp ($fffc)              ; reset the C64
+
+; ------------------------------------------------------------------
+; calib: period = turbo cycles per raster line (from render test 3)
+calib   lda #30
+        sta tgt
+        jsr search
+        lda lo
+        sta na
+        lda lo+1
+        sta na+1
+        lda #130
+        sta tgt
+        jsr search
+        lda lo
+        sec
+        sbc na
+        sta a0
+        lda lo+1
+        sbc na+1
+        sta a1
+        lda #0
+        sta a2
+        asl a0
+        rol a1
+        rol a2
+        lda a0
+        clc
+        adc #12
+        sta a0
+        bcc +
+        inc a1
+        bne +
+        inc a2
++       lda #25
+        sta d0
+        lda #0
+        sta d1
+        jsr divide
+        lda a0
+        sta period
+        lda a1
+        sta period+1
+        rts
+
+search  lda #1
+        sta lo
+        lda #0
+        sta lo+1
+        lda #<65000
+        sta hi
+        lda #>65000
+        sta hi+1
+sloop   lda lo
+        cmp hi
+        lda lo+1
+        sbc hi+1
+        bcs sdone
+        clc
+        lda lo
+        adc hi
+        sta mid
+        lda lo+1
+        adc hi+1
+        ror
+        sta mid+1
+        ror mid
+        jsr test
+        cmp tgt
+        bcc +
+        lda mid
+        sta hi
+        lda mid+1
+        sta hi+1
+        jmp sloop
++       lda mid
+        clc
+        adc #1
+        sta lo
+        lda mid+1
+        adc #0
+        sta lo+1
+        jmp sloop
+sdone   rts
+
+test    lda mid
+        sec
+        sbc #1
+        lda mid+1
+        sbc #0
+        sta th
+        lda mid
+        sta tl
+-       lda $d011
+        bmi -
+-       jsr rdl
+        cmp #20
+        bne -
+        bit $d011
+        bmi -
+        ldy th
+        beq tlow
+touter  ldx #255
+-       bit $02
+        dex
+        bne -
+        nop
+        dey
+        bne touter
+tlow    ldx tl
+-       bit $02
+        dex
+        bne -
+        jmp rdl
+
+; rdl: raster line low byte, read until three reads agree
+rdl     lda $d012
+        cmp $d012
+        bne rdl
+        cmp $d012
+        bne rdl
+        rts
+
+divide  lda #0
+        sta r0
+        sta r1
+        ldx #24
+-       asl a0
+        rol a1
+        rol a2
+        rol r0
+        rol r1
+        lda r0
+        sec
+        sbc d0
+        tay
+        lda r1
+        sbc d1
+        bcc +
+        sta r1
+        sty r0
+        inc a0
++       dex
+        bne -
+        rts
+
+makenib ldx #0
+-       txa
+        lsr
+        lsr
+        lsr
+        lsr
+        sta NIB,x
+        inx
+        bne -
+        rts
+
+; ------------------------------------------------------------------
+; build DRAW for the measured period (2 dots per 2600 pixel)
+build   lda cpl
+        sta den
+        lda #0
+        sta den+1
+        asl den
+        rol den+1
+        asl den
+        rol den+1
+        ; exactly 2 dots per 2600 pixel (den = cpl*4): every pixel the same width
+        lda period
+        sta a0
+        lda period+1
+        sta a1
+        lda #0
+        sta a2
+        lda den
+        sta d0
+        lda den+1
+        sta d1
+        jsr divide
+        lda a0
+        sta base
+        lda r0
+        sta rem
+        lda r1
+        sta rem+1
+        lda den+1
+        lsr
+        sta err+1
+        lda den
+        ror
+        sta err
+        lda #0
+        sta ssum
+        sta ssum+1
+        lda #<DRAW
+        sta eptr
+        lda #>DRAW
+        sta eptr+1
+        lda #>IMG
+        sta colhi
+        ldx #COLS
+b_col   lda #$be                 ; LDX col,Y
+        jsr emit
+        lda #0
+        jsr emit
+        lda colhi
+        jsr emit
+        lda #$8e                 ; STX $D020
+        jsr emitd020
+        jsr nextint
+        lda #$bd                 ; LDA NIB,X
+        jsr emit
+        lda #<NIB
+        jsr emit
+        lda #>NIB
+        jsr emit
+        lda #$8d                 ; STA $D020
+        jsr emitd020
+        jsr nextint
+        inc colhi
+        dex
+        bne b_col
+        lda #$ea
+        jsr emit
+        lda #$a9
+        jsr emit
+        lda #BORDER
+        jsr emit
+        lda #$8d
+        jsr emitd020
+        lda period
+        sec
+        sbc ssum
+        sta rr
+        lda period+1
+        sbc ssum+1
+        sta rr+1
+        lda rr
+        sec
+        sbc #40
+        sta rr
+        bcs +
+        dec rr+1
++       lda rr
+        and #7
+        cmp #1
+        bne +
+        lda #9
++       sta rpad
+        jsr emitpad
+        lda #$60
+        jsr emit
+        lda rr
+        sec
+        sbc rpad
+        sta rr
+        lda rr+1
+        sbc #0
+        lsr
+        ror rr
+        lsr
+        ror rr
+        lsr
+        ror rr
+        lda rr
+        sta tailsum
+        sec
+        sbc offset
+        beq +
+        bcs ++
++       lda #1
+++      sta tail
+        rts
+
+nextint stx xsave
+        clc
+        lda err
+        adc rem
+        sta err
+        lda err+1
+        adc rem+1
+        sta err+1
+        ldy base
+        lda err
+        sec
+        sbc den
+        tax
+        lda err+1
+        sbc den+1
+        bcc +
+        sta err+1
+        stx err
+        iny
++       ldx xsave
+        tya
+        clc
+        adc ssum
+        sta ssum
+        bcc +
+        inc ssum+1
++       tya
+        sec
+        sbc #8
+        jmp emitpad
+
+emitpad sta padn
+        lsr
+        bcc ep2
+        lda #$24
+        jsr emit
+        lda #$02
+        jsr emit
+        dec padn
+        dec padn
+        dec padn
+ep2     lda padn
+        lsr
+        tay
+        beq +
+-       lda #$ea
+        jsr emit
+        dey
+        bne -
++       rts
+
+emitd020
+        jsr emit
+        lda #$20
+        jsr emit
+        lda #$d0
+emit    sty ysave
+        ldy #0
+        sta (eptr),y
+        inc eptr
+        bne +
+        inc eptr+1
++       ldy ysave
+        rts
+
+mainend
+        !if mainend > $1000 { !error "main program too big" }
+
+        * = $2180                ; DIAG helpers and text
+
+; calib2: run DRAW 128 times from raster line 20, count the raster lines it
+; takes, and set period so DRAW's nominal length fits that measurement:
+; period = dlen * 128 / lines  (dlen = DRAW's nominal cycles + call overhead)
+calib2  lda ssum
+        clc
+        adc rpad
+        sta a0
+        lda ssum+1
+        adc #0
+        sta a1
+        lda a0
+        clc
+        adc #36                  ; jsr/rts, end writes, loop overhead
+        sta a0
+        bcc +
+        inc a1
++       lda #0
+        sta a2
+        ldx #7                   ; * 128
+-       asl a0
+        rol a1
+        rol a2
+        dex
+        bne -
+-       jsr rdl                  ; start on line 20, not 276 (no wrap)
+        cmp #20
+        bne -
+        bit $d011
+        bmi -
+        ldx #128
+-       txa
+        pha
+        ldy #0
+        jsr DRAW
+        pla
+        tax
+        dex
+        bne -
+        jsr rdl
+        sec
+        sbc #20
+        beq +                    ; nonsense: keep the old period
+        sta d0
+        lda #0
+        sta d1
+        jsr divide
+        lda a1                   ; sanity: 2048..8191
+        cmp #8
+        bcc +
+        cmp #$20
+        bcs +
+        lda a0
+        sta period
+        lda a1
+        sta period+1
++       rts
+
+; tune: count lines whose catch phase differs from the line before; if the
+; phase keeps walking, try the next fine delay (the clocks drift, so keep checking)
+tune    lda mode
+        bne +++
+        ldx #0
+        ldy #1
+-       lda WAITK,y
+        cmp WAITK-1,y
+        beq +
+        inx
++       iny
+        cpy #LINES
+        bne -
+        stx wchg
+        cpx #12
+        bcc +++
+        ldx fine
+        inx
+        cpx #6
+        bcc +
+        ldx #0
++       stx fine
+        lda ftab_lo,x
+        sta fvec
+        lda ftab_hi,x
+        sta fvec+1
+        inc ftries
++++     rts
+ftab_lo !byte <f0, <f1, <f2, <f3, <f4, <f5
+ftab_hi !byte >f0, >f1, >f2, >f3, >f4, >f5
+
+
+; fine delay stubs (entered through fvec; each returns to lineC)
+f0      nop
+        jmp lineC
+f1      bit $02
+        jmp lineC
+f2      bit fvec
+        jmp lineC
+f3      nop
+        bit $02
+        jmp lineC
+f4      nop
+        bit fvec
+        jmp lineC
+f5      bit $02
+        bit fvec
+        jmp lineC
+
+
+; ---- DIAG screen helpers (screen at $0400, before the display goes off)
+; dtext: X = row, A/Y = address of a 0-terminated !scr string, column 0
+dtext   sta dsp
+        sty dsp+1
+        lda rowlo,x
+        sta dsc
+        lda rowhi,x
+        sta dsc+1
+        ldy #0
+-       lda (dsp),y
+        beq +
+        sta (dsc),y
+        iny
+        bne -
++       sty dcol
+        rts
+; dhex: A as two hex digits after the last text (dsc + dcol)
+dhex    pha
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda hexsc,x
+        ldy dcol
+        sta (dsc),y
+        pla
+        and #$0f
+        tax
+        lda hexsc,x
+        iny
+        sta (dsc),y
+        iny
+        iny
+        sty dcol
+        rts
+rowlo
+!for .r, 0, 24 {
+        !byte <($0400 + .r * 40)
+}
+rowhi
+!for .r, 0, 24 {
+        !byte >($0400 + .r * 40)
+}
+dsp     = $f7
+dsc     = $f9
+dcol    !byte 0
+m_step2 !scr "step: video standard          ", 0
+m_step5 !scr "step: turbo check          ", 0
+m_step6 !scr "step: move rom to $f000          ", 0
+m_step7 !scr "step: basic/kernal off, vectors          ", 0
+m_step3 !scr "step: clear picture $8000-$cfff          ", 0
+m_step4 !scr "step: video chip setup          ", 0
+m_step14 !scr "step: timing measured          ", 0
+m_step13 !scr "step: line drawing built          ", 0
+aliashi !byte $80, $90, $a0, $c0, $40
+m_alive !scr "alive (count, $01): ", 0
+m_alive2 !scr "alive test finished", 0
+m_nmi   !scr "nmi count: ", 0
+m_irq   !scr "irq/brk count, last p: ", 0
+acnt    !byte 0, 0, 0
+ncnt    !byte 0
+icnt    !byte 0
+dsave   !byte 0, 0, 0
+; nmidiag / irqdiag: count and print, then return
+nmidiag pha
+        txa
+        pha
+        tya
+        pha
+        inc ncnt
+        jsr savedsp
+        ldx #16
+        lda #<m_nmi
+        ldy #>m_nmi
+        jsr dtext
+        lda ncnt
+        jsr dhex
+        jsr restdsp
+        pla
+        tay
+        pla
+        tax
+        pla
+        rti
+irqdiag pha
+        txa
+        pha
+        tya
+        pha
+        inc icnt
+        jsr savedsp
+        ldx #17
+        lda #<m_irq
+        ldy #>m_irq
+        jsr dtext
+        lda icnt
+        jsr dhex
+        tsx
+        lda $0104,x              ; pushed P (B flag $10 = BRK)
+        jsr dhex
+        jsr restdsp
+        lda $dc0d                ; acknowledge CIA1 / VIC in case
+        lda #$ff
+        sta $d019
+        pla
+        tay
+        pla
+        tax
+        pla
+        rti
+savedsp lda dcol
+        sta dsave
+        lda dsc
+        sta dsave+1
+        lda dsc+1
+        sta dsave+2
+        rts
+restdsp lda dsave
+        sta dcol
+        lda dsave+1
+        sta dsc
+        lda dsave+2
+        sta dsc+1
+        rts
+m_tyes  !scr "turbo: yes, line length (cycles): ", 0
+m_tno   !scr "turbo: no (test mode, no picture)", 0
+m_tl    !scr "$d031 at start (twice): ", 0
+m_dl    !scr "16 drawn lines took raster lines: ", 0
+dline   !byte 0
+m_wait  !scr "starting the game in 2 seconds...", 0
+showinfo
+        lda turbo                ; DIAG 14: how many raster lines do 16 drawn lines take?
+        beq +
+        jsr rdl
+        sta dline
+-       jsr rdl
+        cmp dline
+        beq -
+        sta dline
+        ldx #16
+-       ldy #0
+        txa
+        pha
+        jsr DRAW
+        pla
+        tax
+        dex
+        bne -
+        jsr rdl
+        sec
+        sbc dline
+        sta dline
++       lda #$1b                 ; display on for a moment
+        sta $d011
+        lda #6
+        sta $d021
+        lda turbo
+        beq +
+        ldx #20
+        lda #<m_tyes
+        ldy #>m_tyes
+        jsr dtext
+        lda period+1
+        jsr dhex
+        dec dcol
+        lda period
+        jsr dhex
+        jmp ++
++       ldx #20
+        lda #<m_tno
+        ldy #>m_tno
+        jsr dtext
+++      ldx #19
+        lda #<m_dl
+        ldy #>m_dl
+        jsr dtext
+        lda dline
+        jsr dhex
+        ldx #21
+        lda #<m_tl
+        ldy #>m_tl
+        jsr dtext
+        lda tlines
+        jsr dhex
+        lda oldturbo
+        jsr dhex
+        ldx #22
+        lda #<m_wait
+        ldy #>m_wait
+        jsr dtext
+        ldx #100                 ; about 2 seconds of frames
+si_w1   lda $d011
+        bpl si_w1
+si_w2   lda $d011
+        bmi si_w2
+        dex
+        bne si_w1
+        lda #$0b
+        sta $d011
+        rts
+; dump: F7 - stop, screen on, print the game's state
+dump    sei
+        lda #$1b
+        sta $d011
+        lda #0
+        sta $d020
+        lda #6
+        sta $d021
+        lda #$14                 ; screen $0400, charset ROM
+        sta $d018
+        ldx #0
+-       lda #1
+        sta $d800,x
+        sta $d900,x
+        sta $da00,x
+        sta $db00,x
+        lda #$20
+        sta $0400,x
+        sta $0500,x
+        sta $0600,x
+        sta $0700,x
+        inx
+        bne -
+        ldx #1
+        lda #<d_t1
+        ldy #>d_t1
+        jsr dtext
+        ldx #3
+        lda #<d_fr
+        ldy #>d_fr
+        jsr dtext
+        lda frames2+1
+        jsr dhex
+        dec dcol
+        lda frames2
+        jsr dhex
+        ldx #4
+        lda #<d_ln
+        ldy #>d_ln
+        jsr dtext
+        lda line+2
+        jsr dhex
+        dec dcol
+        lda line+1
+        jsr dhex
+        dec dcol
+        lda line
+        jsr dhex
+        lda pos
+        jsr dhex
+        ldx #5
+        lda #<d_fl
+        ldy #>d_fl
+        jsr dtext
+        lda fline+1
+        jsr dhex
+        dec dcol
+        lda fline
+        jsr dhex
+        lda evn
+        jsr dhex
+        ldx #6
+        lda #<d_pc
+        ldy #>d_pc
+        jsr dtext
+        lda lastpc+1
+        jsr dhex
+        dec dcol
+        lda lastpc
+        jsr dhex
+        lda #>rt_trap
+        jsr dhex
+        dec dcol
+        lda #<rt_trap
+        jsr dhex
+        lda rhi
+        jsr dhex
+        dec dcol
+        lda rlo
+        jsr dhex
+        ldx #7
+        lda #<d_gr
+        ldy #>d_gr
+        jsr dtext
+        lda #>game_reset
+        jsr dhex
+        dec dcol
+        lda #<game_reset
+        jsr dhex
+        lda #>codeend
+        jsr dhex
+        dec dcol
+        lda #<codeend
+        jsr dhex
+        ; count nonzero picture bytes
+        lda #0
+        sta nzc
+        sta nzc+1
+        sta eptr
+        lda #>IMG
+        sta eptr+1
+        ldy #0
+--      lda (eptr),y
+        beq +
+        inc nzc
+        bne +
+        inc nzc+1
++       iny
+        bne --
+        inc eptr+1
+        lda eptr+1
+        cmp #$d0
+        bne --
+        ldx #8
+        lda #<d_nz
+        ldy #>d_nz
+        jsr dtext
+        lda nzc+1
+        jsr dhex
+        dec dcol
+        lda nzc
+        jsr dhex
+        ldx #9
+        lda #<d_tu
+        ldy #>d_tu
+        jsr dtext
+        lda period+1
+        jsr dhex
+        dec dcol
+        lda period
+        jsr dhex
+        lda tail
+        jsr dhex
+        lda swcha
+        jsr dhex
+        lda swchb
+        jsr dhex
+        ldx #10
+        lda #<d_ir
+        ldy #>d_ir
+        jsr dtext
+        lda rcount+1
+        jsr dhex
+        dec dcol
+        lda rcount
+        jsr dhex
+        lda spur+1
+        jsr dhex
+        dec dcol
+        lda spur
+        jsr dhex
+        ldx #11
+        lda #<d_ir2
+        ldy #>d_ir2
+        jsr dtext
+        lda sv19
+        jsr dhex
+        lda svdc
+        jsr dhex
+        lda svdd
+        jsr dhex
+        lda $d01a
+        jsr dhex
+        lda $d012
+        jsr dhex
+        ldx #12
+        lda #<d_ex
+        ldy #>d_ex
+        jsr dtext
+        lda enh
+        and #$80
+        jsr dhex
+        dec dcol
+        lda enl
+        jsr dhex
+        lda exh
+        and #$80
+        jsr dhex
+        dec dcol
+        lda exl
+        jsr dhex
+        lda ex19
+        jsr dhex
+        ldx #13
+        lda #<d_mo
+        ldy #>d_mo
+        jsr dtext
+        lda mode
+        jsr dhex
+        lda offset
+        jsr dhex
+        lda tail
+        jsr dhex
+        lda tailv
+        jsr dhex
+        ldx #15                  ; DIAG 21: fine delay, phase changes, tries
+        lda #<d_w
+        ldy #>d_w
+        jsr dtext
+        lda fine
+        jsr dhex
+        lda wchg
+        jsr dhex
+        lda ftries
+        jsr dhex
+        lda #100                 ; phase of lines 100-123
+        sta wline
+        ldx #16
+        jsr wrow
+-       jmp -
+wrow    lda #<d_l
+        ldy #>d_l
+        jsr dtext
+        lda #24
+        sta wcnt
+-       ldx wline
+        lda WAITK,x
+        tax
+        lda hexsc,x
+        ldy dcol
+        sta (dsc),y
+        iny
+        sty dcol
+        inc wline
+        dec wcnt
+        bne -
+        rts
+wline   !byte 0
+wcnt    !byte 0
+d_w     !scr "fine, phase changes, tries: ", 0
+d_l     !scr "phase l100: ", 0
+d_mo    !scr "mode, offset, tail, tail now: ", 0
+d_ex    !scr "irq in/out line, d019 at out: ", 0
+d_ir    !scr "raster irqs, other irqs: ", 0
+d_ir2   !scr "d019 dc0d dd0d d01a d012: ", 0
+d_t1    !scr "debug dump (f7) - photo please", 0
+d_fr    !scr "2600 frames done: ", 0
+d_ln    !scr "line, cycle:      ", 0
+d_fl    !scr "frame line, writes: ", 0
+d_pc    !scr "game pc, trap, rts: ", 0
+d_gr    !scr "game code from/to: ", 0
+d_nz    !scr "picture bytes set: ", 0
+d_tu    !scr "period, tail, swa, swb: ", 0
+nzc     !word 0
+m_w1    !scr "writing $8010...", 0
+m_w2    !scr "ok, read back: ", 0
+m_w3    !scr "other pages changed: ", 0
+m_w4    !scr "write test done", 0
+m_mir   !scr "mirror test (o=ok, m=mirror): ", 0
+m_clr   !scr "clearing page/byte: ", 0
+mi      !byte 0
+curb    !byte 0
+mres    !byte 0
+
+hexsc   !byte $30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$01,$02,$03,$04,$05,$06
+diagend
+        !if diagend > $3000 { !error "diag too big" }
+        !if cpl > $2100 { !error "vars moved" }
+
+; ------------------------------------------------------------------
+        * = $1000
+        !binary "game.rom"
+        * = $3000
+        !source "runtime.asm"
+        !source "render.asm"
+        !source "game.asm"
+codeend
+        !if codeend > IMG { !error "game code too big" }
+        * = ROMTMP
+        !binary "game.rom"
+        * = TABTMP
+        !pseudopc $e800 {
+        !source "render_tab.asm"
+tabend
+        }
+        !if tabend > $ee00 { !error "renderer tables too big" }

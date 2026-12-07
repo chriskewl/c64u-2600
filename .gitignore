@@ -1,0 +1,12 @@
+# ROM images are never committed (test copies stay private)
+*.a26
+*.bin
+*.rom
+# build output
+build/
+out/
+*.prg
+*.lbl
+*.zip
+__pycache__/
+*.pyc

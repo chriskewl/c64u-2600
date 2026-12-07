@@ -1,0 +1,973 @@
+; C64U 2600 LOADER - runtime core (milestone 1)
+; by Chris Kewl
+;
+; Called by recompiled 2600 code. Keeps the 2600 clock (line, pos),
+; handles TIA/RIOT reads and writes, the RIOT timer, and the emulated
+; 2600 stack (in 2600 RAM, like the real machine).
+; All routines keep X and Y; callers save A and the flags.
+
+; ---------------------------------------------------------------- zp
+tval    = $02            ; value passing for I/O
+sa      = $03
+sx      = $04
+fsp     = $05            ; 2600 stack pointer
+pos     = $06            ; 2600 cycle within the line (0..75)
+posh    = $07
+line    = $08            ; 24-bit line counter ($08-$0a)
+t0      = $0b            ; timer start, 32-bit ($0b-$0e)
+tv      = $0f            ; timer value written
+ts      = $10            ; timer shift: 0, 3, 6, 10
+tmp     = $11            ; 32-bit ($11-$14)
+tmq     = $15            ; 32-bit ($15-$18)
+rlo     = $19
+rhi     = $1a
+jvec    = $1b            ; $1b/$1c
+ptr     = $1d            ; $1d/$1e
+logp    = $1f            ; $1f/$20
+sy      = $21
+sxx     = $22
+eff     = $23
+swcha   = $24
+swchb   = $25
+inpt4   = $26
+wreg    = $27
+rreg    = $28
+ex      = $29
+ey      = $2a
+rx      = $2b
+ry      = $2c
+tflag   = $2d
+tvalv   = $2e
+logend  = $2f            ; high byte where the log stops
+spa     = $30
+spp     = $31
+whi     = $32            ; $32-$34
+wlo     = $35            ; $35-$37
+kk      = $38            ; $38-$3a
+rr0     = $3b
+mm      = $3c
+m0      = $3d
+m1      = $3e
+m2      = $3f
+tflag2  = $40            ; set once the timer has passed zero
+
+; ---------------------------------------------------------------- macros
+!macro ADDC .n {                 ; keeps A and the flags
+        jsr addc_tab + (.n - 1) * 7
+}
+!macro ADDCF .n {                ; A is dead here: keeps the flags only
+        php                      ; (before the LDA, which changes N and Z)
+        lda #.n
+        jsr addcf
+        plp
+}
+!macro IOWR .n, .r {
+        php
+        pha
+        lda #.n
+        jsr addc
+        lda #.r
+        jsr iowrite
+        pla
+        plp
+}
+!macro IOWRX .n, .r {
+        php
+        pha
+        lda #.n
+        jsr addc
+        lda #.r
+        jsr iowrite_x
+        pla
+        plp
+}
+!macro IOWRY .n, .r {
+        php
+        pha
+        lda #.n
+        jsr addc
+        lda #.r
+        jsr iowrite_y
+        pla
+        plp
+}
+!macro IORD .n, .r {
+        php
+        pha
+        lda #.n
+        jsr addc
+        lda #.r
+        jsr ioread
+        pla
+        plp
+}
+!macro IORDX .n, .r {
+        php
+        pha
+        lda #.n
+        jsr addc
+        lda #.r
+        jsr ioread_x
+        pla
+        plp
+}
+!macro IORDY .n, .r {
+        php
+        pha
+        lda #.n
+        jsr addc
+        lda #.r
+        jsr ioread_y
+        pla
+        plp
+}
+!macro SPIN .a, .p {
+        php
+        pha
+        lda #.a
+        sta spa
+        lda #.p
+        sta spp
+        jsr spin_intim
+        pla
+        plp
+        lda #0                   ; the loop ended reading 0
+}
+!macro EPUSHW .a {
+        php
+        pha
+        lda #>.a
+        sta tval
+        jsr epush
+        lda #<.a
+        sta tval
+        jsr epush
+        pla
+        plp
+}
+!macro EPHA {
+        php
+        sta tval
+        pha
+        jsr epush
+        pla
+        plp
+}
+!macro EPHP {
+        stx sx
+        php
+        pha
+        tsx
+        lda $0102,x
+        sta tval
+        jsr epush
+        ldx sx
+        pla
+        plp
+}
+!macro EPLA {
+        php
+        jsr epull
+        plp
+        lda tval
+}
+!macro EPLP {
+        sta sa
+        jsr epull
+        lda tval
+        pha
+        lda sa
+        plp
+}
+
+; ---------------------------------------------------------------- start
+rt_start
+        sei
+        cld
+        ldx #$ff
+        txs
+        jsr rt_init
+        jmp game_reset
+
+; rt_init: clear the runtime and 2600 RAM, set the inputs to "idle"
+rt_init
+        lda #0
+        ldx #$02
+-       sta $00,x                ; runtime zp
+        inx
+        cpx #$80
+        bne -
+-       sta $00,x                ; 2600 RAM $80-$ff
+        inx
+        bne -
+        lda #$ff
+        sta fsp
+        sta swcha
+        lda #$0b
+        sta swchb
+        lda #$80
+        sta inpt4
+        lda #10
+        sta ts
+!ifdef LOGEVENTS {
+        lda #<LOGBUF
+        sta logp
+        lda #>LOGBUF
+        sta logp+1
+        lda #>LOGEND
+        sta logend
+}
+        jsr rinit
+        rts
+
+rt_trap jmp rt_trap              ; unknown code address (rlo/rhi hold it)
+
+; ---------------------------------------------------------------- clock
+; addc_tab: 64 entries of 7 bytes, entry n-1 adds n cycles,
+; keeping A and the flags (the translator splits larger counts)
+addc_tab
+!for .n, 1, 64 {
+        php
+        pha
+        lda #.n
+        jmp addc_c
+}
+addc_c  cld                      ; flattened: no inner call on the common path
+        clc
+        adc pos
+        bcs ac_ovf
+        cmp #76
+        bcs ac_big
+        sta pos
+        pla
+        plp
+        rts
+ac_ovf  jsr addc_ovf
+        pla
+        plp
+        rts
+ac_big  jsr addc_big
+        pla
+        plp
+        rts
+
+; addcf: add A cycles when the game's A is dead (flags and D kept)
+addcf   cld
+        clc
+        adc pos
+        bcs af_ovf
+        cmp #76
+        bcs af_big
+        sta pos
+        rts
+af_ovf  jmp addc_ovf             ; (both end in RTS)
+af_big  jmp addc_big
+
+; addc: add A 2600 cycles (A <= 200)
+addc    cld
+        clc
+        adc pos
+        bcc +
+        jmp addc_ovf
++       cmp #76
+        bcs addc_big
+        sta pos
+        rts
+
+; addc_big: A = pos + n, 76..255
+addc_big
+-       sec
+        sbc #76
+        pha
+        jsr nextline
+        pla
+        cmp #76
+        bcs -
+        sta pos
+        rts
+; addc_ovf: pos + n = A + 256 (n <= 200, so A <= 19): 256 = 3*76 + 28
+addc_ovf
+        clc
+        adc #28
+        pha
+        jsr nextline
+        jsr nextline
+        jsr nextline
+        pla
+        sta pos
+        rts
+
+; addbig: add the 24-bit cycle count in tmq to the clock
+addbig  lda tmq
+        clc
+        adc pos
+        sta tmq
+        bcc +
+        inc tmq+1
+        bne +
+        inc tmq+2
++
+-       lda tmq+2                ; while tmq >= 76: tmq -= 76, line++
+        ora tmq+1
+        bne +
+        lda tmq
+        cmp #76
+        bcc ++
++       lda tmq
+        sec
+        sbc #76
+        sta tmq
+        lda tmq+1
+        sbc #0
+        sta tmq+1
+        lda tmq+2
+        sbc #0
+        sta tmq+2
+        jsr nextline
+        jmp -
+++      sta pos
+        rts
+
+; spin_intim: a loop "LDA INTIM / BNE back" starts now. Each pass reads
+; the timer spa cycles after the pass starts and takes spp cycles.
+; Jump the clock to the pass that reads 0, plus 2 for the final branch.
+spin_intim
+        cld
+        stx sxx
+        sty sy
+        jsr nowT                 ; d0 = T + spa - t0  (in tmp)
+        lda tmp
+        clc
+        adc spa
+        sta tmp
+        bcc +
+        inc tmp+1
+        bne +
+        inc tmp+2
+        bne +
+        inc tmp+3
++       sec
+        ldx #0
+        ldy #4
+-       lda tmp,x
+        sbc t0,x
+        sta tmp,x
+        inx
+        dey
+        bne -
+        lda tv
+        bne +
+        jmp sp_slow
++
+        ; whi = tv << ts, wlo = whi - I + 1 = 1 + (tv-1) << ts
+        lda tv
+        sta whi
+        lda #0
+        sta whi+1
+        sta whi+2
+        lda tv
+        sec
+        sbc #1
+        sta wlo
+        lda #0
+        sta wlo+1
+        sta wlo+2
+        ldx ts
+        beq +
+-       asl whi
+        rol whi+1
+        rol whi+2
+        asl wlo
+        rol wlo+1
+        rol wlo+2
+        dex
+        bne -
++       inc wlo                  ; wlo = 1 + ((tv-1) << ts)
+        bne +
+        inc wlo+1
+        bne +
+        inc wlo+2
++       lda tmp+3                ; d0 > whi: past zero, step by step
+        beq +
+        jmp sp_slow
++       lda whi
+        cmp tmp
+        lda whi+1
+        sbc tmp+1
+        lda whi+2
+        sbc tmp+2
+        bcs +
+        jmp sp_slow
++
+        lda tmp                  ; d0 >= wlo: k = 0
+        cmp wlo
+        lda tmp+1
+        sbc wlo+1
+        lda tmp+2
+        sbc wlo+2
+        bcc +
+        lda #0
+        sta kk
+        sta kk+1
+        sta kk+2
+        jmp sp_go
++       lda wlo                  ; k = ceil((wlo - d0) / spp)
+        sec
+        sbc tmp
+        sta kk
+        lda wlo+1
+        sbc tmp+1
+        sta kk+1
+        lda wlo+2
+        sbc tmp+2
+        sta kk+2
+        lda spp                  ; + spp - 1
+        sec
+        sbc #1
+        clc
+        adc kk
+        sta kk
+        bcc +
+        inc kk+1
+        bne +
+        inc kk+2
++       jsr div_kk_spp           ; kk = kk / spp
+        ; check d0 + spp*k <= whi  (t = spp * k)
+        jsr mul_kk_spp           ; tmq = spp * kk
+        lda tmp
+        clc
+        adc tmq
+        sta wlo                  ; reuse wlo = d0 + spp*k
+        lda tmp+1
+        adc tmq+1
+        sta wlo+1
+        lda tmp+2
+        adc tmq+2
+        sta wlo+2
+        lda whi
+        cmp wlo
+        lda whi+1
+        sbc wlo+1
+        lda whi+2
+        sbc wlo+2
+        bcs sp_go
+        jmp sp_slow
+sp_go   jsr mul_kk_spp           ; advance = spa + spp*k + 2
+        lda tmq
+        clc
+        adc spa
+        sta tmq
+        bcc +
+        inc tmq+1
+        bne +
+        inc tmq+2
++       lda tmq
+        clc
+        adc #2
+        sta tmq
+        bcc +
+        inc tmq+1
+        bne +
+        inc tmq+2
++       jsr addbig
+        ldx sxx
+        ldy sy
+        rts
+
+sp_slow                          ; one pass at a time
+-       lda spa
+        jsr addc
+        jsr timer
+        lda tvalv
+        beq +
+        lda spp
+        sec
+        sbc spa
+        jsr addc
+        jmp -
++       lda #2
+        jsr addc
+        ldx sxx
+        ldy sy
+        rts
+
+; kk (24-bit) = kk / spp
+div_kk_spp
+        lda #0
+        sta rr0
+        ldx #24
+-       asl kk
+        rol kk+1
+        rol kk+2
+        rol rr0
+        lda rr0
+        cmp spp
+        bcc +
+        sbc spp
+        sta rr0
+        inc kk
++       dex
+        bne -
+        rts
+; tmq (24-bit) = spp * kk
+mul_kk_spp
+        lda #0
+        sta tmq
+        sta tmq+1
+        sta tmq+2
+        lda spp
+        sta mm
+        lda kk
+        sta m0
+        lda kk+1
+        sta m1
+        lda kk+2
+        sta m2
+        ldx #8
+-       lsr mm
+        bcc +
+        clc
+        lda tmq
+        adc m0
+        sta tmq
+        lda tmq+1
+        adc m1
+        sta tmq+1
+        lda tmq+2
+        adc m2
+        sta tmq+2
++       asl m0
+        rol m1
+        rol m2
+        dex
+        bne -
+        rts
+
+; nowT: tmp = line * 76 + pos (32-bit)
+nowT    lda line
+        sta tmq
+        lda line+1
+        sta tmq+1
+        lda line+2
+        sta tmq+2
+        lda #0
+        sta tmq+3
+        jsr q_shl
+        jsr q_shl                ; *4
+        jsr q_copy               ; tmp = 4L
+        jsr q_shl                ; *8
+        jsr q_add
+        jsr q_shl
+        jsr q_shl
+        jsr q_shl                ; *64
+        jsr q_add
+        lda tmp
+        clc
+        adc pos
+        sta tmp
+        bcc +
+        inc tmp+1
+        bne +
+        inc tmp+2
+        bne +
+        inc tmp+3
++       rts
+
+q_shl   asl tmq
+        rol tmq+1
+        rol tmq+2
+        rol tmq+3
+        rts
+q_copy  lda tmq
+        sta tmp
+        lda tmq+1
+        sta tmp+1
+        lda tmq+2
+        sta tmp+2
+        lda tmq+3
+        sta tmp+3
+        rts
+q_add   clc
+        lda tmp
+        adc tmq
+        sta tmp
+        lda tmp+1
+        adc tmq+1
+        sta tmp+1
+        lda tmp+2
+        adc tmq+2
+        sta tmp+2
+        lda tmp+3
+        adc tmq+3
+        sta tmp+3
+        rts
+
+; ---------------------------------------------------------------- writes
+; iowrite: A = register id (TIA $00-$3f, RIOT $40+), value in tval
+iowrite
+        cld
+        sta wreg
+        stx sxx
+        sty sy
+        and #$40
+        bne w_riot
+!ifdef LOGEVENTS {
+        jsr logev
+}
+        lda wreg
+        cmp #$02                 ; WSYNC
+        bne +
+        lda pos                  ; ended exactly on a line start:
+        beq w_done               ; the CPU already resumes here
+        jsr nextline
+        lda #0
+        sta pos
+        jmp w_done
++       cmp #$03                 ; RSYNC: not supported, ignored
+        beq w_done
+        tax                      ; skip writes that change nothing:
+        cpx #$2b                 ; HMCLR zeroes the motion registers
+        bne +
+        lda #0
+        sta WREG+$20
+        sta WREG+$21
+        sta WREG+$22
+        sta WREG+$23
+        sta WREG+$24
++       lda wkind,x              ; 0 always record, 1 drop if unchanged,
+        beq w_rec                ; 2 drop (sound: not part of the picture)
+        cmp #2
+        beq w_done
+        lda tval
+        cmp WREG,x
+        beq w_done
+        sta WREG,x
+w_rec   jsr add_event
+w_done  ldx sxx
+        ldy sy
+        rts
+w_riot  lda wreg
+        and #$14
+        cmp #$14
+        bne w_done
+        jsr nowT                 ; timer write: start now
+        ldx #3
+-       lda tmp,x
+        sta t0,x
+        dex
+        bpl -
+        lda tval
+        sta tv
+        lda wreg
+        and #3
+        tax
+        lda shifts,x
+        sta ts
+        jmp w_done
+shifts  !byte 0, 3, 6, 10
+
+; wkind: per TIA register, what to do with a write (see iowrite)
+;               VSYNC VBLANK WSYNC RSYNC NUSIZ0 NUSIZ1 COLUP0 COLUP1
+wkind   !byte   1,    1,     0,    0,    1,     1,     1,     1
+;               COLUPF COLUBK CTRLPF REFP0 REFP1 PF0 PF1 PF2
+        !byte   1,     1,     1,     1,    1,    1,  1,  1
+;               RESP0 RESP1 RESM0 RESM1 RESBL AUDC0 AUDC1 AUDF0
+        !byte   0,    0,    0,    0,    0,    2,    2,    2
+;               AUDF1 AUDV0 AUDV1 GRP0 GRP1 ENAM0 ENAM1 ENABL
+        !byte   2,    2,    2,    0,   0,   1,    1,    1
+;               HMP0 HMP1 HMM0 HMM1 HMBL VDELP0 VDELP1 VDELBL
+        !byte   1,   1,   1,   1,   1,   1,     1,     1
+;               RESMP0 RESMP1 HMOVE HMCLR CXCLR
+        !byte   0,     0,     0,    0,    0
+        !fill 19, 0
+
+iowrite_x
+        cld
+        sta eff
+        txa
+        clc
+        adc eff
+        jmp iow_ix
+iowrite_y
+        cld
+        sta eff
+        tya
+        clc
+        adc eff
+iow_ix  sta eff
+        bmi +
+        and #$3f
+        jmp iowrite
++       stx sxx                  ; landed in RAM
+        ldx eff
+        lda tval
+        sta $00,x
+        ldx sxx
+        rts
+
+!ifdef LOGEVENTS {
+; logev: append line(lo,hi), pos, register, value to the log
+logev   lda logp+1
+        cmp logend
+        bcs +
+        ldy #0
+        lda line
+        sta (logp),y
+        iny
+        lda line+1
+        sta (logp),y
+        iny
+        lda pos
+        sta (logp),y
+        iny
+        lda wreg
+        sta (logp),y
+        iny
+        lda tval
+        sta (logp),y
+        lda logp
+        clc
+        adc #5
+        sta logp
+        bcc +
+        inc logp+1
++       rts
+}
+
+; ---------------------------------------------------------------- reads
+; ioread: A = register id, result in tval
+ioread
+        cld
+        sta rreg
+        stx sxx
+        sty sy
+        and #$40
+        bne r_riot
+        lda rreg
+        and #$0f
+        cmp #$0c                 ; INPT4: fire button
+        bne +
+        lda inpt4
+        jmp r_done
++       cmp #$0d                 ; INPT5
+        bne +
+        lda #$80
+        jmp r_done
++       lda #0                   ; collisions, paddles (milestone 2)
+r_done  sta tval
+        ldx sxx
+        ldy sy
+        rts
+r_riot  lda rreg
+        and #$04
+        bne r_timer
+        lda rreg
+        and #$03
+        bne +
+        lda swcha
+        jmp r_done
++       cmp #$02
+        bne +
+        lda swchb
+        jmp r_done
++       lda #0
+        jmp r_done
+r_timer jsr timer
+        lda rreg
+        and #1
+        beq +
+        lda tflag
+        jmp r_done
++       lda tvalv
+        jmp r_done
+
+ioread_x
+        cld
+        sta eff
+        txa
+        clc
+        adc eff
+        jmp ior_ix
+ioread_y
+        cld
+        sta eff
+        tya
+        clc
+        adc eff
+ior_ix  sta eff
+        bmi +
+        and #$3f
+        jmp ioread
++       stx sxx
+        ldx eff
+        lda $00,x
+        sta tval
+        ldx sxx
+        rts
+
+; timer: d = T - t0; k = 0 if d = 0, else 1 + ((d-1) >> ts)
+;   k <= tv: value tv - k, flag 0
+;   else past = d - (1 + (tv << ts)): value past EOR $ff, flag $80
+timer   jsr nowT
+        sec                      ; tmp = d = T - t0
+        lda tmp
+        sbc t0
+        sta tmp
+        lda tmp+1
+        sbc t0+1
+        sta tmp+1
+        lda tmp+2
+        sbc t0+2
+        sta tmp+2
+        lda tmp+3
+        sbc t0+3
+        sta tmp+3
+        ora tmp+2
+        ora tmp+1
+        ora tmp
+        bne +
+        lda tv                   ; d = 0
+        sta tvalv
+        lda #0
+        sta tflag
+        rts
++       lda tmp                  ; tmq = (d - 1) >> ts
+        sec
+        sbc #1
+        sta tmq
+        lda tmp+1
+        sbc #0
+        sta tmq+1
+        lda tmp+2
+        sbc #0
+        sta tmq+2
+        lda tmp+3
+        sbc #0
+        sta tmq+3
+        ldx ts
+        beq +
+-       lsr tmq+3
+        ror tmq+2
+        ror tmq+1
+        ror tmq
+        dex
+        bne -
++       lda tmq+3                ; k = tmq + 1; k <= tv  <=>  tmq < tv
+        ora tmq+2
+        ora tmq+1
+        bne t_under
+        lda tmq
+        cmp tv
+        bcs t_under
+        lda tv                   ; value = tv - 1 - tmq
+        clc
+        sbc tmq
+        sta tvalv
+        lda #0
+        sta tflag
+        rts
+t_under lda tv                   ; tmq = 1 + (tv << ts)
+        sta tmq
+        lda #0
+        sta tmq+1
+        sta tmq+2
+        sta tmq+3
+        ldx ts
+        beq +
+-       asl tmq
+        rol tmq+1
+        rol tmq+2
+        dex
+        bne -
++       lda tmp                  ; past = d - 1 - (tv << ts)
+        clc
+        sbc tmq
+        eor #$ff
+        sta tvalv
+        lda #$80
+        sta tflag
+        rts
+
+; ---------------------------------------------------------------- stack
+; epush: write tval at 2600 address $0100+fsp (= $00+fsp), fsp - 1
+epush
+        cld
+        stx ex
+        sty ey
+        ldx fsp
+        bpl +
+        lda tval
+        sta $00,x
+        jmp ++
++       txa
+        and #$3f
+        jsr iowrite              ; stack inside the TIA (a 2600 trick)
+++      dec fsp
+        ldx ex
+        ldy ey
+        rts
+
+; epull: fsp + 1, read 2600 address $00+fsp into tval
+epull
+        cld
+        stx ex
+        sty ey
+        inc fsp
+        ldx fsp
+        bpl +
+        lda $00,x
+        sta tval
+        jmp ++
++       txa
+        and #$3f
+        jsr ioread
+++      ldx ex
+        ldy ey
+        rts
+
+; rt_rts: return through the 2600 stack and the dispatch tables
+rt_rts  php
+        pha
+        cld
+        stx rx
+        sty ry
+        jsr epull
+        lda tval
+        sta rlo
+        jsr epull
+        lda tval
+        sta rhi
+        inc rlo
+        bne +
+        inc rhi
++       lda rhi                  ; slot = lo EOR (hi << 4), linear probing
+        and #$0f
+        sta rhi
+        asl
+        asl
+        asl
+        asl
+        eor rlo
+        tay
+-       lda rh_khi,y
+        beq rt_miss
+        cmp #$10                 ; stored hi + $10
+        sec
+        sbc #$10
+        cmp rhi
+        bne +
+        lda rh_klo,y
+        cmp rlo
+        beq ++
++       iny
+        jmp -
+++      lda rh_jlo,y
+        sta jvec
+        lda rh_jhi,y
+        sta jvec+1
+        ldx rx
+        ldy ry
+        pla
+        plp
+        jmp (jvec)
+rt_miss jmp rt_trap

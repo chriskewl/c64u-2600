@@ -1,0 +1,18 @@
+#!/bin/sh
+# Pixel check: run the translated game and compare every picture line with
+# the 2600 reference model (ref2600.py + tia.py, matched against Stella).
+# usage: test/check.sh ROM NAME [GAMEDIR] [FRAMES] [SEED]
+set -e
+ROM="$1"; NAME="$2"; GAMEDIR="$3"; FRAMES="${4:-40}"; SEED="${5:-7}"
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+W="$HERE/build/check-$NAME"
+mkdir -p "$W"
+cp "$ROM" "$W/rom.bin"
+cp "$HERE/test/m2sim.asm" "$W/"
+EXTRA=""
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && EXTRA="$EXTRA --extra $GAMEDIR/extra.txt"
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
+python3 "$HERE/tools/recomp.py" "$ROM" "$W/game.asm" $EXTRA --topline 32
+(cd "$W" && acme -f plain -l m2.lbl m2sim.asm)
+PY=python3; command -v pypy3 >/dev/null && PY=pypy3
+(cd "$W" && $PY "$HERE/test/m2test.py" "$FRAMES" "$SEED")

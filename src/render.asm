@@ -1,0 +1,1164 @@
+; C64U 2600 LOADER - TIA line renderer
+; by Chris Kewl
+;
+; The runtime collects each 2600 line's TIA writes (effective pixel,
+; register, value). When the line ends, 'finalize' replays them:
+;  - every line updates the TIA state (positions, graphics, colors)
+;  - visible lines (TOPLINE .. TOPLINE+191 of the frame) are drawn into
+;    LBUF (80 bytes, 2 pixels per byte as C64 color nibbles, left pixel
+;    in the low nibble) and copied into the picture tables IMG, unless
+;    a running fingerprint of everything that shaped the line says it
+;    is the same as last frame.
+; Must match tia.py.
+
+; MIXA: fingerprint h = mix(h, A) (table-driven, inline). Clobbers A, Y.
+; The carry chain is part of the fingerprint: pass 1 starts with CLC.
+!macro MIXA {
+        eor h0
+        tay
+        lda PEAR,y
+        sta h0
+        adc h1
+        sta h1
+        eor h2
+        sta h2
+}
+
+EVX     = $0200          ; per-line write list: x + 68 (delay included)
+EVR     = $0240          ; register
+EVV     = $0280          ; value
+LBUF    = $02c0          ; 80 bytes
+HS0     = $0400          ; line fingerprints (3 x 192)
+HS1     = $04c0
+HS2     = $0580
+RREG    = $06c0          ; TIA registers as last written (64)
+MAXEV   = 63
+
+; zp
+evn     = $41
+fline   = $42            ; frame line (16-bit, $42/$43)
+vis     = $44
+drow    = $45
+h0      = $46
+h1      = $47
+h2      = $48
+chg     = $49
+rcur    = $4a            ; pixel the line has been drawn up to
+posp0   = $4b
+posp1   = $4c
+posm0   = $4d
+posm1   = $4e
+posb    = $4f
+gn0     = $50
+gn1     = $51
+go0     = $52
+go1     = $53
+enn     = $54
+eno     = $55
+hmb     = $56
+sx0     = $57            ; segment being drawn
+sx1     = $58
+cl      = $59            ; color in the low nibble
+ch      = $5a            ; color in the high nibble
+cc      = $5b            ; both
+ri      = $5c            ; replay index
+rr_     = $5d            ; register being applied
+rv      = $5e            ; value
+rxb     = $5f            ; x + 68
+fa      = $60            ; fill from
+fb      = $61            ; fill to
+bkc     = $62            ; background C64 color
+pfn     = $63            ; playfield block
+gtmp    = $64
+cpos    = $65
+cw      = $66
+ccnt    = $67
+cidx    = $68
+bitn    = $69
+kk2     = $6a
+obc     = $6b            ; object color
+nsav    = $6c
+nxs     = $6d
+nys     = $6e
+hst     = $6f
+zh0     = $70            ; state hash (Zobrist), 24-bit
+zh1     = $71
+zh2     = $72
+pfdirty = $73
+zold    = $74
+zidx    = $75
+bkcc    = $76
+pfccl   = $77
+pfccr   = $78
+pfb     = $79            ; block loop
+zx      = $7a
+bki     = $7b            ; background 2600 color index (for clash check)
+PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
+WREG    = $0740          ; 64 bytes: last value written to each TIA register
+
+; register numbers
+VSYNC_  = 0
+VBLANK_ = 1
+NUSIZ0_ = 4
+NUSIZ1_ = 5
+COLUP0_ = 6
+COLUP1_ = 7
+COLUPF_ = 8
+COLUBK_ = 9
+CTRLPF_ = 10
+REFP0_  = 11
+REFP1_  = 12
+PF0_    = 13
+PF1_    = 14
+PF2_    = 15
+RESP0_  = 16
+RESP1_  = 17
+RESM0_  = 18
+RESM1_  = 19
+RESBL_  = 20
+GRP0_   = 27
+GRP1_   = 28
+ENAM0_  = 29
+ENAM1_  = 30
+ENABL_  = 31
+HMP0_   = 32
+HMP1_   = 33
+HMM0_   = 34
+HMM1_   = 35
+HMBL_   = 36
+VDELP0_ = 37
+VDELP1_ = 38
+VDELBL_ = 39
+RESMP0_ = 40
+RESMP1_ = 41
+HMOVE_  = 42
+HMCLR_  = 43
+
+; ------------------------------------------------------------------
+; rinit: clear the TIA state
+rinit   lda #0
+        ldx #63
+-       sta RREG,x
+        sta WREG,x               ; last value written (runtime's write filter)
+        dex
+        bpl -
+        ldx #(hst-evn)
+-       sta evn,x
+        dex
+        bpl -
+        lda #$80                 ; no frame yet: nothing visible
+        sta fline+1
+        lda #1
+        sta pfdirty
+        lda #0                   ; the all-zero state hashes to 0
+        sta zh0
+        sta zh1
+        sta zh2
+        ldx #0
+        lda #0
+-       sta HS0,x
+        sta HS0+256,x
+        sta HS0+512,x
+        inx
+        bne -
+        rts
+
+; ------------------------------------------------------------------
+; add_event: register in wreg, value in tval, cycle in pos
+add_event
+        ldx evn
+        cpx #MAXEV
+        bcs +
+        ldy pos
+        lda mul3,y
+        ldy wreg
+        clc
+        adc delay,y
+        sta EVX,x
+        tya
+        sta EVR,x
+        lda tval
+        sta EVV,x
+        inc evn
++       rts
+
+; nextline: finish the line, start the next. Keeps X and Y.
+nextline
+        stx nxs
+        sty nys
+        jsr finalize
+        lda #0
+        sta evn
+        inc line
+        bne +
+        inc line+1
+        bne +
+        inc line+2
++       ldx nxs
+        ldy nys
+        rts
+
+; ------------------------------------------------------------------
+finalize
+        lda #0
+        sta vis
+        lda fline+1
+        bne fz_repj
+        lda fline
+        sec
+        sbc #TOPLINE
+        bcc fz_repj
+        cmp #192
+        bcc +
+fz_repj jmp fz_rep
++       sta drow
+        inc vis
+        ; pass 1: fingerprint = state at line start + the line's writes
+        clc
+        lda zh0
+        sta h0
+        lda zh1
+        sta h1
+        lda zh2
+        sta h2
+        ldx #0
+-       cpx evn
+        beq +
+        lda EVX,x
+        +MIXA
+        lda EVR,x
+        +MIXA
+        lda EVV,x
+        +MIXA
+        inx
+        jmp -
++       jsr objmix
+        lda #0
+        sta chg
+        ldy drow
+        lda h0
+        cmp HS0,y
+        beq +
+        inc chg
+        sta HS0,y
++       lda h1
+        cmp HS1,y
+        beq +
+        inc chg
+        sta HS1,y
++       lda h2
+        cmp HS2,y
+        beq fz_rep
+        inc chg
+        sta HS2,y
+fz_rep  ; pass 2: replay (and draw if visible and changed)
+        lda #0
+        sta rcur
+        sta hmb
+        sta ri
+fz_loop ldx ri
+        cpx evn
+        beq fz_end
+        lda EVX,x
+        sta rxb
+        lda EVR,x
+        sta rr_
+        lda EVV,x
+        sta rv
+        lda vis
+        beq fz_apply
+        lda chg
+        beq fz_apply
+        ; draw up to this write's pixel: x = clamp(rxb - 68, 0, 160)
+        lda rxb
+        sec
+        sbc #68
+        bcs +
+        lda #0
++       cmp #160
+        bcc +
+        lda #160
++       cmp rcur
+        beq fz_apply
+        bcc fz_apply
+        sta sx1
+        lda rcur
+        sta sx0
+        lda sx1
+        sta rcur
+        jsr compose
+fz_apply
+        jsr apply
+        inc ri
+        jmp fz_loop
+fz_end  lda vis
+        beq +
+        lda chg
+        beq +
+        lda rcur
+        cmp #160
+        bcs ++
+        sta sx0
+        lda #160
+        sta sx1
+        jsr compose
+++      ldy drow
+        jsr pack
++       inc fline
+        bne +
+        inc fline+1
++       rts
+
+; objmix: fingerprint the objects that can show on this line:
+; position and graphic of P0, P1 (graphic at line start nonzero, or written
+; in the line), missiles and ball (enabled at line start, or written)
+objmix  lda #0
+        sta kk2                  ; bit n: object n touched by this line's writes
+        ldx #0
+-       cpx evn
+        beq +
+        ldy EVR,x
+        lda touch,y
+        ora kk2
+        sta kk2
+        inx
+        jmp -
++       ldx #0                   ; HMOVE in this line: motion registers count
+-       cpx evn
+        beq +++
+        lda EVR,x
+        inx
+        cmp #HMOVE_
+        bne -
+        ldx #HMP0_
+-       lda RREG,x
+        +MIXA
+        inx
+        cpx #HMBL_+1
+        bne -
++++     ldx #0                   ; players
+-       lda RREG+VDELP0_,x
+        lsr
+        lda gn0,x
+        bcc +
+        lda go0,x
++       bne +
+        lda kk2
+        and objbit,x
+        beq ++
++       lda posp0,x
+        +MIXA
+        lda gn0,x
+        +MIXA
+        lda go0,x
+        +MIXA
+++      inx
+        cpx #2
+        bne -
+        ldx #0                   ; missiles
+-       lda RREG+ENAM0_,x
+        and #2
+        bne +
+        lda kk2
+        and objbit+2,x
+        beq ++
++       lda posm0,x
+        +MIXA
+++      inx
+        cpx #2
+        bne -
+        lda enn                  ; ball
+        ora eno
+        and #2
+        bne +
+        lda kk2
+        and #$10
+        beq ++
++       lda posb
+        +MIXA
+        lda enn
+        +MIXA
+        lda eno
+        +MIXA
+++      rts
+
+objbit  !byte $01, $02, $04, $08
+; which objects a register write can bring into view (bit 0 P0 .. bit 4 ball)
+touch   !byte 0,0,0,0, $05,$0a, 0,0,0,0, $10, 0,0, 0,0,0
+        !byte $01,$02,$04,$08,$10, 0,0,0,0,0,0, $13,$13, $04,$08,$10
+        !byte $1f,$1f,$1f,$1f,$1f, $01,$02,$10, $0c,$0c, $1f, 0, 0
+        !fill 19, 0
+
+
+
+
+; statehash: restart the fingerprint from the whole TIA state
+statehash
+        lda #0
+        sta h0
+        sta h1
+        sta h2
+        ldx #0
+-       lda RREG,x
+        +MIXA
+        inx
+        cpx #46
+        bne -
+        ldx #0
+-       lda posp0,x              ; posp0 .. eno (11 bytes)
+        +MIXA
+        inx
+        cpx #11
+        bne -
+        rts
+
+; ------------------------------------------------------------------
+; setiv: internal variable X (0..10 = posp0..eno) := A, keeping the hash
+setiv   cmp posp0,x
+        beq +
+        pha
+        txa
+        clc
+        adc #48
+        sta zidx
+        lda posp0,x
+        sta zold
+        pla
+        sta posp0,x
+        pha
+        jsr zupd
+        pla
++       rts
+
+; zupd: hash variable zidx changed from zold to A (A, X, Y kept? no: X kept)
+zupd    stx zx
+        pha
+        ldx zidx
+        lda zon,x
+        beq +++
+        lda zoff,x
+        clc
+        adc zold
+        tax
+        lda ZT0,x
+        eor zh0
+        sta zh0
+        lda ZT1,x
+        eor zh1
+        sta zh1
+        lda ZT2,x
+        eor zh2
+        sta zh2
+        pla
+        pha
+        ldx zidx
+        clc
+        adc zoff,x
+        tax
+        lda ZT0,x
+        eor zh0
+        sta zh0
+        lda ZT1,x
+        eor zh1
+        sta zh1
+        lda ZT2,x
+        eor zh2
+        sta zh2
++++     pla
+        ldx zx
+        rts
+
+; ------------------------------------------------------------------
+; apply one write (rr_, rv, rxb) to the TIA state
+apply   ldx rr_
+        cpx #VSYNC_
+        bne ap1
+        lda rv                   ; VSYNC switched on: new frame
+        and #2
+        beq ap_stj
+        lda RREG
+        and #2
+        bne ap_stj
+        lda rv
+        sta RREG
+        lda #$ff                 ; this line is frame line 0 (fline becomes 1 after it)
+        sta fline
+        sta fline+1
+        inc fline
+        inc fline+1
+        jmp frame_hook           ; defined by the program (pacing, test stop)
+ap_stj  jmp ap_st
+ap1     cpx #GRP0_
+        bne ap2
+        lda rv
+        ldx #gn0-posp0
+        jsr setiv
+        lda gn1
+        ldx #go1-posp0
+        jsr setiv
+        jmp ap_st
+ap2     cpx #GRP1_
+        bne ap3
+        lda rv
+        ldx #gn1-posp0
+        jsr setiv
+        lda gn0
+        ldx #go0-posp0
+        jsr setiv
+        lda enn
+        ldx #eno-posp0
+        jsr setiv
+        jmp ap_st
+ap3     cpx #ENABL_
+        bne ap4
+        lda rv
+        ldx #enn-posp0
+        jsr setiv
+        jmp ap_st
+ap4     cpx #RESP0_
+        bcc ap_hm
+        cpx #RESBL_+1
+        bcs ap_hm
+        lda rxb                  ; x = rxb - 68
+        cmp #68
+        bcs +
+        lda hbpos-RESP0_,x       ; written during HBLANK
+        jmp ++
++       clc
+        adc resoff-RESP0_,x      ; x + offset (rxb - 68 + off)
+        sec
+        sbc #68
+        cmp #160
+        bcc ++
+        sbc #160
+++      pha
+        txa
+        sec
+        sbc #RESP0_
+        tax
+        pla
+        jsr setiv
+        jmp ap_st
+ap_hm   cpx #HMOVE_
+        bne ap5
+        ldx #0
+-       lda RREG+HMP0_,x
+        lsr
+        lsr
+        lsr
+        lsr
+        cmp #8
+        bcc +
+        ora #$f0                 ; negative
++       sta gtmp                 ; pos - hm (mod 160), hm = -8..7
+        bmi +
+        lda posp0,x              ; hm >= 0: move left
+        sec
+        sbc gtmp
+        bcs ++
+        adc #160
+        jmp ++
++       lda #0                   ; hm < 0: move right by -hm
+        sec
+        sbc gtmp
+        clc
+        adc posp0,x
+        cmp #160
+        bcc ++
+        sbc #160
+++      jsr setiv
+        inx
+        cpx #5
+        bne -
+        lda rxb
+        cmp #68
+        bcs ap_st
+        lda #1
+        sta hmb
+        jmp ap_st
+ap5     cpx #HMCLR_
+        bne ap6
+        ldx #HMP0_
+-       lda RREG,x
+        beq +
+        sta zold
+        stx zidx
+        lda #0
+        sta RREG,x
+        jsr zupd
++       inx
+        cpx #HMBL_+1
+        bne -
+        jmp ap_st
+ap6     cpx #RESMP0_
+        beq +
+        cpx #RESMP1_
+        bne ap_st
++       lda rv                   ; lock missile to the player's middle
+        and #2
+        beq ap_st
+        lda RREG+NUSIZ0_-RESMP0_,x
+        and #7
+        tay
+        lda pwid,y               ; 4 * width
+        asl
+        asl
+        clc
+        adc posp0-RESMP0_,x
+        cmp #160
+        bcc +
+        sbc #160
++       pha
+        txa
+        sec
+        sbc #RESMP0_-(posm0-posp0)
+        tax
+        pla
+        jsr setiv
+ap_st   ldx rr_
+        lda rv
+        cmp RREG,x
+        beq +
+        stx zidx
+        pha
+        lda RREG,x
+        sta zold
+        pla
+        sta RREG,x
+        jsr zupd
+        cpx #CTRLPF_             ; playfield block map needs rebuilding
+        beq ++
+        cpx #PF0_
+        bcc +
+        cpx #PF2_+1
+        bcs +
+++      lda #1
+        sta pfdirty
++       rts
+
+hbpos   !byte 3, 3, 2, 2, 2       ; RESP0 RESP1 RESM0 RESM1 RESBL in HBLANK
+resoff  !byte 5, 5, 4, 4, 4
+
+; ------------------------------------------------------------------
+; compose: draw pixels sx0 .. sx1-1 into LBUF with the current state
+compose lda RREG+VBLANK_
+        and #2
+        beq +
+        lda sx0
+        sta fa
+        lda sx1
+        sta fb
+        lda #0
+        jmp fill                 ; blanked: black
++       lda RREG+COLUBK_
+        lsr
+        sta bki
+        tax
+        lda C64COL,x
+        sta bkc
+        lda RREG+CTRLPF_
+        and #4
+        bne cp_prio
+        jsr pffill               ; background and playfield
+        jsr draw_ball
+        jsr draw_m1
+        jsr draw_p1
+        jsr draw_m0
+        jsr draw_p0
+        jmp cp_hmb
+cp_prio lda sx0
+        sta fa
+        lda sx1
+        sta fb
+        lda bkc
+        jsr fill
+        jsr draw_m1
+        jsr draw_p1
+        jsr draw_m0
+        jsr draw_p0
+        jsr pfover
+        jsr draw_ball
+cp_hmb  lda hmb                  ; HMOVE bar: first 8 pixels black
+        beq +
+        lda sx0
+        cmp #8
+        bcs +
+        sta fa
+        lda sx1
+        cmp #8
+        bcc ++
+        lda #8
+++      sta fb
+        lda #0
+        jsr fill
++       rts
+
+; pffill: background / playfield, whole 4-pixel blocks two bytes at a time
+pffill  lda pfdirty                ; playfield block map up to date?
+        beq +
+        jsr mkpfb
++       lda bkc                  ; pair colors
+        tax
+        ora shl4,x
+        sta bkcc
+        jsr pfcolor_l
+        tax
+        ora shl4,x
+        sta pfccl
+        jsr pfcolor_r
+        tax
+        ora shl4,x
+        sta pfccr
+        lda sx0
+        lsr
+        lsr
+        sta pfb
+pf_loop lda pfb                  ; block start
+        asl
+        asl
+        cmp sx1
+        bcs pf_done
+        cmp sx0                  ; partial block at the segment edges?
+        bcc pf_part
+        adc #3                   ; carry set: +4
+        cmp sx1
+        beq +
+        bcs pf_part
++       ldx pfb                  ; whole block: map lookup
+        lda PFB,x
+        beq ++
+        lda pfccl
+        cpx #20
+        bcc +++
+        lda pfccr
+        jmp +++
+++      lda bkcc
++++     ldy dbl,x
+        sta LBUF,y
+        sta LBUF+1,y
+        inc pfb
+        jmp pf_loop
+pf_part lda pfb                  ; partial block: pixel fill
+        asl
+        asl
+        cmp sx0
+        bcs +
+        lda sx0
++       sta fa
+        lda pfb
+        asl
+        asl
+        clc
+        adc #4
+        cmp sx1
+        bcc +
+        lda sx1
++       sta fb
+        ldx pfb
+        stx pfn
+        lda PFB,x
+        beq ++
+        jsr pfcolor
+        jmp +++
+++      lda bkc
++++     jsr fill
+        inc pfb
+        jmp pf_loop
+pf_done rts
+
+; mkpfb: rebuild the 40-block playfield map from PF0-PF2 and CTRLPF
+mkpfb   lda #0
+        sta pfdirty
+        ldx #0
+-       ldy pfreg,x
+        lda RREG,y
+        and pfmask,x
+        beq +
+        lda #$ff
++       sta PFB,x
+        inx
+        cpx #20
+        bne -
+        lda RREG+CTRLPF_
+        lsr
+        bcc ++
+        ldx #19                  ; reflected
+        ldy #20
+-       lda PFB,x
+        sta PFB,y
+        iny
+        dex
+        bpl -
+        rts
+++      ldx #19
+-       lda PFB,x
+        sta PFB+20,x
+        dex
+        bpl -
+        rts
+
+pfcolor_l
+        lda RREG+CTRLPF_
+        and #2
+        beq +
+        ldx #COLUP0_
+        jmp ++
+pfcolor_r
+        lda RREG+CTRLPF_
+        and #2
+        beq +
+        ldx #COLUP1_
+        jmp ++
++       ldx #COLUPF_
+++      lda RREG,x
+        lsr
+        tax
+        jmp fgx
+
+; pfover: playfield blocks that are on, drawn over the objects
+pfover  lda sx0
+        lsr
+        lsr
+        sta pfn
+-       lda pfn
+        asl
+        asl
+        cmp sx1
+        bcs +
+        cmp sx0
+        bcs ++
+        lda sx0
+++      sta fa
+        lda pfn
+        asl
+        asl
+        clc
+        adc #4
+        cmp sx1
+        bcc ++
+        lda sx1
+++      sta fb
+        jsr pfon
+        beq ++
+        jsr pfcolor
+        jsr fill
+++      inc pfn
+        jmp -
++       rts
+
+; pfon: Z clear if playfield block pfn (0..39) is on
+pfon    ldx pfn
+        cpx #20
+        bcc +
+        lda RREG+CTRLPF_
+        lsr
+        txa
+        bcc ++
+        eor #$ff                 ; reflected: 39 - pfn
+        adc #39                  ; (carry set: 39 - pfn = 40 + ~pfn... )
+        jmp +++
+++      sec
+        sbc #20
++++     tax
++       ldy pfreg,x
+        lda RREG,y
+        and pfmask,x
+        rts
+
+; pfcolor: A = C64 color for playfield block pfn
+pfcolor lda RREG+CTRLPF_
+        and #2
+        beq +
+        ldx #COLUP0_             ; score mode
+        lda pfn
+        cmp #20
+        bcc ++
+        ldx #COLUP1_
+        jmp ++
++       ldx #COLUPF_
+++      lda RREG,x
+        lsr
+        tax
+        jmp fgx
+
+; fgx/fgy: C64 color for 2600 color index X/Y; if it lands on the background's
+; C64 color but is a different 2600 color, use the next-best (C64ALT)
+fgx     lda C64COL,x
+        cmp bkc
+        bne +
+        cpx bki
+        beq +
+        lda C64ALT,x
++       rts
+fgy     lda C64COL,y
+        cmp bkc
+        bne +
+        cpy bki
+        beq +
+        lda C64ALT,y
++       rts
+
+pfreg   !byte PF0_, PF0_, PF0_, PF0_
+        !byte PF1_, PF1_, PF1_, PF1_, PF1_, PF1_, PF1_, PF1_
+        !byte PF2_, PF2_, PF2_, PF2_, PF2_, PF2_, PF2_, PF2_
+pfmask  !byte $10, $20, $40, $80
+        !byte $80, $40, $20, $10, $08, $04, $02, $01
+        !byte $01, $02, $04, $08, $10, $20, $40, $80
+
+; fill: pixels fa .. fb-1 with color A
+fill    sta cl
+        tax
+        lda shl4,x
+        sta ch
+        ora cl
+        sta cc
+        lda fa
+        cmp fb
+        bcs fl_x
+        lsr
+        tay
+        bcc fl_pair
+        lda LBUF,y               ; odd start: high nibble
+        and #$0f
+        ora ch
+        sta LBUF,y
+        iny
+        inc fa
+fl_pair lda fa                   ; whole pairs
+-       clc
+        adc #2
+        cmp fb
+        beq +
+        bcs fl_end
++       sta fa
+        lda cc
+        sta LBUF,y
+        iny
+        lda fa
+        jmp -
+fl_end  lda fa
+        cmp fb
+        bcs fl_x
+        lda LBUF,y               ; one pixel left: low nibble
+        and #$f0
+        ora cl
+        sta LBUF,y
+fl_x    rts
+
+; plot: pixel A (0..159) with color obc, if inside the segment
+plot    cmp sx0
+        bcc +
+        cmp sx1
+        bcs +
+        lsr
+        tay
+        bcs ++
+        lda LBUF,y
+        and #$f0
+        ora obc
+        sta LBUF,y
++       rts
+++      lda obc
+        tax
+        lda LBUF,y
+        and #$0f
+        ora shl4,x
+        sta LBUF,y
+        rts
+
+;------------------------------------------------------------------
+; objects. Positions posp0, posp1, posm0, posm1, posb (0..159).
+draw_p0 ldx #0
+        jmp draw_p
+draw_p1 ldx #1
+draw_p  stx nsav
+        lda RREG+VDELP0_,x
+        lsr
+        bcc +
+        lda go0,x
+        jmp ++
++       lda gn0,x
+++      bne +
+        rts
++       sta gtmp                 ; graphics byte
+        lda RREG+COLUP0_,x
+        lsr
+        tay
+        jsr fgy
+        sta obc
+        lda RREG+NUSIZ0_,x
+        and #7
+        tay
+        lda pwid,y
+        sta cw
+        lda ncopies,y
+        sta ccnt
+        lda times3,y
+        sta cidx
+        lda RREG+REFP0_,x
+        and #8
+        sta kk2
+dp_copy ldx nsav                 ; start = pos + copy offset
+        lda posp0,x
+        ldy cidx
+        clc
+        adc copyoff,y
+        jsr mod160
+        sta cpos
+        lda #0
+        sta bitn
+dp_bit  ldx bitn
+        lda kk2
+        bne +
+        lda bitl,x
+        jmp ++
++       lda bitr,x
+++      and gtmp
+        beq dp_next
+        lda cw                   ; pixels cpos + bit*cw .. + cw-1
+        sta fb
+        lda bitn
+        ldx cw
+        cpx #1
+        beq ++
+        asl
+        cpx #2
+        beq ++
+        asl
+++      clc
+        adc cpos
+        jsr hline
+dp_next inc bitn
+        lda bitn
+        cmp #8
+        bne dp_bit
+        inc cidx
+        dec ccnt
+        bne dp_copy
+        rts
+
+draw_m0 ldx #0
+        jmp draw_m
+draw_m1 ldx #1
+draw_m  lda RREG+ENAM0_,x
+        and #2
+        bne +
+-       rts
++       lda RREG+RESMP0_,x
+        and #2
+        bne -
+        stx nsav
+        lda RREG+COLUP0_,x
+        lsr
+        tay
+        jsr fgy
+        sta obc
+        lda RREG+NUSIZ0_,x
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        tay
+        lda widths,y
+        sta cw
+        lda RREG+NUSIZ0_,x
+        and #7
+        tay
+        lda mcopies,y
+        sta ccnt
+        lda times3,y
+        sta cidx
+-       ldx nsav
+        lda posm0,x
+        ldy cidx
+        clc
+        adc copyoff,y
+        jsr mod160
+        ldx cw
+        stx fb
+        jsr hline
+        inc cidx
+        dec ccnt
+        bne -
+        rts
+
+draw_ball
+        lda RREG+VDELBL_
+        lsr
+        bcc +
+        lda eno
+        jmp ++
++       lda enn
+++      and #2
+        bne +
+        rts
++       lda RREG+COLUPF_
+        lsr
+        tay
+        jsr fgy
+        sta obc
+        lda RREG+CTRLPF_
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        tay
+        lda widths,y
+        sta fb
+        lda posb
+        jmp hline
+
+; hline: fb pixels from A (wrapping at 160), color obc
+hline   sta hst
+        sta fa
+-       lda fa
+        jsr mod160
+        jsr plot
+        inc fa
+        dec fb
+        bne -
+        lda hst
+        rts
+
+mod160  cmp #160
+        bcc +
+        sbc #160
++       rts
+
+pwid    !byte 1, 1, 1, 1, 1, 2, 1, 4
+ncopies !byte 1, 2, 2, 3, 2, 1, 3, 1
+mcopies !byte 1, 2, 2, 3, 2, 1, 3, 1
+times3  !byte 0, 3, 6, 9, 12, 15, 18, 21
+widths  !byte 1, 2, 4, 8
+bitl    !byte $80, $40, $20, $10, $08, $04, $02, $01
+bitr    !byte $01, $02, $04, $08, $10, $20, $40, $80
+copyoff !byte 0, 0, 0
+        !byte 0, 16, 0
+        !byte 0, 32, 0
+        !byte 0, 16, 32
+        !byte 0, 64, 0
+        !byte 0, 0, 0
+        !byte 0, 32, 64
+        !byte 0, 0, 0
+
+; ------------------------------------------------------------------
+; pack: copy LBUF into the picture tables, row Y
+pack
+!for .c, 0, 79 {
+        lda LBUF + .c
+        sta IMG + .c * 256, y
+}
+        rts
+
+mul3
+!for .i, 0, 76 {
+        !byte (.i * 3) & 255
+}
+delay   !byte 0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4       ; PF0-PF2: 4
+        !byte 0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1       ; GRP0 GRP1 ENAM0 ENAM1 ENABL: 1
+        !fill 32, 0
+
+zon     !byte 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+zoff    !byte 0, 37, 74, 111, 148, 185, 222, 3, 40, 77, 114, 151, 188, 225, 6, 43, 80, 117, 154, 191, 228, 9, 46, 83, 120, 157, 194, 231, 12, 49, 86, 123, 160, 197, 234, 15, 52, 89, 126, 163, 200, 237, 18, 55, 92, 129, 166, 203, 240, 21, 58, 95, 132, 169, 206, 243, 24, 61, 98
