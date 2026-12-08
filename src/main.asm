@@ -34,7 +34,7 @@ maxl    !byte 0
 turbo   !byte 0
 oldturbo !byte 0
 period  !word 0
-offset  !byte 126
+offset  !byte 123
 mode    !byte 0
 tailv   !byte 1
 fvec    !word f0
@@ -342,7 +342,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 25", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 26", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -1122,9 +1122,10 @@ calib2  lda ssum
 ; tune: count lines whose catch phase differs from the line before; if the
 ; phase keeps walking, try the next fine delay (the clocks drift, so keep checking)
 tune    lda mode
-        bne +++
-        ldx #0
-        ldy #1
+        beq +
+        rts
++       ldx #0                   ; count lines caught at a different point
+        ldy #1                   ; than the line before
 -       lda WAITK,y
         cmp WAITK-1,y
         beq +
@@ -1133,20 +1134,55 @@ tune    lda mode
         cpy #LINES
         bne -
         stx wchg
-        cpx #12
-        bcc +++
-        ldx fine
+        lda tstate
+        cmp #6
+        bcs tn_lock
+        tax                      ; scanning: score this setting, try the next
+        lda wchg
+        sta tscore,x
         inx
         cpx #6
-        bcc +
-        ldx #0
-+       stx fine
+        bcc tn_set
+        ldx #0                   ; all six tried: keep the best
+        ldy #1
+-       lda tscore,y
+        cmp tscore,x
+        bcs +
+        tya
+        tax
++       iny
+        cpy #6
+        bne -
+        lda #6
+        sta tstate
+        lda #0
+        sta tbad
+        jmp tn_fx
+tn_set  stx tstate
+tn_fx   stx fine
         lda ftab_lo,x
         sta fvec
         lda ftab_hi,x
         sta fvec+1
+        rts
+tn_lock lda wchg                 ; locked: rescan only after ~1 s of trouble
+        cmp #24
+        bcc +
+        inc tbad
+        lda tbad
+        cmp #50
+        bcc ++
+        lda #0
+        sta tstate
+        tax
         inc ftries
-+++     rts
+        jmp tn_fx
++       lda #0
+        sta tbad
+++      rts
+tstate  !byte 0
+tbad    !byte 0
+tscore  !fill 6, 0
 ftab_lo !byte <f0, <f1, <f2, <f3, <f4, <f5
 ftab_hi !byte >f0, >f1, >f2, >f3, >f4, >f5
 
