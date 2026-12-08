@@ -3,7 +3,7 @@
 Qb (by Retroactive) was the first game brought up on the C64U 2600 Loader.
 These notes record exactly how the working builds were made and tested, so the
 same steps can be repeated for the next game. The state described here is
-**test build 40** (tag `qb-test40`), December 2026.
+**test build 40** (commit `c985e55`), December 2026.
 
 The Qb ROMs are private test copies and are **not** in this repository.
 
