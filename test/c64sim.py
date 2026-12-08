@@ -8,6 +8,8 @@ import ref2600
 ROMDIR = os.environ.get('C64ROMS', '/usr/share/vice/C64')
 
 class C64Mem:
+    BASE = 63         # cycles per raster line at 1 MHz: 63 PAL, 65 NTSC
+    NLINES = 312      # raster lines per frame: 312 PAL, 263 NTSC
     CPL = 63          # turbo cycles per raster line (63 = stock 1 MHz)
     TURBO = False     # $D031 readable (C64U turbo registers)
     def __init__(self):
@@ -27,7 +29,7 @@ class C64Mem:
         self.ta_mask = 0
         self.ta_flag = 0
     def tick(self):
-        return self.cpu.processorCycles // (self.CPL // 63)
+        return self.cpu.processorCycles // (self.CPL // self.BASE)
     def ta_value(self):
         if not self.ta_run:
             return self.ta_val
@@ -41,7 +43,7 @@ class C64Mem:
                 self.ta_flag |= 1
                 self.ta_seen = u
     def line(self):
-        return (self.cpu.processorCycles // self.CPL) % 312
+        return (self.cpu.processorCycles // self.CPL) % self.NLINES
     def __getitem__(self, a):
         p = self.ram[1] & 7
         if a >= 0xE000 and p & 2:
@@ -109,7 +111,7 @@ class C64Mem:
                 return
             if r == 0x031 and self.TURBO:
                 self.io[0x31] = v
-                self.CPL = 63 * 70 if (v & 15) == 15 else 63
+                self.CPL = self.BASE * 70 if (v & 15) == 15 else self.BASE
                 return
             self.io[r] = v
             return

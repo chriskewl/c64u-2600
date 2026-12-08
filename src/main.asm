@@ -325,6 +325,7 @@ start   sei
 skipturbo
 +
         jsr sn_init
+        jsr sn_ntsc
         jsr rt_init
         lda #1                   ; DIAG: white = game starting
         sta $d020
@@ -348,7 +349,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 34", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 35", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -932,6 +933,53 @@ mainend
 
         * = $2180                ; DIAG helpers and text
 
+; sn_ntsc: the SID frequency table is built for a PAL clock (985248 Hz).
+; On NTSC (1022727 Hz) scale it by 0.9644 (1 - 1/32 - 1/256 - 1/2048),
+; within 0.1% of the true 0.9634, so notes keep their pitch.
+sn_ntsc lda cpl
+        cmp #63
+        beq +++
+        ldx #0
+-       lda sn_fhi,x             ; v = hi:lo (result in a1:a0, original in so1:so0)
+        sta a1
+        sta so1
+        lda sn_flo,x
+        sta a0
+        sta so0
+        ldy #5                   ; t = v >> 5
+        jsr sn_shr
+        jsr sn_sub
+        ldy #8                   ; t = v >> 8
+        jsr sn_shr
+        jsr sn_sub
+        ldy #11
+        jsr sn_shr
+        jsr sn_sub
+        inx
+        bne -
++++     rts
+sn_shr  lda so1                  ; d1:d0 = original v >> Y
+        sta d1
+        lda so0
+        sta d0
+-       lsr d1
+        ror d0
+        dey
+        bne -
+        rts
+so0     !byte 0
+so1     !byte 0
+sn_sub  lda a0                   ; table entry = a - d (running result)
+        sec
+        sbc d0
+        sta a0
+        sta sn_flo,x
+        lda a1
+        sbc d1
+        sta a1
+        sta sn_fhi,x
+        rts
+
 ; nmirow: dump rows 18-19 after RESTORE: where the CPU was and why
 nmirow  lda nmif
         beq +
@@ -1213,8 +1261,9 @@ frm_t   lda trapc                 ; border black (no diagnostic band)
         sta fret
         lda #>lineT
         sta fret+1
-        lda #62                  ; latch: 63 cycles per underflow
-        sta $dc04
+        ldx cpl                  ; latch: one underflow per raster line
+        dex                      ; (63 cycles PAL, 65 NTSC, 64 old NTSC)
+        stx $dc04
         lda #0
         sta $dc05
         lda offset               ; sub-microsecond part, per line
