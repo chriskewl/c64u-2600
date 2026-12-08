@@ -349,7 +349,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 36", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 37", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
