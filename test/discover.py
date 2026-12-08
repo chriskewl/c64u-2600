@@ -13,7 +13,9 @@ def _i(self,*a,**k):
 ref2600.Mem.__init__=_i
 # usage: discover.py ROM SEED FRAMES -> /tmp/disc_SEED.pkl (reached code, RTS targets)
 rom=open(sys.argv[1],'rb').read(); seed=int(sys.argv[2]); frames=int(sys.argv[3])
+lpf=int(sys.argv[4]) if len(sys.argv)>4 else 262
+out=sys.argv[5] if len(sys.argv)>5 else f'/tmp/disc_{seed}.pkl'
 pcs=set(); rts=set()
-ref2600.run(rom, max_events=10**12, max_cycles=76*262*frames, pcs=pcs, script=scripts.make(seed, frames+100), rts=rts)
-pickle.dump((pcs,rts),open(f'/tmp/disc_{seed}.pkl','wb'))
+ref2600.run(rom, max_events=10**12, max_cycles=76*lpf*frames, pcs=pcs, script=scripts.make(seed, frames+100), rts=rts, lpf=lpf)
+pickle.dump((pcs,rts),open(out,'wb'))
 print('seed',seed,'pcs',len(pcs),'rts',len(rts))

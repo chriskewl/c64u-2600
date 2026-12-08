@@ -90,6 +90,9 @@ STORES = {'STA', 'STX', 'STY', 'SAX'}
 RMW = {'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC'}
 
 
+BADOPS = []
+
+
 def trace(rom, entries):
     def rd(a):
         return rom[a & 0xFFF]
@@ -103,7 +106,11 @@ def trace(rom, entries):
                 break
             op = rd(a)
             if op not in OPS:
-                raise SystemExit(f"unknown opcode ${op:02x} at ${a:04x}")
+                # data reached through a guessed entry point (jump-table
+                # expansion): stop here with a trap, like BRK
+                insts[a] = (op, 'BRK', 'imp', 7, [])
+                BADOPS.append(a)
+                break
             m, md, cyc = OPS[op]
             L = MODES[md]
             opd = [rd(a + i) for i in range(1, L)]
@@ -426,7 +433,8 @@ def main():
         f.write("C64ALT\n")
         for i in range(0, 128, 16):
             f.write("        !byte " + ", ".join(str(c) for c in alt[i:i + 16]) + "\n")
-    print(f"{len(insts)} instructions, {len(starts)} block starts, {len(rts)} return points")
+    print(f"{len(insts)} instructions, {len(starts)} block starts, {len(rts)} return points"
+          + (f", {len(BADOPS)} invalid-opcode traps" if BADOPS else ""))
 
 
 if __name__ == "__main__":
