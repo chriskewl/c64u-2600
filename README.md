@@ -7,9 +7,11 @@ turbo CPU.
 
 by Chris Kewl - <https://chriskewl.com>
 
-> Status: in development. The first test game runs on real C64U hardware with
-> a clean, stable picture; speed work is in progress. Sound, collisions, bank
-> switching, the disk loader menu and the desktop converter are still to come.
+> Status: in development. The first test game, Qb, runs on real C64U hardware
+> at full speed on PAL with picture, sound, joystick or keyboard, and on-screen
+> status messages. How it was built is written up in [docs/qb.md](docs/qb.md).
+> Bank switching, the disk loader menu and the desktop converter are still to
+> come.
 
 ## How it works
 
@@ -67,5 +69,6 @@ beam racing.
 | `src/` | the C64 program: display and start-up, runtime, renderer, tables |
 | `tools/` | the translator, palette conversion, C64U config template |
 | `test/` | reference model, pixel check, profilers, C64 simulator |
-| `games/` | per-game code-address lists (no ROMs) |
+| `games/` | per-game options, titles and code-address lists (no ROMs) |
+| `docs/` | write-ups, e.g. [how Qb was built](docs/qb.md) |
 | `probe/` | hardware timing probe |

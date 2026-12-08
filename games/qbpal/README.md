@@ -6,3 +6,5 @@ it is a private test copy. Build with:
     ./build.sh "Qb (2.15) (Retroactive) (PAL).a26" qbpal games/qbpal
 
 using the options in games/qbpal/options.
+
+Full build and test notes: [docs/qb.md](../../docs/qb.md).
