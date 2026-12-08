@@ -323,7 +323,7 @@ start   sei
         sta $d019
         sta $d01a
 skipturbo
-+       jsr showinfo             ; DIAG 9: turbo + line length on screen for 2 s
++
         jsr sn_init
         jsr rt_init
         lda #1                   ; DIAG: white = game starting
@@ -348,7 +348,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 32", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 33", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -605,7 +605,7 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         sta $dc00
         rts
 
-nmi
+nmi     jmp nmidump              ; RESTORE: crash dump (DIAG)
 quit    sei
         lda oldturbo
         cmp #$ff
@@ -930,6 +930,43 @@ mainend
         !if mainend > $1000 { !error "main program too big" }
 
         * = $2180                ; DIAG helpers and text
+
+; nmirow: dump rows 18-19 after RESTORE: where the CPU was and why
+nmirow  lda nmif
+        beq +
+        ldx #18
+        lda #<d_nmi
+        ldy #>d_nmi
+        jsr dtext
+        ldx #19
+        lda #<d_nmi2
+        ldy #>d_nmi2
+        jsr dtext
+        ldx #0
+-       lda crb,x                ; pc (hi, lo) p sp 01 vec(hi, lo) d019 d01a dc0d dc0e
+        stx crx
+        jsr dhex
+        ldx crx
+        inx
+        cpx #11
+        bne -
++       rts
+d_nmi   !scr "restore:pc    p  sp 01 vec   19 1a 0d 0e", 0
+d_nmi2  !scr "        ", 0
+nmif    !byte 0
+crx     !byte 0
+crb                              ; (in this order: printed as a row)
+crpch   !byte 0
+crpcl   !byte 0
+crp     !byte 0
+crsp    !byte 0
+cr01    !byte 0
+crvh    !byte 0
+crvl    !byte 0
+cr19    !byte 0
+cr1a    !byte 0
+crdc    !byte 0
+crce    !byte 0
 
 ; ---- sound: the 2600's two channels on SID voices 1 and 2 ---------------
 ; snd_write: a write to AUDC0/1 ($15/$16), AUDF0/1 ($17/$18) or AUDV0/1
@@ -1681,79 +1718,6 @@ restdsp lda dsave
 m_tyes  !scr "turbo: yes, line length (cycles): ", 0
 m_tno   !scr "turbo: no (test mode, no picture)", 0
 m_tl    !scr "$d031 at start (twice): ", 0
-m_dl    !scr "16 drawn lines took raster lines: ", 0
-dline   !byte 0
-m_wait  !scr "starting the game in 2 seconds...", 0
-showinfo
-        lda turbo                ; DIAG 14: how many raster lines do 16 drawn lines take?
-        beq +
-        jsr rdl
-        sta dline
--       jsr rdl
-        cmp dline
-        beq -
-        sta dline
-        ldx #16
--       ldy #0
-        txa
-        pha
-        jsr DRAW
-        pla
-        tax
-        dex
-        bne -
-        jsr rdl
-        sec
-        sbc dline
-        sta dline
-+       lda #$1b                 ; display on for a moment
-        sta $d011
-        lda #6
-        sta $d021
-        lda turbo
-        beq +
-        ldx #20
-        lda #<m_tyes
-        ldy #>m_tyes
-        jsr dtext
-        lda period+1
-        jsr dhex
-        dec dcol
-        lda period
-        jsr dhex
-        jmp ++
-+       ldx #20
-        lda #<m_tno
-        ldy #>m_tno
-        jsr dtext
-++      ldx #19
-        lda #<m_dl
-        ldy #>m_dl
-        jsr dtext
-        lda dline
-        jsr dhex
-        ldx #21
-        lda #<m_tl
-        ldy #>m_tl
-        jsr dtext
-        lda tlines
-        jsr dhex
-        lda oldturbo
-        jsr dhex
-        ldx #22
-        lda #<m_wait
-        ldy #>m_wait
-        jsr dtext
-        ldx #100                 ; about 2 seconds of frames
-si_w1   lda $d011
-        bpl si_w1
-si_w2   lda $d011
-        bmi si_w2
-        dex
-        bne si_w1
-        lda #$0b
-        sta $d011
-        rts
 ; dump: F7 - stop, screen on, print the game's state
 dump    sei
         lda #$1b
@@ -1965,6 +1929,7 @@ dump    sei
         sta wline
         ldx #16
         jsr wrow
+        jsr nmirow
 -       jmp -
 wrow    lda #<d_l
         ldy #>d_l
@@ -2064,6 +2029,40 @@ makenib ldx #0
         inx
         bne -
         rts
+
+; nmidump (RESTORE): note the machine state, then show the dump. Works
+; even when ordinary interrupts are dead (NMI can't be switched off).
+nmidump pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        sta cr01
+        lda #$35
+        sta $01
+        tsx
+        stx crsp
+        lda $0104,x              ; P, PCL, PCH pushed by the NMI
+        sta crp
+        lda $0105,x
+        sta crpcl
+        lda $0106,x
+        sta crpch
+        lda $fffe
+        sta crvl
+        lda $ffff
+        sta crvh
+        lda $d019
+        sta cr19
+        lda $d01a
+        sta cr1a
+        lda $dc0d
+        sta crdc
+        lda $dc0e
+        sta crce
+        inc nmif
+        jmp dump
 tabend
         }
         !if tabend > $f000 { !error "renderer tables too big" }

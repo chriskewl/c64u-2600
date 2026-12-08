@@ -10,7 +10,6 @@ for line in open(os.path.join(sys.argv[1],'game.lbl')):
     if m: L[m.group(1)]=int(m.group(2),16)
 mem,cpu=c64sim.load(os.path.join(sys.argv[1],'game.prg'))
 cpu.pc=L['start']; cpu.sp=0xf6
-assert mem.ram[L['si_w1']-2]==0xa2; mem.ram[L['si_w1']-1]=1   # 2-second pause -> 1 frame
 irqs=0; n=0; started=False
 N=int(sys.argv[2])
 while n<N:
