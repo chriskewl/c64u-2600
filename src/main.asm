@@ -942,6 +942,8 @@ sn_ntsc lda cpl
         lda #85                  ; NTSC: timer-mode picture position
         sta offset               ; (found centered on hardware)
         sta offs+2
+        lda #MSGNTSC             ; status text higher (shorter NTSC frame)
+        sta msgrow
         ldx #0
 -       lda sn_fhi,x             ; v = hi:lo (result in a1:a0, original in so1:so0)
         sta a1

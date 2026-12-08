@@ -3,14 +3,18 @@
 ;
 ; After a setting changes (controls, line mode, picture position) a line of
 ; text shows for about two seconds under the game picture. The text lives in
-; spare rows of the picture tables (rows 194-201; the game uses 0-191) and is
-; drawn by the same picture interrupt: the interrupt draws nlines lines,
-; 202 while a message shows and LINES (192) otherwise.
+; spare rows of the picture tables (the game uses rows 0-191) and is drawn by
+; the same picture interrupt: the interrupt draws nlines lines, through the
+; text while a message shows and LINES (192) otherwise. F1 and F3 show
+; RESET and SELECT when pressed.
 ; Called from pace (main program, once per 2600 frame), never from an
 ; interrupt, so drawing the text can't delay a picture line.
 
-MSGROW  = 194                    ; first text row (two blank rows above)
-MSGLINES = 202
+; First text row: PAL 206 (14 blank rows under the picture). NTSC 198: its
+; frame has only 263 lines and raster mode counts lines in 8 bits, so the
+; last drawn line must stay below raster 263 (TOP + 206 = 262).
+MSGPAL  = 206
+MSGNTSC = 198
 MSGTIME = 120                    ; frames shown (about 2 s)
 mp      = $7e                    ; zero-page pointer (renderer's spare bytes)
 
@@ -47,6 +51,21 @@ msgchk  lda msgfirst             ; first call: remember, show nothing
         ldx #<m_pos
         ldy #>m_pos
         jmp msgnew
++       lda swchb                ; F1 / F3 (console switches, 0 = pressed)
+        and #3
+        cmp lsw
+        beq +
+        sta lsw
+        lsr
+        bcs ++                   ; reset not pressed: select?
+        ldx #<m_rst
+        ldy #>m_rst
+        jmp msgnew
+++      lsr
+        bcs +
+        ldx #<m_sel
+        ldy #>m_sel
+        jmp msgnew
 +       lda msgt                 ; count down; then back to 192 lines
         beq +
         dec msgt
@@ -61,6 +80,9 @@ msgsave lda ctrl
         sta lmode2
         lda offset
         sta loff
+        lda swchb
+        and #3
+        sta lsw
         rts
 
 ; msgpos: put the position (offset, decimal) into m_posn
@@ -92,15 +114,19 @@ msgpos  lda offset
 msgnew  stx getch+1              ; (self-modifying: the string's address)
         sty getch+2
         jsr msgsave
+        lda msgrow               ; text rows: msgrow .. msgrow+7
+        clc
+        adc #8
+        sta mend
         lda #0                   ; clear the text rows on all 80 columns
         sta mp
         lda #>IMG
         sta mp+1
 --      lda #0
-        ldy #MSGROW
+        ldy msgrow
 -       sta (mp),y
         iny
-        cpy #MSGROW+8
+        cpy mend
         bne -
         inc mp+1
         lda mp+1
@@ -180,7 +206,7 @@ mgl     lda $d000,y
         asl mbits
         lda mr
         clc
-        adc #MSGROW
+        adc msgrow
         tay
         pla
         sta (mp),y
@@ -197,7 +223,7 @@ mgl     lda $d000,y
         sta mcol
         inc mchi
         jmp mchar
-mdone   lda #MSGLINES
+mdone   lda mend
         sta nlines
         lda #MSGTIME
         sta msgt
@@ -207,10 +233,13 @@ getch   lda $ffff,y              ; character Y of the message (Z set at the end)
         rts
 
 ; two pixels (left bit, right bit) -> picture byte (left pixel in the low
-; nibble), white (1) on black
-mpix    !byte $00, $10, $01, $11
+; nibble), yellow (7) on black
+mpix    !byte $00, $70, $07, $77
 
 nlines  !byte LINES
+msgrow  !byte MSGPAL
+mend    !byte 0
+lsw     !byte 3
 msgt    !byte 0
 msgfirst !byte 0
 lctrl   !byte 0
@@ -229,5 +258,7 @@ m_joy   !scr "joystick", 0
 m_kbd   !scr "keyboard", 0
 m_tim   !scr "timer mode", 0
 m_ras   !scr "raster mode", 0
+m_rst   !scr "reset", 0
+m_sel   !scr "select", 0
 m_pos   !scr "position "
 m_posn  !scr "000", 0
