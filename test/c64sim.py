@@ -16,6 +16,7 @@ class C64Mem:
         self.ram = bytearray(65536)
         self.kernal = open(os.path.join(ROMDIR, 'kernal-901227-03.bin'), 'rb').read()
         self.basic = open(os.path.join(ROMDIR, 'basic-901226-01.bin'), 'rb').read()
+        self.chargen = open(os.path.join(ROMDIR, 'chargen-901225-01.bin'), 'rb').read()
         self.cpu = None
         self.io = bytearray(4096)
         self.io_writes = []
@@ -50,6 +51,8 @@ class C64Mem:
             return self.kernal[a - 0xE000]
         if 0xA000 <= a < 0xC000 and (p & 3) == 3:
             return self.basic[a - 0xA000]
+        if 0xD000 <= a < 0xE000 and (p & 3) and not (p & 4):
+            return self.chargen[a - 0xD000]
         if 0xD000 <= a < 0xE000 and (p & 3) and p & 4:
             r = a & 0xFFF
             if r == 0x012:

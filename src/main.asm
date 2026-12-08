@@ -349,7 +349,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 37", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 38", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -486,7 +486,7 @@ lineC   ldx offset               ; 4 + 8*offset - 1
         dex
         bne -
         iny                      ; 7
-        cpy #LINES
+        cpy nlines
         beq +
         jmp lineB
 +       lda trapc                 ; border black
@@ -1200,7 +1200,8 @@ settail lda #1
 ; pace: once per 2600 frame (VSYNC). Keeps the game at its real speed:
 ; waits when ahead of real time, skips the next frame's picture when behind
 ; (the game logic always runs; at least every 4th picture is drawn).
-pace    lda #6                   ; C64 frame rate: PAL 50 (6), NTSC 60 (5)
+pace    jsr msgchk               ; status message (settings changed)
+        lda #6                   ; C64 frame rate: PAL 50 (6), NTSC 60 (5)
         ldx cpl
         cpx #63
         beq +
@@ -1351,7 +1352,7 @@ lineT   ldx offlo                ; sub-microsecond offset
         jsr DRAW
         iny
         sty cline
-        cpy #LINES
+        cpy nlines
         bne +
         lda #$01                 ; last line: stop the timer, and drop any
         sta $dc0d                ; request it already raised (a late line can
@@ -2052,6 +2053,7 @@ diagend
         * = $3000
         !source "runtime.asm"
         !source "render.asm"
+        !source "status.asm"
         !source "game.asm"
 codeend
         !if codeend > IMG { !error "game code too big" }
