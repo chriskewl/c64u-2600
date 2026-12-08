@@ -9,6 +9,7 @@ IMG     = $8000
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
         !source "game.asm"
+snd_write rts                    ; (no SID in the test image)
 frame_hook
 !ifdef SKIPTEST {
         lda rskip                ; test: draw every other frame

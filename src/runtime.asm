@@ -675,7 +675,10 @@ iw_s4   cmp #4                   ; HMCLR: zero the motion shadows, record
         sta WREG+$24
         jmp iw_rec
 iw_s5   cmp #5                   ; RIOT: the general path
-        bne iw_x                 ; 2: sound / RSYNC: dropped
+        beq +
+        jsr snd_write            ; 2: sound (RSYNC is ignored there)
+        jmp iw_x
++
         ldx sxx
         lda wreg
         jmp iowrite_n
@@ -713,7 +716,10 @@ iowrite_n
         sta WREG+$24
 +       lda wkind,x              ; 1 drop if unchanged, 2 drop (sound),
         cmp #2                   ; anything else: record
-        beq w_done
+        bne +
+        jsr snd_write            ; sound (RSYNC is ignored there)
+        jmp w_done
++
         cmp #1
         bne w_rec
         lda tval

@@ -196,8 +196,8 @@ start   sei
         inx
         bne -
 -
-!for .p, 0, 5 {
-        lda TABTMP + .p * 256, x   ; renderer tables -> $e800
+!for .p, 0, 7 {
+        lda TABTMP + .p * 256, x   ; renderer and sound tables -> $e800
         sta $e800 + .p * 256, x
 }
         inx
@@ -324,6 +324,7 @@ start   sei
         sta $d01a
 skipturbo
 +       jsr showinfo             ; DIAG 9: turbo + line length on screen for 2 s
+        jsr sn_init
         jsr rt_init
         lda #1                   ; DIAG: white = game starting
         sta $d020
@@ -347,7 +348,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 30", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 31", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -612,6 +613,7 @@ quit    sei
         sta $d031
 +       lda #0
         sta $d01a
+        sta $d418                ; silence
         lda #$37
         sta $01
         lda #$1b
@@ -741,39 +743,6 @@ rdl     lda $d012
         bne rdl
         rts
 
-divide  lda #0
-        sta r0
-        sta r1
-        ldx #24
--       asl a0
-        rol a1
-        rol a2
-        rol r0
-        rol r1
-        lda r0
-        sec
-        sbc d0
-        tay
-        lda r1
-        sbc d1
-        bcc +
-        sta r1
-        sty r0
-        inc a0
-+       dex
-        bne -
-        rts
-
-makenib ldx #0
--       txa
-        lsr
-        lsr
-        lsr
-        lsr
-        sta NIB,x
-        inx
-        bne -
-        rts
 
 ; ------------------------------------------------------------------
 ; build DRAW for the measured period (2 dots per 2600 pixel)
@@ -962,6 +931,103 @@ mainend
 
         * = $2180                ; DIAG helpers and text
 
+; ---- sound: the 2600's two channels on SID voices 1 and 2 ---------------
+; snd_write: a write to AUDC0/1 ($15/$16), AUDF0/1 ($17/$18) or AUDV0/1
+; ($19/$1a): X = register, tval = value. Keeps Y.
+snd_write
+        cpx #$15
+        bcc +
+        cpx #$1b
+        bcs +
+        sty sny
+        lda tval
+        sta AUDS-$15,x
+        txa
+        sec
+        sbc #$15
+        and #1
+        tax
+        jsr sn_upd
+        ldy sny
++       rts
+; sn_upd: set SID voice X (0/1) from AUDC/AUDF/AUDV
+sn_upd  stx snc
+        lda snvb,x
+        sta snvo
+        lda AUDS+4,x             ; volume
+        and #15
+        sta snv
+        lda AUDS,x               ; distortion
+        and #15
+        tay
+        lda sn_wave,y
+        sta snw
+        beq sn_off
+        lda snv
+        beq sn_off
+        lda sn_pw,y
+        sta snp
+        lda AUDS+2,x             ; frequency
+        and #31
+        clc
+        adc sn_row,y
+        tax
+        ldy snvo
+        lda sn_flo,x
+        sta $d400,y
+        lda sn_fhi,x
+        sta $d401,y
+        lda #0
+        sta $d402,y
+        lda snp
+        sta $d403,y
+        lda #0                   ; attack/decay fastest
+        sta $d405,y
+        lda snv                  ; sustain = volume, release fastest
+        asl
+        asl
+        asl
+        asl
+        sta $d406,y
+        ldx snc
+        lda snv                  ; louder than before: restart the note
+        cmp sn_lv,x              ; (a SID voice won't climb to a higher
+        beq +                    ; sustain level on its own)
+        bcc +
+        lda snw
+        sta $d404,y
++       lda snw
+        ora #1
+        sta $d404,y
+        lda snv
+        sta sn_lv,x
+        rts
+sn_off  ldy snvo                 ; silent: gate off
+        lda snw
+        and #$fe
+        sta $d404,y
+        ldx snc
+        lda #0
+        sta sn_lv,x
+        rts
+sn_init lda #0                   ; SID: all quiet, full master volume
+        ldx #$18
+-       sta $d400,x
+        dex
+        bpl -
+        lda #$0f
+        sta $d418
+        rts
+AUDS    !fill 6, 0               ; AUDC0 AUDC1 AUDF0 AUDF1 AUDV0 AUDV1
+snvb    !byte 0, 7
+sn_lv   !byte 0, 0
+snc     !byte 0
+snvo    !byte 0
+snv     !byte 0
+snw     !byte 0
+snp     !byte 0
+sny     !byte 0
+
 ; kbdjoy: keyboard as the joystick: W A S D move, Space fires.
 ; Returns the same active-low bits as $dc00 (0 up, 1 down, 2 left,
 ; 3 right, 4 fire). Only one of joystick/keyboard is read at a time:
@@ -1008,8 +1074,8 @@ kbdjoy  lda #$ff
 +       lda kj
         rts
 ; f5tog: F5 (row 0 bit 6, in X) switches joystick / keyboard, once per press
-f5tog   txa
-        and #$40
+f5tog   txa                      ; (returns the key bits in A again:
+        and #$40                 ;  the caller tests them next)
         bne ++
         lda f5was
         bne +
@@ -1017,9 +1083,11 @@ f5tog   txa
         lda ctrl
         eor #1
         sta ctrl
-+       rts
++       txa
+        rts
 ++      lda #0
         sta f5was
+        txa
         rts
 kj      !byte $ff
 f5was   !byte 0
@@ -1961,6 +2029,41 @@ codeend
         * = TABTMP
         !pseudopc $e800 {
         !source "render_tab.asm"
+        !source "sound_tab.asm"
+; (code that runs only after the start-up copy can live here too)
+divide  lda #0
+        sta r0
+        sta r1
+        ldx #24
+-       asl a0
+        rol a1
+        rol a2
+        rol r0
+        rol r1
+        lda r0
+        sec
+        sbc d0
+        tay
+        lda r1
+        sbc d1
+        bcc +
+        sta r1
+        sty r0
+        inc a0
++       dex
+        bne -
+        rts
+
+makenib ldx #0
+-       txa
+        lsr
+        lsr
+        lsr
+        lsr
+        sta NIB,x
+        inx
+        bne -
+        rts
 tabend
         }
-        !if tabend > $ee00 { !error "renderer tables too big" }
+        !if tabend > $f000 { !error "renderer tables too big" }
