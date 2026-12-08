@@ -220,7 +220,9 @@ rt_init
         jsr rinit
         rts
 
-rt_trap jmp rt_trap              ; unknown code address (rlo/rhi hold it)
+rt_trap lda #2                   ; unknown code address (rlo/rhi hold it):
+        sta trapc                ; red border, stop here (F7 shows where)
+-       jmp -
 
 ; ---------------------------------------------------------------- clock
 ; addc_tab: 64 entries of 7 bytes, entry n-1 adds n cycles,

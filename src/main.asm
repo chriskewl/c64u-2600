@@ -348,7 +348,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 31", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 32", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -487,7 +487,7 @@ lineC   ldx offset               ; 4 + 8*offset - 1
         cpy #LINES
         beq +
         jmp lineB
-+       lda #0                   ; border black
++       lda trapc                 ; border black
         sta $d020
         jsr input
         jsr tune
@@ -1167,7 +1167,7 @@ pics    !word 0
 ; frm_t (frame interrupt, line TOP-4): frame work, then start CIA 1 timer A
 ; in step with the raster: it underflows once per line (63 cycles at
 ; 1 MHz, the video chip's own clock), just before the picture's left edge.
-frm_t   lda #0                   ; border black (no diagnostic band)
+frm_t   lda trapc                 ; border black (no diagnostic band)
         sta $d020
         jsr input
         jsr tune

@@ -102,6 +102,7 @@ pfdr    = $0784
 pfb1    = $0785
 pfe     = $0786
 rskip   = $0787          ; $80: this 2600 frame's picture is skipped (set by frame_hook)
+trapc   = $0788          ; border color: 0, or 2 (red) after a runtime trap
 PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
 WREG    = $0740          ; 64 bytes: last value written to each TIA register
 
@@ -159,6 +160,8 @@ rinit   lda #0
         sta fline+1
         lda #$0f                 ; whole playfield map
         sta pfdirty
+        lda #0
+        sta trapc
         lda #0                   ; draw every frame until told otherwise
         sta rskip
         lda #0                   ; the all-zero state hashes to 0
