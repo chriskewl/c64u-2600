@@ -104,14 +104,21 @@ start   sei
         cld
         ldx #$ff
         txs
+        lda #0                   ; black screen, white text
+        sta $d020
+        sta $d021
+        lda #1
+        sta $0286
         lda #$93
         jsr $ffd2
-        ldx #0
--       lda t_title,x
-        beq +
-        jsr $ffd2
-        inx
-        bne -
+        ldx #11
+        lda #<t_load
+        ldy #>t_load
+        jsr ctext
+        ldx #12
+        lda #<t_game
+        ldy #>t_game
+        jsr ctext
 +       sei                      ; the KERNAL (JiffyDOS) printing turns IRQs back on
         lda #$7f                 ; silence CIA1 IRQs and CIA2 NMIs, acknowledge
         sta $dc0d
@@ -125,16 +132,6 @@ start   sei
         ; video standard: highest raster line
         lda #0
         sta maxl
-        lda #2                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step2
-        ldy #>m_step2
-        jsr dtext
-        pla
-        sta $01
 
 -       lda $d011
         bpl -
@@ -154,16 +151,6 @@ start   sei
         ldx #64
 +       stx cpl
 
-        lda #5                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step5
-        ldy #>m_step5
-        jsr dtext
-        pla
-        sta $01
 
         lda $d031                ; turbo registers there? ($ff without them, as SIDAmp checks)
         sta oldturbo
@@ -173,16 +160,6 @@ start   sei
         lda #1
         sta turbo
 +
-        lda #6                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step6
-        ldy #>m_step6
-        jsr dtext
-        pla
-        sta $01
 
         ; move the 2600 ROM copy to $f000 and patch the vectors
         lda #$36                 ; BASIC out: the tables at $a000 are RAM
@@ -204,16 +181,6 @@ start   sei
         bne -
         lda #$35                 ; RAM under BASIC and KERNAL, I/O on
         sta $01
-        lda #7                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step7
-        ldy #>m_step7
-        jsr dtext
-        pla
-        sta $01
 
         lda #<nmi
         sta $fffa
@@ -223,16 +190,6 @@ start   sei
         sta $fffe
         lda #>irq
         sta $ffff
-        lda #3                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step3
-        ldy #>m_step3
-        jsr dtext
-        pla
-        sta $01
 
         ; picture: black
         lda #0
@@ -248,16 +205,6 @@ start   sei
         ldx eptr+1
         cpx #$d0
         bne -
-        lda #4                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step4
-        ldy #>m_step4
-        jsr dtext
-        pla
-        sta $01
 
         lda #$7f                 ; CIA interrupts off
         sta $dc0d
@@ -269,8 +216,6 @@ start   sei
         sta $d01a
         lda #$0b                 ; display off: everything is border color
         sta $d011
-        lda #8                   ; DIAG: orange = display off reached
-        sta $d020
 
         lda turbo
         bne +
@@ -287,16 +232,6 @@ start   sei
         sta $d031
         jmp skipturbo
 +
-        lda #14                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step14
-        ldy #>m_step14
-        jsr dtext
-        pla
-        sta $01
 
         jsr makenib
         jsr build
@@ -304,16 +239,6 @@ start   sei
         jsr build
         jsr calib2
         jsr build
-        lda #13                 ; DIAG: step marker
-        sta $d020
-        lda $01                  ; DIAG: show the step on screen (needs I/O on)
-        pha
-        ldx #2
-        lda #<m_step13
-        ldy #>m_step13
-        jsr dtext
-        pla
-        sta $01
 
         lda #TOP-4               ; raster interrupt a few lines before the picture
         sta $d012
@@ -327,8 +252,6 @@ skipturbo
         jsr sn_init
         jsr sn_ntsc
         jsr rt_init
-        lda #1                   ; DIAG: white = game starting
-        sta $d020
         lda turbo
         beq +
         cli
@@ -349,7 +272,43 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 38", 13, 0
+; ctext: X = row, A/Y = address of a 0-terminated !scr string, centered
+ctext   sta dsp
+        sty dsp+1
+        ldy #0
+-       lda (dsp),y
+        beq +
+        iny
+        bne -
++       sty dcol
+        lda #40
+        sec
+        sbc dcol
+        lsr
+        clc
+        adc rowlo,x
+        sta dsc
+        lda rowhi,x
+        adc #0
+        sta dsc+1
+        ldy #0
+-       lda (dsp),y
+        beq +
+        sta (dsc),y
+        iny
+        bne -
++       lda dsc+1                ; color RAM: white (the screen clear may
+        clc                      ; fill it with the background color)
+        adc #$d4
+        sta dsc+1
+        lda #1
+-       dey
+        bmi +
+        sta (dsc),y
+        jmp -
++       rts
+t_load  !scr "loading", 0
+        !source "title.asm"      ; t_game: name and region (from build.sh)
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -1706,14 +1665,6 @@ rowhi
 dsp     = $f7
 dsc     = $f9
 dcol    !byte 0
-m_step2 !scr "step: video standard          ", 0
-m_step5 !scr "step: turbo check          ", 0
-m_step6 !scr "step: move rom to $f000          ", 0
-m_step7 !scr "step: basic/kernal off, vectors          ", 0
-m_step3 !scr "step: clear picture $8000-$cfff          ", 0
-m_step4 !scr "step: video chip setup          ", 0
-m_step14 !scr "step: timing measured          ", 0
-m_step13 !scr "step: line drawing built          ", 0
 aliashi !byte $80, $90, $a0, $c0, $40
 m_alive !scr "alive (count, $01): ", 0
 m_alive2 !scr "alive test finished", 0

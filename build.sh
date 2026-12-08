@@ -21,6 +21,12 @@ EXTRA=""
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
 OPTS="--topline 32"
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/options" ] && OPTS=$(cat "$GAMEDIR/options")
+# loading screen text: GAMEDIR/title (else NAME), plus the region
+TITLE="$NAME"
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/title" ] && TITLE=$(head -n 1 "$GAMEDIR/title")
+REGION=ntsc
+case " $OPTS " in *" --region pal "*) REGION=pal ;; esac
+python3 "$HERE/tools/titleasm.py" "$TITLE" "$REGION" > "$B/title.asm"
 python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
 (cd "$B" && acme -l game.lbl main.asm)
 cp "$B/game.prg" "$HERE/out/$NAME.prg"
