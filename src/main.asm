@@ -34,11 +34,13 @@ maxl    !byte 0
 turbo   !byte 0
 oldturbo !byte 0
 period  !word 0
-offset  !byte 123
+offset  !byte 101              ; current mode's picture position
+offs    !byte 123, 0, 101        ; saved position per mode (raster, -, timer)
 mode    !byte 2              ; 0 raster lines (key 1), 2 timer lines (key 2)
 tailv   !byte 1
 fvec    !word f0
 fret    !word lineC
+lmode   !byte 2
 offlo   !byte 1
 cline   !byte 0
 fine    !byte 0
@@ -345,7 +347,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 27", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 28", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -483,7 +485,7 @@ lineC   ldx offset               ; 4 + 8*offset - 1
         cpy #LINES
         beq +
         jmp lineB
-+       lda frames2              ; DIAG: bands change color when a 2600 frame completes
++       lda #0                   ; border black
         sta $d020
         jsr input
         jsr tune
@@ -558,6 +560,16 @@ input   lda #$ff
         bne +
         lda #2
         sta mode
++       lda mode                 ; mode changed? swap in its saved position
+        cmp lmode
+        beq +
+        ldx lmode
+        lda offset
+        sta offs,x
+        ldx mode
+        lda offs,x
+        sta offset
+        stx lmode
 +       lda #$df                 ; + (bit 0) right, - (bit 3) left
         sta $dc00
         lda $dc01
@@ -961,7 +973,7 @@ mainend
 ; frm_t (frame interrupt, line TOP-4): frame work, then start CIA 1 timer A
 ; in step with the raster: it underflows once per line (63 cycles at
 ; 1 MHz, the video chip's own clock), just before the picture's left edge.
-frm_t   lda frames2              ; DIAG: bands change color per 2600 frame
+frm_t   lda #0                   ; border black (no diagnostic band)
         sta $d020
         jsr input
         jsr tune
