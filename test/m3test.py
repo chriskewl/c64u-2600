@@ -50,7 +50,7 @@ REGION = os.environ.get('REGION', 'pal'); LPF = int(os.environ.get('LPF', '262')
 TOP = int(os.environ.get('TOPLINE', '44'))
 pal = palette.c64_table(REGION)
 log = ref2600.run(open(os.environ['ROM'], 'rb').read(), 10**9, 76 * LPF * (NF + 2),
-                  script=script, lpf=LPF)
+                  script=script, lpf=LPF, coll_top=TOP if os.environ.get('COLL') else None)
 frames = tia.render(log)
 
 

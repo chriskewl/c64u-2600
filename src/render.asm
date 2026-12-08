@@ -205,6 +205,9 @@ nextline
         sty nys
         lda rskip                ; picture skipped this frame: the writes
         beq +                    ; were applied as they happened
+!ifdef COLL {
+        jsr cxskip
+}
         inc fline
         bne ++
         inc fline+1
@@ -225,6 +228,7 @@ nextline
 finalize
         lda #0
         sta vis
+        sta cxl
         lda fline                ; drow = fline - TOPLINE (16-bit: PAL
         sec                      ; pictures run past frame line 255)
         sbc #<TOPLINE
@@ -351,6 +355,23 @@ fz_end  lda vis
         jsr compose
 ++      ldy drow
         jsr pack
+!ifdef COLL {
+        ldy drow                 ; this line's collisions, for the frames
+        lda cxl                  ; that don't draw it again
+        sta CXLN,y
+        jmp fz_lat
+}
++
+!ifdef COLL {
+        lda vis                  ; visible, unchanged: same collisions
+        beq +
+        ldy drow
+        lda CXLN,y
+        sta cxl
+fz_lat  lda cxl
+        ora cxlat
+        sta cxlat
+}
 +       inc fline
         bne +
         inc fline+1
@@ -1171,6 +1192,12 @@ plot    cmp sx0
         bcc +
         cmp sx1
         bcs +
+!ifdef COLL {
+        bit pcol                 ; a player pixel: collision checks
+        bpl pl_go
+        jsr pxcol                ; (keeps A)
+pl_go
+}
         lsr
         tay
         bcs ++
@@ -1193,6 +1220,9 @@ draw_p0 ldx #0
         jmp draw_p
 draw_p1 ldx #1
 draw_p  stx nsav
+        txa
+        ora #$80
+        sta pcol
         lda RREG+VDELP0_,x
         lsr
         bcc +
@@ -1261,7 +1291,9 @@ dp_next inc bitn
 draw_m0 ldx #0
         jmp draw_m
 draw_m1 ldx #1
-draw_m  lda RREG+ENAM0_,x
+draw_m  lda #0
+        sta pcol
+        lda RREG+ENAM0_,x
         and #2
         bne +
 -       rts
@@ -1305,6 +1337,8 @@ draw_m  lda RREG+ENAM0_,x
         rts
 
 draw_ball
+        lda #0
+        sta pcol
         lda RREG+VDELBL_
         lsr
         bcc +
@@ -1363,6 +1397,143 @@ copyoff !byte 0, 0, 0
         !byte 0, 0, 0
         !byte 0, 32, 64
         !byte 0, 0, 0
+
+;------------------------------------------------------------------
+; collisions. Each drawn player pixel is checked against the playfield,
+; the ball and both missiles; the results are kept per line (CXLN) so
+; lines that aren't drawn again (unchanged, or a skipped picture) count
+; with their last result. cxlat bits: 0-3 P0 with PF, BL, M0, M1;
+; 4-7 the same for P1. P0-P1, M0-M1 and the missile/ball-playfield pairs
+; aren't detected (they read as 0).
+cxl     !byte 0                  ; this line's collisions
+cxlat   !byte 0                  ; since the last CXCLR
+pcol    !byte 0                  ; $80 + player while drawing a player
+!ifdef COLL {
+pxx     !byte 0
+pxsx    !byte 0
+pxsy    !byte 0
+pxb     !byte 0
+pxw     !byte 0
+pxi     !byte 0
+pxn     !byte 0
+pxc     !byte 0
+pxs     !byte 0
+pxcol   sta pxx
+        stx pxsx
+        sty pxsy
+        lsr                      ; playfield block on?
+        lsr
+        sta pfn
+        jsr pfon
+        beq +
+        lda #1
++       sta pxb
+        lda RREG+VDELBL_         ; ball
+        lsr
+        lda enn
+        bcc +
+        lda eno
++       and #2
+        beq +
+        lda RREG+CTRLPF_
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        tax
+        lda widths,x
+        sta pxw
+        lda posb
+        jsr pxrun
+        bcs +
+        lda pxb
+        ora #2
+        sta pxb
++       ldx #0                   ; missiles
+pxm     lda RREG+ENAM0_,x
+        and #2
+        beq pxmn
+        lda RREG+RESMP0_,x
+        and #2
+        bne pxmn
+        stx pxi
+        lda RREG+NUSIZ0_,x
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        tay
+        lda widths,y
+        sta pxw
+        lda RREG+NUSIZ0_,x
+        and #7
+        tay
+        lda mcopies,y
+        sta pxn
+        lda times3,y
+        sta pxc
+-       ldx pxi
+        lda posm0,x
+        ldy pxc
+        clc
+        adc copyoff,y
+        jsr mod160
+        jsr pxrun
+        bcs +
+        ldx pxi
+        lda pxmb,x
+        ora pxb
+        sta pxb
+        jmp pxmn2
++       inc pxc
+        dec pxn
+        bne -
+pxmn2   ldx pxi
+pxmn    inx
+        cpx #2
+        bne pxm
+        lda pxb
+        ldx pcol                 ; player 1: bits 4-7
+        cpx #$81
+        bne +
+        asl
+        asl
+        asl
+        asl
++       ora cxl
+        sta cxl
+        ldx pxsx
+        ldy pxsy
+        lda pxx
+        rts
+pxmb    !byte 4, 8
+; pxrun: carry clear if pixel pxx is in [A, A + pxw) (wrapping at 160)
+pxrun   sta pxs
+        lda pxx
+        sec
+        sbc pxs
+        bcs +
+        adc #160
++       cmp pxw
+        rts
+; cxskip (skipped picture, nextline): the line's last collisions count
+cxskip  lda fline
+        sec
+        sbc #<TOPLINE
+        tax
+        lda fline+1
+        sbc #>TOPLINE
+        bne +
+        cpx #192
+        bcs +
+        lda CXLN,x
+        ora cxlat
+        sta cxlat
++       rts
+CXLN    !fill 192, 0
+}
 
 ; ------------------------------------------------------------------
 ; pack: copy LBUF into the picture tables, row Y

@@ -678,7 +678,12 @@ iw_s4   cmp #4                   ; HMCLR: zero the motion shadows, record
         jmp iw_rec
 iw_s5   cmp #5                   ; RIOT: the general path
         beq +
-        jsr snd_write            ; 2: sound (RSYNC is ignored there)
+        cmp #6                   ; CXCLR: clear the collision latch
+        bne iw_s2s
+        lda #0
+        sta cxlat
+        jmp iw_rec
+iw_s2s  jsr snd_write            ; 2: sound (RSYNC is ignored there)
         jmp iw_x
 +
         ldx sxx
@@ -708,7 +713,11 @@ iowrite_n
 +       cmp #$03                 ; RSYNC: not supported, ignored
         beq w_done
         tax                      ; skip writes that change nothing:
-        cpx #$2b                 ; HMCLR zeroes the motion registers
+        cpx #$2c                 ; CXCLR: clear the collision latch
+        bne +
+        lda #0
+        sta cxlat
++       cpx #$2b                 ; HMCLR zeroes the motion registers
         bne +
         lda #0
         sta WREG+$20
@@ -751,14 +760,18 @@ w_riot  lda wreg
         sta ts
         jmp w_done
 shifts  !byte 0, 3, 6, 10
+; collision registers: which cxlat bit gives bit 7 / bit 6
+;            CXM0P CXM1P CXP0FB CXP1FB CXM0FB CXM1FB CXBLPF CXPPMM
+cxm7    !byte $40,  $08,  $01,  $10,   0,     0,     0,     0
+cxm6    !byte $04,  $80,  $02,  $20,   0,     0,     0,     0
 
 ; wkind: per register (TIA $00-$3f, RIOT $40-$7f), what iow does with a write:
 ; 0 record, 1 record unless unchanged, 2 drop (sound, RSYNC), 3 WSYNC,
-; 4 HMCLR, 5 RIOT (general path). iowrite's own filter uses 0/1/2 only.
+; 4 HMCLR, 5 RIOT (general path), 6 CXCLR (clears the collision latch). iowrite's own filter uses 0/1/2 only.
 wkind
         !byte 0, 1, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
         !byte 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0
-        !byte 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 4, 0, 0, 0, 0
+        !byte 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 4, 6, 0, 0, 0
         !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
         !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
@@ -837,7 +850,23 @@ ioread
         bne +
         lda #$80
         jmp r_done
-+       lda #0                   ; collisions, paddles (milestone 2)
++       cmp #8                   ; collisions (from the renderer's latch)
+        bcs +
+        tax
+        ldy #0
+        lda cxlat
+        and cxm7,x
+        beq ++
+        ldy #$80
+++      lda cxlat
+        and cxm6,x
+        beq ++
+        tya
+        ora #$40
+        tay
+++      tya
+        jmp r_done
++       lda #0                   ; paddles
 r_done  sta tval
         ldx sxx
         ldy sy

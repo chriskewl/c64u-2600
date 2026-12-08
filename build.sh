@@ -28,6 +28,9 @@ TITLE="$NAME"
 REGION=ntsc
 case " $OPTS " in *" --region pal "*) REGION=pal ;; esac
 python3 "$HERE/tools/titleasm.py" "$TITLE" "$REGION" > "$B/title.asm"
+# collision detection costs time: only for games that need it
+DEFS=""
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/collisions" ] && DEFS="-DCOLL=1"
 SIZE=$(wc -c < "$ROM")
 if [ "$SIZE" -eq 32768 ]; then
   # F4 (32K): bank 0 translated, the other banks interpreted (REU needed)
@@ -41,11 +44,11 @@ if [ "$SIZE" -eq 32768 ]; then
   [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && cat "$GAMEDIR/rts.txt" >> "$B/x_rts.txt"
   python3 "$HERE/tools/recomp.py" "$B/bank0.rom" "$B/game.asm" --extra "$B/x_extra.txt" \
     --rts "$B/x_rts.txt" --banked --rombase 1000 --hashsize 64 --compact $OPTS
-  (cd "$B" && acme -DBANKED=1 -l game.lbl main.asm)
+  (cd "$B" && acme -DBANKED=1 $DEFS -l game.lbl main.asm)
   cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
 else
   python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
-  (cd "$B" && acme -l game.lbl main.asm)
+  (cd "$B" && acme $DEFS -l game.lbl main.asm)
   cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"
 fi
 cp "$B/game.prg" "$HERE/out/$NAME.prg"

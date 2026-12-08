@@ -262,3 +262,13 @@ m_rst   !scr "reset", 0
 m_sel   !scr "select", 0
 m_pos   !scr "position "
 m_posn  !scr "000", 0
+
+; wait1s: 50 frames (one second on PAL), for the loading screen
+wait1s  ldx #50
+w1s     bit $d011                ; wait for the bottom of the frame
+        bpl w1s
+-       bit $d011
+        bmi -
+        dex
+        bne w1s
+        rts

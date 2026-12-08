@@ -123,6 +123,20 @@ class TIA:
                 return pfcol
         return r[COLUBK]
 
+    def cx(self, x):
+        """Collision bits at pixel x, as the C64 renderer keeps them:
+        bits 0-3 P0 with playfield, ball, M0, M1; bits 4-7 the same for P1"""
+        r = self.r
+        if r[VBLANK] & 2:
+            return 0
+        p0 = self.player_on(0, x)
+        p1 = self.player_on(1, x)
+        if not (p0 or p1):
+            return 0
+        o = (self.pf_bit(x) | int(self.ball_on(x)) << 1 | int(self.missile_on(0, x)) << 2
+             | int(self.missile_on(1, x)) << 3)
+        return (o if p0 else 0) | ((o << 4) if p1 else 0)
+
     def write(self, reg, val, pos):
         r = self.r
         x = 3 * pos - 68
@@ -210,3 +224,73 @@ def render(events, nframes_max=100000):
     if cur:
         frames.append(cur)
     return frames
+
+
+# collision registers: which latch bit gives bit 7 / bit 6 (as runtime.asm)
+CXM7 = (0x40, 0x08, 0x01, 0x10, 0, 0, 0, 0)
+CXM6 = (0x04, 0x80, 0x02, 0x20, 0, 0, 0, 0)
+
+
+class Collisions:
+    """Collisions for the reference model, worked out line by line as the
+    game runs, the way the C64 renderer does: a line's collisions count when
+    the line ends, only for the 192 shown lines (from frame line 'top')."""
+    def __init__(self, top):
+        self.tia = TIA()
+        self.top = top
+        self.pending = {}
+        self.next = None
+        self.fl = -10 ** 9
+        self.latch = 0
+
+    def add(self, ev):
+        if self.next is None:
+            self.next = ev[0]
+        self.pending.setdefault(ev[0], []).append(ev)
+
+    def catch_up(self, line):
+        if self.next is None:
+            return
+        while self.next < line:
+            self._line(self.next)
+            self.next += 1
+
+    def read(self, reg, line):
+        self.catch_up(line)
+        v = 0
+        if self.latch & CXM7[reg]:
+            v |= 0x80
+        if self.latch & CXM6[reg]:
+            v |= 0x40
+        return v
+
+    def clear(self, line):
+        self.catch_up(line)
+        self.latch = 0
+
+    def _line(self, ln):
+        tia = self.tia
+        sched = []
+        self.fl += 1
+        for (_, pos, reg, val) in self.pending.pop(ln, []):
+            if reg == VSYNC and val & 2 and not tia.r[VSYNC] & 2:
+                self.fl = 0
+            if reg in (WSYNC, RSYNC):
+                continue
+            sched.append((3 * pos - 68 + DELAY.get(reg, 0), pos, reg, val))
+        vis = 0 <= self.fl - self.top < 192
+        k = 0
+        tia.hmove_blank = False
+        bits = 0
+        for x in range(160):
+            while k < len(sched) and sched[k][0] <= x:
+                _, pos, reg, val = sched[k]
+                tia.write(reg, val, pos)
+                k += 1
+            if vis:
+                bits |= tia.cx(x)
+        while k < len(sched):
+            _, pos, reg, val = sched[k]
+            tia.write(reg, val, pos)
+            k += 1
+        self.latch |= bits

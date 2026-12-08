@@ -128,6 +128,7 @@ start   sei
 !ifdef BANKED {
         jsr reuinit              ; window banks -> REU (stops here without one)
 }
+        jsr wait1s               ; let the title be read
 +       sei                      ; the KERNAL (JiffyDOS) printing turns IRQs back on
         lda #$7f                 ; silence CIA1 IRQs and CIA2 NMIs, acknowledge
         sta $dc0d

@@ -55,6 +55,7 @@ class Mem:
         self.switches = 0
         self.ram = bytearray(128)
         self.log = []
+        self.coll = None         # tia.Collisions, when the game needs them
         self.cpu = None
         self.wsync = False
         self.t0 = 0
@@ -99,6 +100,8 @@ class Mem:
                 return self.inpt4
             if r == 0x0D:
                 return 0x80
+            if r < 8 and self.coll is not None:  # collisions
+                return self.coll.read(r, self.now() // 76)
             return 0                            # collisions, paddles
         if a & 0x200 == 0:
             return self.ram[a & 0x7F]
@@ -119,6 +122,10 @@ class Mem:
             t = self.now()
             r = a & 0x3F
             self.log.append((t // 76, t % 76, r, v))
+            if self.coll is not None:
+                self.coll.add(self.log[-1])
+                if r == 0x2C:                   # CXCLR
+                    self.coll.clear(t // 76)
             if r == 0x02:
                 self.wsync = True
             return
@@ -131,9 +138,13 @@ class Mem:
             self.ts = (0, 3, 6, 10)[a & 3]
 
 
-def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, script=None, rts=None, lpf=262):
+def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, script=None, rts=None, lpf=262,
+        coll_top=None):
     mem = Mem(rom, script=script)
     mem.lpf = lpf
+    if coll_top is not None:
+        import tia
+        mem.coll = tia.Collisions(coll_top)
     cpu = CPU(memory=mem)
     mem.cpu = cpu
     cpu.cur_cycles = 0

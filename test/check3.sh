@@ -22,11 +22,13 @@ rows = s[j + 7:].split('\n')[:8]
 s = s[:j + 7] + col + s[j + 7 + len('\n'.join(rows)):]
 open(p, 'w').write(s)
 PYEOF
-(cd "$W" && acme -f plain -l m3.lbl m3sim.asm 2>&1 | grep -v "oversized\|called from" || true)
+DEFS=""; [ -f "$GAMEDIR/collisions" ] && DEFS="-DCOLL=1"
+(cd "$W" && acme -f plain $DEFS -l m3.lbl m3sim.asm 2>&1 | grep -v "oversized\|called from" || true)
 PY=python3; command -v pypy3 >/dev/null && PY=pypy3
 OPTS=$(cat "$GAMEDIR/options")
 REGION=ntsc; case "$OPTS" in *"--region pal"*) REGION=pal;; esac
 LPF=262; case "$OPTS" in *"--hz 50"*) LPF=312;; esac
 TOPLINE=$(echo "$OPTS" | sed -n 's/.*--topline \([0-9]*\).*/\1/p')
-export REGION LPF TOPLINE ROM=$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")
+COLL=""; [ -f "$GAMEDIR/collisions" ] && COLL=1
+export REGION LPF TOPLINE COLL ROM=$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")
 (cd "$W" && $PY "$HERE/test/m3test.py" "$FRAMES" "$SEED")
