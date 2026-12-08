@@ -348,7 +348,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 33", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 34", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -384,15 +384,15 @@ irq     pha
         sta lastpc
         lda $0106,x
         sta lastpc+1
-        lda $d019                ; raster interrupt? (bit 0)
+        lda $dc0d                ; CIA 1 timer A first: one picture line
+        lsr                      ; (every I/O access can stall the turbo CPU,
+        bcc +                    ;  so the line interrupt checks just one)
+        jmp irq_t
++       lda $d019                ; raster interrupt? (bit 0)
         sta sv19
         and #1
         bne irq_r
-        lda $dc0d                ; CIA 1 timer A: one picture line
-        lsr
-        bcc +
-        jmp irq_t
-+       sta svdc                 ; DIAG: neither - note and clear every source
+        sta svdc                 ; DIAG: neither - note and clear every source
         lda $dd0d
         sta svdd
         lda #$ff
@@ -423,6 +423,7 @@ irq_r   jsr rdl              ; DIAG 15: raster line at entry
         sta $dc0d
         lda #0
         sta $dc0e
+        lda $dc0d                ; and drop any request it already raised
         lda mode
         cmp #2
         bne +
@@ -1222,9 +1223,9 @@ frm_t   lda trapc                 ; border black (no diagnostic band)
         adc #1
         sta offlo
         lda offset               ; whole microseconds, once per frame:
-        and #$f8                 ; the timer starts 4 us (32 units) early,
-        sec                      ; plus half a microsecond of margin so
-        sbc #28                  ; the start never straddles a clock edge
+        and #$f8                 ; the timer starts 6 us (48 units) early
+        sec                      ; (LTV), plus half a microsecond of margin
+        sbc #44                  ; so the start never straddles a clock edge
         bcs +
         lda #1
 +       bne +
@@ -1246,11 +1247,16 @@ frm_t   lda trapc                 ; border black (no diagnostic band)
         jmp irq_x
 
 ; irq_t (timer interrupt): catch the timer's tick exactly, draw one line
-LTV     = 60                     ; tick to catch: 2 us after the underflow
+LTV     = 58                     ; tick to catch: 4 us after the underflow
 irq_t   ldy cline
 -       lda $dc04                ; coarse: wait for the tick value
         cmp #LTV
-        bne -
+        beq +
+        bcs -                    ; still early (it counts down)
+        lda #9                   ; late: draw now rather than wait a whole
+        sta WAITK,y              ; line (phase 9 marks it in the dump)
+        jmp lineT
++
         lda #LTV                  ; precise: checks every 6 cycles (unrolled)
 tpl      cmp $dc04
         bne te0
@@ -1295,10 +1301,11 @@ lineT   ldx offlo                ; sub-microsecond offset
         sty cline
         cpy #LINES
         bne +
-        lda #$01                 ; last line: stop the timer
-        sta $dc0d
-        lda #0
-        sta $dc0e
+        lda #$01                 ; last line: stop the timer, and drop any
+        sta $dc0d                ; request it already raised (a late line can
+        lda #0                   ; run past the next underflow; the request
+        sta $dc0e                ; would fire again with the timer stopped)
+        lda $dc0d
 +       pla
         tay
         pla
