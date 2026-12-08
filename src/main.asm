@@ -19,8 +19,14 @@ IMG     = $8000
 DRAW    = $e000
 WAITK   = $2f00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
 NIB     = $2000
+!ifdef BANKED {                  ; 32K F4 game: start-up copies in the file
+RESIOTMP = $8000         ; resident banks for under the I/O area ($d000)
+TABTMP  = $8f80          ; renderer tables
+REUTMP  = $9780          ; window banks for the REU
+} else {
 ROMTMP  = $9000
 TABTMP  = $a000          ; renderer tables, stored after the ROM copy
+}
 TOP     = 56
 LINES   = 192
 BORDER  = 0
@@ -119,6 +125,9 @@ start   sei
         lda #<t_game
         ldy #>t_game
         jsr ctext
+!ifdef BANKED {
+        jsr reuinit              ; window banks -> REU (stops here without one)
+}
 +       sei                      ; the KERNAL (JiffyDOS) printing turns IRQs back on
         lda #$7f                 ; silence CIA1 IRQs and CIA2 NMIs, acknowledge
         sta $dc0d
@@ -161,6 +170,21 @@ start   sei
         sta turbo
 +
 
+!ifdef BANKED {
+        ; resident banks -> $d000 (RAM under the I/O area)
+        lda #$34
+        sta $01
+        ldx #0
+-
+!for .p, 0, 15 {
+        lda RESIOTMP + .p * 256, x
+        sta $d000 + .p * 256, x
+}
+        inx
+        bne -
+        lda #$36                 ; BASIC out: the tables are RAM
+        sta $01
+} else {
         ; move the 2600 ROM copy to $f000 and patch the vectors
         lda #$36                 ; BASIC out: the tables at $a000 are RAM
         sta $01
@@ -172,6 +196,8 @@ start   sei
 }
         inx
         bne -
+}
+        ldx #0
 -
 !for .p, 0, 7 {
         lda TABTMP + .p * 256, x   ; renderer and sound tables -> $e800
@@ -308,6 +334,11 @@ ctext   sta dsp
         jmp -
 +       rts
 t_load  !scr "loading", 0
+!ifdef BANKED {
+t_nreu1 !scr "this game needs the reu", 0
+t_nreu2 !scr "turn on ram expansion unit", 0
+t_nreu3 !scr "in the c64u menu (f2)", 0
+}
         !source "title.asm"      ; t_game: name and region (from build.sh)
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
@@ -2007,11 +2038,29 @@ diagend
         !source "runtime.asm"
         !source "render.asm"
         !source "status.asm"
+!ifdef BANKED {
+        !source "interp.asm"
+}
         !source "game.asm"
+!ifdef BANKED {
+        !source "banks.asm"
+        !align 127, 0
+ITAIL   !binary "tail.bin"       ; stub area of the resident banks
+RESMAIN !binary "resmain.bin"    ; resident banks that didn't fit at $d000
+}
 codeend
         !if codeend > IMG { !error "game code too big" }
+!ifdef BANKED {
+        * = RESIOTMP
+        !binary "resio.bin"
+        !if * > TABTMP { !error "resident banks too big" }
+        * = REUTMP
+        !binary "reu.bin"
+        !if * > $d000 { !error "window banks too big for the file" }
+} else {
         * = ROMTMP
         !binary "game.rom"
+}
         * = TABTMP
         !pseudopc $e800 {
         !source "render_tab.asm"

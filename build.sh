@@ -14,6 +14,7 @@ ROM="$1"; NAME="$2"; GAMEDIR="$3"
 HERE=$(cd "$(dirname "$0")" && pwd)
 B="$HERE/build/$NAME"
 mkdir -p "$B" "$HERE/out"
+rm -f "$B/x_extra.txt" "$B/x_rts.txt"
 cp "$HERE"/src/*.asm "$B/"
 cp "$ROM" "$B/game.rom"
 EXTRA=""
@@ -27,8 +28,25 @@ TITLE="$NAME"
 REGION=ntsc
 case " $OPTS " in *" --region pal "*) REGION=pal ;; esac
 python3 "$HERE/tools/titleasm.py" "$TITLE" "$REGION" > "$B/title.asm"
-python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
-(cd "$B" && acme -l game.lbl main.asm)
+SIZE=$(wc -c < "$ROM")
+if [ "$SIZE" -eq 32768 ]; then
+  # F4 (32K): bank 0 translated, the other banks interpreted (REU needed)
+  BANKS="--resident 1,2,6 --window 3,4,5,7"
+  [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/banks" ] && BANKS=$(cat "$GAMEDIR/banks")
+  python3 "$HERE/tools/banks.py" "$ROM" "$B" $BANKS
+  cp "$B/bank0.rom" "$B/game.rom"
+  cat "$B/exits.txt" >> "$B/x_extra.txt"
+  [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && cat "$GAMEDIR/extra.txt" >> "$B/x_extra.txt"
+  cp "$B/exits.txt" "$B/x_rts.txt"
+  [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && cat "$GAMEDIR/rts.txt" >> "$B/x_rts.txt"
+  python3 "$HERE/tools/recomp.py" "$B/bank0.rom" "$B/game.asm" --extra "$B/x_extra.txt" \
+    --rts "$B/x_rts.txt" --banked --rombase 1000 --hashsize 64 --compact $OPTS
+  (cd "$B" && acme -DBANKED=1 -l game.lbl main.asm)
+  cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
+else
+  python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
+  (cd "$B" && acme -l game.lbl main.asm)
+  cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"
+fi
 cp "$B/game.prg" "$HERE/out/$NAME.prg"
-cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"
 echo "built out/$NAME.prg and out/$NAME.cfg"

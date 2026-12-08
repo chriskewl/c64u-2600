@@ -10,8 +10,11 @@ by Chris Kewl - <https://chriskewl.com>
 > Status: in development. The first test game, Qb, runs on real C64U hardware
 > at full speed on PAL with picture, sound, joystick or keyboard, and on-screen
 > status messages. How it was built is written up in [docs/qb.md](docs/qb.md).
-> Bank switching, the disk loader menu and the desktop converter are still to
-> come.
+> Bank-switched 32K (F4) games are in testing with Strike Zone Xmas: bank 0 is
+> translated, the other banks run in a built-in 2600 CPU interpreter, with
+> whole-screen banks kept in the C64U's REU (`tools/banks.py`,
+> `src/interp.asm`). The disk loader menu and the desktop converter are still
+> to come.
 
 ## How it works
 
@@ -45,7 +48,7 @@ assembler.
 
 This writes `out/mygame.prg` and `out/mygame.cfg`. Put both on the C64U; the
 `.cfg` switches on the C64U turbo registers while the game runs. Currently
-only plain 4K ROMs are supported.
+plain 4K ROMs and 32K F4 bank-switched ROMs are supported (F4 needs the REU).
 
 ## Testing
 

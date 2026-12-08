@@ -91,6 +91,9 @@ RMW = {'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC'}
 
 
 BADOPS = []
+ROMBASE = 0xF000          # where the 2600 ROM copy sits on the C64
+BANKED = False            # F4 bank 0: hotspot accesses hand over to the interpreter
+HOT0, HOT1 = 0x1FF4, 0x1FFB
 
 
 def trace(rom, entries):
@@ -133,7 +136,7 @@ def classify(addr):
     """2600 address -> ('rom'|'tia'|'riot'|'ram', value)"""
     a = addr & 0x1FFF
     if a & 0x1000:
-        return 'rom', 0xF000 | (a & 0xFFF)
+        return 'rom', ROMBASE | (a & 0xFFF)
     if a & 0x80 == 0:
         return 'tia', a & 0x7F
     if a & 0x200:
@@ -314,11 +317,23 @@ def translate(rom, insts, extra_starts=()):
         elif md in ('imp', 'acc', 'imm', 'rel', 'izx', 'izy') or (
                 md in ('zp', 'zpx', 'zpy') and val >= 0x80):
             plain([op] + opd)
+        elif BANKED and md == 'abs' and HOT0 <= (val & 0x1FFF) <= HOT1:
+            # bank switch: do the access, then continue in the interpreter
+            nb = (val & 0x1FFF) - HOT0
+            if m not in STORES:
+                plain([op, (ROMBASE | (val & 0xFFF)) & 0xFF, (ROMBASE | (val & 0xFFF)) >> 8])
+            else:
+                pend += cyc
+                e(f"        ; {src} (store to a bank hotspot)")
+            if nb != 0:
+                flush()
+                e(f"        +BANKGO {nb}, ${0x1000 | ((a + L) & 0xFFF):04x}   ; to bank {nb}")
+                continue
         else:
             kind, v = classify(val)
             # indexed read from just below a 4K block, landing in the ROM
             # (e.g. LDY $EFFF,X): keep it pointing below the ROM copy at $F000
-            if (md in ('abx', 'aby') and kind != 'rom' and m not in STORES
+            if (ROMBASE == 0xF000 and md in ('abx', 'aby') and kind != 'rom' and m not in STORES
                     and (val & 0xFFF) >= 0xF00 and ((val + 0x100) & 0x1000)):
                 kind, v = 'rom', 0xE000 | (val & 0xFFF)
             if md in ('zp', 'zpx', 'zpy'):
@@ -363,31 +378,55 @@ def translate(rom, insts, extra_starts=()):
     return out, lo, hi, starts
 
 
-def rts_hash(rts_targets, insts):
-    """256-slot hash: slot = lo ^ (hi << 4), linear probing."""
-    slots = [None] * 256
+def compact_io(out):
+    """Replace each I/O macro call with a JSR to one shared copy per
+    (macro, cycles, register): 3 bytes a site instead of about 13."""
+    import re
+    pat = re.compile(r'^\s+\+(IOWR|IOWRX|IOWRY|IORD|IORDX|IORDY) (\d+), (\$[0-9a-f]+)(.*)$')
+    stubs = {}
+    res = []
+    for line in out:
+        m = pat.match(line)
+        if not m:
+            res.append(line)
+            continue
+        key = (m.group(1), m.group(2), m.group(3))
+        if key not in stubs:
+            stubs[key] = f"IOS_{len(stubs)}"
+        res.append(f"        jsr {stubs[key]}{m.group(4)}")
+    for (mac, n, r), lab in stubs.items():
+        res.append(lab)
+        res.append(f"        +{mac} {n}, {r}")
+        res.append("        rts")
+    return res
+
+
+def rts_hash(rts_targets, insts, size=256):
+    """size-slot hash: slot = (lo ^ (hi << 4)) & (size - 1), linear probing."""
+    mask = size - 1
+    slots = [None] * size
     for a in sorted(rts_targets):
         if a not in insts:
             continue
         lo, hi = a & 0xFF, (a >> 8) & 0x0F
-        k = (lo ^ (hi << 4)) & 0xFF
+        k = (lo ^ (hi << 4)) & mask
         n = 0
         while slots[k] is not None:
-            k = (k + 1) & 0xFF
+            k = (k + 1) & mask
             n += 1
-            if n > 255:
+            if n >= size:
                 raise SystemExit("too many return addresses for the table")
         slots[k] = a
-    if sum(1 for x in slots if x) > 200:
+    if sum(1 for x in slots if x) > size * 4 // 5:
         raise SystemExit("return-address table too full")
-    out = []
+    out = [f"HMASK = ${mask:02x}"]
     for name, f in (('rh_klo', lambda a: f"${a & 0xFF:02x}"),
                     ('rh_khi', lambda a: f"${((a >> 8) & 0x0F) + 0x10:02x}"),
                     ('rh_jlo', lambda a: f"<L_{a:04x}"),
                     ('rh_jhi', lambda a: f">L_{a:04x}")):
         out.append(name)
         vals = [f(a) if a is not None else "0" for a in slots]
-        for i in range(0, 256, 16):
+        for i in range(0, size, 16):
             out.append("        !byte " + ", ".join(vals[i:i + 16]))
     return out
 
@@ -404,7 +443,17 @@ def main():
                     help='2600 palette the game was made for')
     ap.add_argument('--hz', type=int, choices=(50, 60), default=60,
                     help='the game\'s frame rate (PAL 50, NTSC and PAL60 60)')
+    ap.add_argument('--rombase', default='f000',
+                    help='C64 address of the 2600 ROM copy (hex): f000, or 1000')
+    ap.add_argument('--banked', action='store_true',
+                    help='bank 0 of an F4 game: bank switches go to the interpreter')
+    ap.add_argument('--hashsize', type=int, default=256, choices=(64, 128, 256))
+    ap.add_argument('--compact', action='store_true',
+                    help='share TIA/RIOT access code between call sites (smaller, a bit slower)')
     args = ap.parse_args()
+    global ROMBASE, BANKED
+    ROMBASE = int(args.rombase, 16)
+    BANKED = args.banked
     rom = open(args.rom, 'rb').read()
     entries = [rom[0xFFC] | rom[0xFFD] << 8]
     extra = set()
@@ -413,6 +462,8 @@ def main():
         entries += list(extra)
     insts = trace(rom, entries)
     out, lo, hi, starts = translate(rom, insts, extra)
+    if args.compact:
+        out = compact_io(out)
     rts = {a + 3 for a, v in insts.items() if v[1] == 'JSR'}
     if args.rts:
         rts |= {int(x, 16) for x in open(args.rts).read().split()}
@@ -425,7 +476,7 @@ def main():
         f.write("game_reset = L_%04x\n" % (0xF000 | ((rom[0xFFC] | rom[0xFFD] << 8) & 0xFFF)))
         f.write("\n".join(out) + "\n")
         f.write("\n        !align $ff, 0\n")
-        f.write("\n".join(rts_hash(rts, insts)) + "\n")
+        f.write("\n".join(rts_hash(rts, insts, args.hashsize)) + "\n")
         f.write("C64COL\n")
         for i in range(0, 128, 16):
             f.write("        !byte " + ", ".join(str(c) for c in pal[i:i + 16]) + "\n")

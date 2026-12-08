@@ -29,6 +29,25 @@ class C64Mem:
         self.ta_seen = 0
         self.ta_mask = 0
         self.ta_flag = 0
+        # REU (512K, 1764-style registers at $DF00)
+        self.reu = bytearray(1 << 19)
+        self.reg = [0] * 16
+    def reu_go(self, cmd):
+        r = self.reg
+        c = r[2] | r[3] << 8
+        e = r[4] | r[5] << 8 | (r[6] & 7) << 16
+        n = (r[7] | r[8] << 8) or 0x10000
+        for i in range(n):
+            if cmd & 3 == 1:
+                self[(c + i) & 0xFFFF] = self.reu[(e + i) & 0x7FFFF]
+            elif cmd & 3 == 0:
+                self.reu[(e + i) & 0x7FFFF] = self[(c + i) & 0xFFFF]
+        c, e = (c + n) & 0xFFFF, (e + n) & 0x7FFFF
+        r[2], r[3], r[4], r[5], r[6] = c & 255, c >> 8, e & 255, (e >> 8) & 255, e >> 16
+        r[7], r[8] = 1, 0
+        r[0] |= 0x40                      # end of block
+        if self.cpu is not None:          # the CPU waits: 1 byte per 1 MHz cycle
+            self.cpu.processorCycles += n * max(1, self.CPL // self.BASE)
     def tick(self):
         return self.cpu.processorCycles // (self.CPL // self.BASE)
     def ta_value(self):
@@ -61,6 +80,12 @@ class C64Mem:
                 return (self.io[0x11] & 0x7F) | (0x80 if self.line() >= 256 else 0)
             if r == 0x031:
                 return self.io[0x31] if self.TURBO else 0xFF
+            if 0xF00 <= r <= 0xF0A:
+                v = self.reg[r - 0xF00]
+                if r == 0xF00:
+                    self.reg[0] &= 0x1F
+                    return v | 0x10
+                return v
             if r == 0x019:
                 return self.io[0x19] | 0x70
             if r in (0xC00, 0xC01):
@@ -84,6 +109,11 @@ class C64Mem:
             r = a & 0xFFF
             if r == 0x019:
                 self.io[0x19] &= ~v & 0xFF   # write 1 to acknowledge
+                return
+            if 0xF01 <= r <= 0xF0A:
+                self.reg[r - 0xF00] = v
+                if r == 0xF01 and v & 0x80:
+                    self.reu_go(v)
                 return
             if r == 0xC04:
                 self.ta_latch = (self.ta_latch & 0xFF00) | v

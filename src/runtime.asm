@@ -1024,7 +1024,8 @@ rt_rts  php
         inc rlo
         bne +
         inc rhi
-+       lda rhi                  ; slot = lo EOR (hi << 4), linear probing
++
+rt_look lda rhi                  ; slot = lo EOR (hi << 4), linear probing
         and #$0f
         sta rhi
         asl
@@ -1032,6 +1033,7 @@ rt_rts  php
         asl
         asl
         eor rlo
+        and #HMASK
         tay
 -       lda rh_khi,y
         beq rt_miss
@@ -1044,6 +1046,9 @@ rt_rts  php
         cmp rlo
         beq ++
 +       iny
+        tya
+        and #HMASK
+        tay
         jmp -
 ++      lda rh_jlo,y
         sta jvec

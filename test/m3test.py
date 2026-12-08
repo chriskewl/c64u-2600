@@ -1,0 +1,105 @@
+"""Pixel check for a bank-switched (F4, 32K) game: runs m3.bin (translated
+bank 0 + interpreter) in a flat 64K memory with an REU and compares each
+picture with the 2600 reference model.
+usage (in build/check-NAME): m3test.py FRAMES [SEED]
+env: REGION, LPF, TOPLINE, ROM (the 32K image), M3BIN, M3LBL, SKIPTEST"""
+import os, sys, re, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
+import ref2600, tia, palette, scripts
+
+NF = int(sys.argv[1]); SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+script = scripts.make(SEED) if SEED else None
+L = {}
+for line in open(os.environ.get('M3LBL', 'm3.lbl')):
+    m = re.match(r'\s*\.?(\w+)\s*=\s*\$([0-9a-fA-F]+)', line)
+    if m: L[m.group(1)] = int(m.group(2), 16)
+
+
+class Flat:
+    """64K RAM; writes to $df01 run an REU transfer"""
+    def __init__(self):
+        self.ram = bytearray(65536)
+        self.reu = bytearray(1 << 19)
+        self.loads = 0
+    def __getitem__(self, a):
+        return self.ram[a]
+    def __setitem__(self, a, v):
+        self.ram[a] = v
+        if a == 0xDF01 and v & 0x80:
+            r = self.ram
+            c = r[0xDF02] | r[0xDF03] << 8
+            e = r[0xDF04] | r[0xDF05] << 8 | r[0xDF06] << 16
+            n = (r[0xDF07] | r[0xDF08] << 8) or 0x10000
+            if v & 3 == 1:
+                r[c:c + n] = self.reu[e:e + n]
+                self.loads += 1
+            elif v & 3 == 0:
+                self.reu[e:e + n] = r[c:c + n]
+
+
+mem = Flat()
+img = open(os.environ.get('M3BIN', 'm3.bin'), 'rb').read()
+mem.ram[0x1000:0x1000 + len(img)] = img
+resio = open('resio.bin', 'rb').read()
+mem.ram[0xD000:0xD000 + len(resio)] = resio
+reu = open('reu.bin', 'rb').read()
+mem.reu[0:len(reu)] = reu
+cpu = ref2600.CPU(memory=mem); cpu.cur_cycles = 0; cpu.pc = L['rt_start']
+REGION = os.environ.get('REGION', 'pal'); LPF = int(os.environ.get('LPF', '262'))
+TOP = int(os.environ.get('TOPLINE', '44'))
+pal = palette.c64_table(REGION)
+log = ref2600.run(open(os.environ['ROM'], 'rb').read(), 10**9, 76 * LPF * (NF + 2),
+                  script=script, lpf=LPF)
+frames = tia.render(log)
+
+
+def expect(fi):
+    return [[0 if c is None else pal[c >> 1] for c in row] for row in frames[fi][TOP:TOP + 192]]
+
+
+def imgnow():
+    out = []
+    for y in range(192):
+        row = []
+        for c in range(80):
+            b = mem.ram[0x8000 + c * 256 + y]; row += [b & 15, b >> 4]
+        out.append(row)
+    return out
+
+
+j = 0; prev = None; t0 = time.time(); lastf = -1; cyc = []; fstart = None
+bad_total = 0; checked = 0; nbad = 0
+inint = 0; steps = 0
+while j < NF:
+    if script:
+        line = mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16
+        f = line // LPF
+        if f != lastf:
+            lastf = f; a, b, c = script(f); mem.ram[0x24] = a; mem.ram[0x25] = b; mem.ram[0x26] = c
+    pc = cpu.pc
+    if L['ienter'] <= pc < L['iwbank']:
+        inint += 1
+    cpu.step(); steps += 1
+    if cpu.pc == L['rt_trap']:
+        print('TRAP at 2600', hex(mem.ram[0x1a] << 8 | mem.ram[0x19]), 'bank', mem.ram[L['ibank']] if 'ibank' in L else '?',
+              'line', mem.ram[8] | mem.ram[9] << 8)
+        break
+    fl = mem.ram[0x42] | mem.ram[0x43] << 8
+    if fl == 1 and prev == 0:
+        j += 1
+        if fstart is not None: cyc.append(cpu.processorCycles - fstart)
+        fstart = cpu.processorCycles
+        drawn = mem.ram[L['rskip']] == 0x80 or not os.environ.get('SKIPTEST')
+        if j >= 2 and drawn:
+            got = imgnow(); exp = expect(j - 2)
+            bad = sum(1 for y in range(192) for x in range(160) if got[y][x] != exp[y][x])
+            badl = [y for y in range(192) if got[y] != exp[y]]
+            checked += 1; bad_total += bad
+            if bad:
+                nbad += 1
+                if nbad <= 12: print('frame', j - 2, 'bad pixels', bad, 'lines', badl[:10])
+    prev = fl
+print(f'checked {checked} frames, bad pixels {bad_total} in {nbad} frames; window loads {mem.loads}; '
+      f'interpreter {100 * inint // max(1, steps)}% of steps; C64 cycles per 2600 frame avg '
+      f'{sum(cyc[2:]) // max(1, len(cyc[2:]))}; {time.time() - t0:.0f}s')
