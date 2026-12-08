@@ -617,7 +617,12 @@ iw_go   stx sxx
         ldx wreg
         lda wkind,x
         bne iw_spec
-iw_rec  sty sy                   ; record: EVX = x + delay, EVR, EVV
+iw_rec  lda rskip                 ; picture skipped: apply now
+        beq +
+        sty sy
+        jsr ev_now
+        jmp iw_ry
++       sty sy                   ; record: EVX = x + delay, EVR, EVV
         ldy evn
         cpy #MAXEV
         bcs iw_ry
@@ -644,7 +649,14 @@ iw_spec cmp #1                   ; plain register: drop if unchanged
         cmp WREG,x
         beq iw_x
         sta WREG,x
+        bit rskip                ; skipped frame: just keep the state
+        bmi +
         jmp iw_rec
++       sta RREG,x
+        lda pfdbit,x             ; (playfield map rebuilt when drawing)
+        ora pfdirty
+        sta pfdirty
+        jmp iw_x
 iw_s2   cmp #3                   ; WSYNC
         bne iw_s4
         lda pos                  ; ended exactly on a line start:
@@ -736,8 +748,8 @@ shifts  !byte 0, 3, 6, 10
 ; 0 record, 1 record unless unchanged, 2 drop (sound, RSYNC), 3 WSYNC,
 ; 4 HMCLR, 5 RIOT (general path). iowrite's own filter uses 0/1/2 only.
 wkind
-        !byte 1, 1, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-        !byte 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 0, 0, 1, 1, 1
+        !byte 0, 1, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+        !byte 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0
         !byte 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 4, 0, 0, 0, 0
         !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5

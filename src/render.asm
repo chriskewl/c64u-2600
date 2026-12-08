@@ -101,6 +101,7 @@ pfdl    = $0783
 pfdr    = $0784
 pfb1    = $0785
 pfe     = $0786
+rskip   = $0787          ; $80: this 2600 frame's picture is skipped (set by frame_hook)
 PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
 WREG    = $0740          ; 64 bytes: last value written to each TIA register
 
@@ -158,6 +159,8 @@ rinit   lda #0
         sta fline+1
         lda #$0f                 ; whole playfield map
         sta pfdirty
+        lda #0                   ; draw every frame until told otherwise
+        sta rskip
         lda #0                   ; the all-zero state hashes to 0
         sta zh0
         sta zh1
@@ -174,7 +177,10 @@ rinit   lda #0
 ; ------------------------------------------------------------------
 ; add_event: register in wreg, value in tval, cycle in pos
 add_event
-        ldx evn
+        lda rskip                ; picture skipped: apply now, no event
+        beq +
+        jmp ev_now
++       ldx evn
         cpx #MAXEV
         bcs +
         ldy pos
@@ -194,8 +200,14 @@ add_event
 nextline
         stx nxs
         sty nys
-        jsr finalize
-        lda #0
+        lda rskip                ; picture skipped this frame: the writes
+        beq +                    ; were applied as they happened
+        inc fline
+        bne ++
+        inc fline+1
+        jmp ++
++       jsr finalize
+++      lda #0
         sta evn
         inc line
         bne +
@@ -428,21 +440,11 @@ statehash
 
 ; ------------------------------------------------------------------
 ; setiv: internal variable X (0..10 = posp0..eno) := A, keeping the hash
-setiv   cmp posp0,x
-        beq +
-        pha
-        txa
-        clc
-        adc #48
-        sta zidx
-        lda posp0,x
-        sta zold
-        pla
-        sta posp0,x
-        pha
-        jsr zupd
-        pla
-+       rts
+; setiv: set an internal object variable (positions, graphics latches).
+; These aren't part of the state hash (zon is 0 for them; objmix covers
+; them), so this is a plain store.
+setiv   sta posp0,x
+        rts
 
 ; zupd: hash variable zidx changed from zold to A (A, X, Y kept? no: X kept)
 zupd    stx zx
@@ -627,6 +629,8 @@ ap_st   ldx rr_
         beq ++
         ldy RREG,x               ; Y = old value
         sta RREG,x
+        lda rskip                ; skipped frame: the hash is rebuilt later
+        bne +
         lda zon,x                ; part of the state hash?
         beq +
         stx zidx
@@ -658,6 +662,55 @@ ap_st   ldx rr_
 
 hbpos   !byte 3, 3, 2, 2, 2       ; RESP0 RESP1 RESM0 RESM1 RESBL in HBLANK
 resoff  !byte 5, 5, 4, 4, 4
+
+; zrecalc: rebuild the state hash zh from RREG (when drawing resumes after
+; skipped frames). zh = XOR over hashed registers of Z(reg,val) ^ Z(reg,0),
+; the same value the incremental updates keep.
+zrecalc lda #0
+        sta zh0
+        sta zh1
+        sta zh2
+        ldx #0
+-       lda zon,x
+        beq +
+        lda RREG,x
+        beq +
+        stx zidx
+        lda zoff,x               ; Y = index of (reg, 0), X = (reg, val)
+        tay
+        clc
+        adc RREG,x
+        tax
+        lda ZT0,y
+        eor ZT0,x
+        eor zh0
+        sta zh0
+        lda ZT1,y
+        eor ZT1,x
+        eor zh1
+        sta zh1
+        lda ZT2,y
+        eor ZT2,x
+        eor zh2
+        sta zh2
+        ldx zidx
++       inx
+        cpx #64
+        bne -
+        rts
+
+; ev_now: apply the write in wreg/tval at once (skipped frames)
+; X and Y are kept by the callers (iowrite/iow save them)
+ev_now  ldy wreg
+        sty rr_
+        lda tval
+        sta rv
+        ldx pos
+        lda mul3,x
+        clc
+        adc delay,y
+        sta rxb
+        jmp apply
 
 ; ------------------------------------------------------------------
 ; compose: draw pixels sx0 .. sx1-1 into LBUF with the current state

@@ -14,5 +14,9 @@ EXTRA=""
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
 python3 "$HERE/tools/recomp.py" "$ROM" "$W/game.asm" $EXTRA --topline 32
 (cd "$W" && acme -f plain -l m2.lbl m2sim.asm)
+(cd "$W" && { echo "SKIPTEST = 1"; sed 's/"m2.bin"/"m2s.bin"/' m2sim.asm; } > m2sim_skip.asm && acme -f plain -l m2s.lbl m2sim_skip.asm)
 PY=python3; command -v pypy3 >/dev/null && PY=pypy3
+echo "every frame drawn:"
 (cd "$W" && $PY "$HERE/test/m2test.py" "$FRAMES" "$SEED")
+echo "every other frame skipped (checks the drawn ones):"
+(cd "$W" && SKIPTEST=1 M2BIN=m2s.bin M2LBL=m2s.lbl $PY "$HERE/test/m2test.py" "$FRAMES" "$SEED")

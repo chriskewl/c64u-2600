@@ -9,7 +9,16 @@ IMG     = $8000
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
         !source "game.asm"
-frame_hook rts
+frame_hook
+!ifdef SKIPTEST {
+        lda rskip                ; test: draw every other frame
+        eor #$80
+        sta rskip
+        bne +
+        jsr zrecalc              ; drawing resumes: rebuild the state hash
++
+}
+        rts
 codeend
         !if codeend > IMG { !error "code too big" }
         * = $e800

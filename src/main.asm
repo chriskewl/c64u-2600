@@ -347,7 +347,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 28", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 29", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -356,10 +356,8 @@ ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
 ; ------------------------------------------------------------------
 ; frame_hook: called by the renderer at each new 2600 frame
 frame_hook
-        inc frames2
-        bne +
-        inc frames2+1
-+       lda turbo
+        jmp pace
+pace_r  lda turbo
         bne +
         inc frames
         lda frames
@@ -414,7 +412,10 @@ irq_r   jsr rdl              ; DIAG 15: raster line at entry
         inc rcount
         bne +
         inc rcount+1
-+
++       lda tclk                 ; real time, in 2600-frame units (5 = one frame)
+        clc
+        adc gadd
+        sta tclk
         lda #1
         sta $d019
         lda #$01                 ; stop the line timer (both modes)
@@ -596,19 +597,6 @@ input   lda #$ff
         bne quit
         lda #$ff
         sta $dc00
-        rts
-
-; settail: tail for mode 2 = tailsum - offset (at least 1); mode 1 uses 1
-settail lda #1
-        ldx mode
-        beq ++
-        lda tailsum
-        sec
-        sbc offset
-        beq +
-        bcs ++
-+       lda #1
-++      sta tailv
         rts
 
 nmi
@@ -969,6 +957,76 @@ mainend
 
         * = $2180                ; DIAG helpers and text
 
+; settail: tail for mode 2 = tailsum - offset (at least 1); mode 1 uses 1
+settail lda #1
+        ldx mode
+        beq ++
+        lda tailsum
+        sec
+        sbc offset
+        beq +
+        bcs ++
++       lda #1
+++      sta tailv
+        rts
+
+
+
+; pace: once per 2600 frame (VSYNC). Keeps the game at its real speed:
+; waits when ahead of real time, skips the next frame's picture when behind
+; (the game logic always runs; at least every 4th picture is drawn).
+pace    lda #6                   ; C64 frame rate: PAL 50 (6), NTSC 60 (5)
+        ldx cpl
+        cpx #63
+        beq +
+        lda #5
++       sta gadd
+        inc frames2
+        bne +
+        inc frames2+1
++       lda rskip                ; count pictures drawn
+        bne +
+        inc pics
+        bne +
+        inc pics+1
++       lda gclk                 ; this frame took 5 units of game time
+        clc
+        adc #5
+        sta gclk
+-       lda tclk                 ; d = real time - game time (signed)
+        sec
+        sbc gclk
+        bmi -                    ; ahead of real time: wait
+        cmp #40                  ; far behind (a pause): forget the debt
+        bcc +
+        lda tclk
+        sec
+        sbc #10
+        sta gclk
+        lda #10
++       cmp #5                   ; behind by a frame or more: skip a picture
+        bcc pc_draw
+        lda nskip
+        cmp #3
+        bcs pc_draw              ; ...but draw at least every 4th
+        inc nskip
+        lda #$80
+        sta rskip
+        jmp pace_r
+pc_draw lda #0
+        sta nskip
+        lda rskip
+        beq +
+        lda #0
+        sta rskip
+        jsr zrecalc              ; drawing resumes: rebuild the state hash
++       jmp pace_r
+tclk    !byte 0
+gclk    !byte 0
+gadd    !byte 6                  ; per C64 frame: 6 on PAL (50 Hz), 5 on NTSC
+nskip   !byte 0
+pics    !word 0
+
 ; ---- timer mode: the game runs between picture lines --------------------
 ; frm_t (frame interrupt, line TOP-4): frame work, then start CIA 1 timer A
 ; in step with the raster: it underflows once per line (63 cycles at
@@ -1079,10 +1137,24 @@ lineT   ldx offlo                ; sub-microsecond offset
 
 ; showfps: dump row 1: 2600 frames per second = frames2 * 500 / rcount
 ; (tenths), measured with the C64's own frame interrupt (50 a second on PAL)
-showfps ldx #1
+showpic lda pics                 ; row 2: pictures drawn per second
+        sta fsrc
+        lda pics+1
+        sta fsrc+1
+        ldx #2
+        lda #<d_pic
+        ldy #>d_pic
+        jsr dtext
+        jmp fps_go
+showfps lda frames2              ; row 1: 2600 frames per second
+        sta fsrc
+        lda frames2+1
+        sta fsrc+1
+        ldx #1
         lda #<d_fps
         ldy #>d_fps
         jsr dtext
+fps_go
         lda #0                   ; a = frames2 * 500 (24-bit)
         sta a0
         sta a1
@@ -1093,10 +1165,10 @@ showfps ldx #1
         sta fpn+1
 -       lda a0
         clc
-        adc frames2
+        adc fsrc
         sta a0
         lda a1
-        adc frames2+1
+        adc fsrc+1
         sta a1
         lda a2
         adc #0
@@ -1173,7 +1245,6 @@ showfps ldx #1
         sta (dsc),y
         iny
         sty dcol
-        ldx #1
         lda #<d_fps2
         ldy #>d_fps2
         jmp dtext_c
@@ -1194,11 +1265,13 @@ dtext_c sta dsp                  ; text at the current column of this row
         bne -
 +       rts
 fpn     !word 0
+fsrc    !word 0
 fpd     !byte 0
 fph     !byte 0
 fpo     !byte 0
 d_fps   !scr "speed: ", 0
-d_fps2  !scr " frames/s (60 = full)", 0
+d_pic   !scr "pictures: ", 0
+d_fps2  !scr "/s (60 = full)        ", 0
 
 ; calib2: run DRAW 128 times from raster line 20, count the raster lines it
 ; takes, and set period so DRAW's nominal length fits that measurement:
@@ -1582,6 +1655,7 @@ dump    sei
         lda frames2
         jsr dhex
         jsr showfps
+        jsr showpic
         ldx #4
         lda #<d_ln
         ldy #>d_ln

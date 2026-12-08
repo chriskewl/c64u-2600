@@ -1,16 +1,19 @@
 import os,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE); sys.path.insert(0,os.path.join(HERE,'..','tools'))
+import os
 import sys,re,time
 import ref2600, tia, palette, scripts
 NF=int(sys.argv[1]); SEED=int(sys.argv[2]) if len(sys.argv)>2 else 0
 script=scripts.make(SEED) if SEED else None
 CHECK=set(int(x) for x in sys.argv[3].split(',')) if len(sys.argv)>3 else set(range(3,NF))
 L={}
-for line in open('m2.lbl'):
+for line in open(os.environ.get('M2LBL','m2.lbl')):
     m=re.match(r'\s*\.?(\w+)\s*=\s*\$([0-9a-fA-F]+)',line)
     if m: L[m.group(1)]=int(m.group(2),16)
-img=open('m2.bin','rb').read()
+import os
+BIN=os.environ.get('M2BIN','m2.bin'); LBL=os.environ.get('M2LBL','m2.lbl')
+img=open(BIN,'rb').read()
 mem=[0]*65536; mem[0x1000:0x1000+len(img)]=list(img)
 cpu=ref2600.CPU(memory=mem); cpu.cur_cycles=0; cpu.pc=L['rt_start']
 pal=palette.c64_table()
@@ -43,7 +46,8 @@ while j<NF:
         j+=1
         if fstart is not None: cyc.append(cpu.processorCycles-fstart)
         fstart=cpu.processorCycles
-        if j in CHECK and j>=2:
+        drawn = ('rskip' not in L) or mem[L['rskip']]==0x80 or not os.environ.get('SKIPTEST')
+        if j in CHECK and j>=2 and drawn:
             got=imgnow(); exp=expect(j-2)
             bad=sum(1 for y in range(192) for x in range(160) if got[y][x]!=exp[y][x])
             badl=[y for y in range(192) if got[y]!=exp[y]]
