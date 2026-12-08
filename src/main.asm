@@ -35,9 +35,12 @@ turbo   !byte 0
 oldturbo !byte 0
 period  !word 0
 offset  !byte 123
-mode    !byte 0
+mode    !byte 2              ; 0 raster lines (key 1), 2 timer lines (key 2)
 tailv   !byte 1
 fvec    !word f0
+fret    !word lineC
+offlo   !byte 1
+cline   !byte 0
 fine    !byte 0
 wchg    !byte 0
 ftries  !byte 0
@@ -342,7 +345,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 26", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 27", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -384,8 +387,11 @@ irq     pha
         sta sv19
         and #1
         bne irq_r
-        lda $dc0d                ; DIAG: not the raster - note and clear every source
-        sta svdc
+        lda $dc0d                ; CIA 1 timer A: one picture line
+        lsr
+        bcc +
+        jmp irq_t
++       sta svdc                 ; DIAG: neither - note and clear every source
         lda $dd0d
         sta svdd
         lda #$ff
@@ -409,6 +415,18 @@ irq_r   jsr rdl              ; DIAG 15: raster line at entry
 +
         lda #1
         sta $d019
+        lda #$01                 ; stop the line timer (both modes)
+        sta $dc0d
+        lda #0
+        sta $dc0e
+        lda mode
+        cmp #2
+        bne +
+        jmp frm_t
++       lda #<lineC              ; raster mode: fine delays return to lineC
+        sta fret
+        lda #>lineC
+        sta fret+1
 -       jsr rdl                  ; wait for the first line (stable reads)
         cmp #TOP
         bne -
@@ -469,7 +487,7 @@ lineC   ldx offset               ; 4 + 8*offset - 1
         sta $d020
         jsr input
         jsr tune
-        jsr rdl                  ; DIAG 15: raster line and pending flags at exit
+irq_x   jsr rdl                  ; DIAG 15: raster line and pending flags at exit
         sta exl
         lda $d011
         sta exh
@@ -538,7 +556,7 @@ input   lda #$ff
 +       txa
         and #$08
         bne +
-        lda #1
+        lda #2
         sta mode
 +       lda #$df                 ; + (bit 0) right, - (bit 3) left
         sta $dc00
@@ -939,6 +957,114 @@ mainend
 
         * = $2180                ; DIAG helpers and text
 
+; ---- timer mode: the game runs between picture lines --------------------
+; frm_t (frame interrupt, line TOP-4): frame work, then start CIA 1 timer A
+; in step with the raster: it underflows once per line (63 cycles at
+; 1 MHz, the video chip's own clock), just before the picture's left edge.
+frm_t   lda frames2              ; DIAG: bands change color per 2600 frame
+        sta $d020
+        jsr input
+        jsr tune
+        lda #<lineT              ; fine delays return to lineT
+        sta fret
+        lda #>lineT
+        sta fret+1
+        lda #62                  ; latch: 63 cycles per underflow
+        sta $dc04
+        lda #0
+        sta $dc05
+        lda offset               ; sub-microsecond part, per line
+        and #7
+        clc
+        adc #1
+        sta offlo
+        lda offset               ; whole microseconds, once per frame:
+        and #$f8                 ; the timer starts 4 us (32 units) early,
+        sec                      ; plus half a microsecond of margin so
+        sbc #28                  ; the start never straddles a clock edge
+        bcs +
+        lda #1
++       bne +
+        lda #1
++       tax
+        lda #TOP-1               ; catch the line before the picture
+-       cmp $d012
+        bne -
+-       bit $02                  ; coarse offset
+        dex
+        bne -
+        lda #$11                 ; start (force load), continuous
+        sta $dc0e
+        lda $dc0d                ; clear anything pending
+        lda #$81                 ; interrupt on underflow
+        sta $dc0d
+        lda #0
+        sta cline
+        jmp irq_x
+
+; irq_t (timer interrupt): catch the timer's tick exactly, draw one line
+LTV     = 60                     ; tick to catch: 2 us after the underflow
+irq_t   ldy cline
+-       lda $dc04                ; coarse: wait for the tick value
+        cmp #LTV
+        bne -
+        lda #LTV                  ; precise: checks every 6 cycles (unrolled)
+tpl      cmp $dc04
+        bne te0
+        cmp $dc04
+        bne te1
+        cmp $dc04
+        bne te2
+        cmp $dc04
+        bne te3
+        cmp $dc04
+        bne te4
+        cmp $dc04
+        bne te5
+        cmp $dc04
+        bne te6
+        cmp $dc04
+        beq tpl
+        lda #7
+        jmp tcp
+te0     lda #0
+        jmp tcp
+te1     lda #1
+        jmp tcp
+te2     lda #2
+        jmp tcp
+te3     lda #3
+        jmp tcp
+te4     lda #4
+        jmp tcp
+te5     lda #5
+        jmp tcp
+te6     lda #6
+        jmp tcp
+tcp      sta WAITK,y              ; catch phase (for the tuner)
+        jmp (fvec)               ; fine delay 0-5 cycles -> lineT
+lineT   ldx offlo                ; sub-microsecond offset
+-       bit $02
+        dex
+        bne -
+        jsr DRAW
+        iny
+        sty cline
+        cpy #LINES
+        bne +
+        lda #$01                 ; last line: stop the timer
+        sta $dc0d
+        lda #0
+        sta $dc0e
++       pla
+        tay
+        pla
+        tax
+        pla
+        rti
+
+
+
 ; showfps: dump row 1: 2600 frames per second = frames2 * 500 / rcount
 ; (tenths), measured with the C64's own frame interrupt (50 a second on PAL)
 showfps ldx #1
@@ -1121,10 +1247,7 @@ calib2  lda ssum
 
 ; tune: count lines whose catch phase differs from the line before; if the
 ; phase keeps walking, try the next fine delay (the clocks drift, so keep checking)
-tune    lda mode
-        beq +
-        rts
-+       ldx #0                   ; count lines caught at a different point
+tune    ldx #0                   ; count lines caught at a different point
         ldy #1                   ; than the line before
 -       lda WAITK,y
         cmp WAITK-1,y
@@ -1134,7 +1257,11 @@ tune    lda mode
         cpy #LINES
         bne -
         stx wchg
-        lda tstate
+        lda mode                 ; timer mode: the catch point is random per
+        cmp #2                   ; line (interrupt entry), nothing to tune
+        bne +
+        rts
++       lda tstate
         cmp #6
         bcs tn_lock
         tax                      ; scanning: score this setting, try the next
@@ -1189,20 +1316,20 @@ ftab_hi !byte >f0, >f1, >f2, >f3, >f4, >f5
 
 ; fine delay stubs (entered through fvec; each returns to lineC)
 f0      nop
-        jmp lineC
+        jmp (fret)
 f1      bit $02
-        jmp lineC
+        jmp (fret)
 f2      bit fvec
-        jmp lineC
+        jmp (fret)
 f3      nop
         bit $02
-        jmp lineC
+        jmp (fret)
 f4      nop
         bit fvec
-        jmp lineC
+        jmp (fret)
 f5      bit $02
         bit fvec
-        jmp lineC
+        jmp (fret)
 
 
 ; ---- DIAG screen helpers (screen at $0400, before the display goes off)

@@ -18,6 +18,28 @@ class C64Mem:
         self.io = bytearray(4096)
         self.io_writes = []
         self.ram[1] = 0x37
+        # CIA 1 timer A (counts 1 MHz ticks, locked to the raster like the real one)
+        self.ta_latch = 0xFFFF
+        self.ta_val = 0xFFFF
+        self.ta_run = False
+        self.ta_t0 = 0
+        self.ta_seen = 0
+        self.ta_mask = 0
+        self.ta_flag = 0
+    def tick(self):
+        return self.cpu.processorCycles // (self.CPL // 63)
+    def ta_value(self):
+        if not self.ta_run:
+            return self.ta_val
+        n = self.tick() - self.ta_t0
+        return self.ta_latch - (n % (self.ta_latch + 1))
+    def ta_update(self):
+        if self.ta_run:
+            n = self.tick() - self.ta_t0
+            u = n // (self.ta_latch + 1)
+            if u > self.ta_seen:
+                self.ta_flag |= 1
+                self.ta_seen = u
     def line(self):
         return (self.cpu.processorCycles // self.CPL) % 312
     def __getitem__(self, a):
@@ -38,6 +60,17 @@ class C64Mem:
                 return self.io[0x19] | 0x70
             if r in (0xC00, 0xC01):
                 return 0xFF
+            if r == 0xC04:
+                self.ta_update()
+                return self.ta_value() & 255
+            if r == 0xC05:
+                self.ta_update()
+                return self.ta_value() >> 8
+            if r == 0xC0D:
+                self.ta_update()
+                v = self.ta_flag | (0x80 if self.ta_flag & self.ta_mask else 0)
+                self.ta_flag = 0
+                return v
             return self.io[r]
         return self.ram[a]
     def __setitem__(self, a, v):
@@ -46,6 +79,33 @@ class C64Mem:
             r = a & 0xFFF
             if r == 0x019:
                 self.io[0x19] &= ~v & 0xFF   # write 1 to acknowledge
+                return
+            if r == 0xC04:
+                self.ta_latch = (self.ta_latch & 0xFF00) | v
+                return
+            if r == 0xC05:
+                self.ta_latch = (self.ta_latch & 0xFF) | (v << 8)
+                if not self.ta_run:
+                    self.ta_val = self.ta_latch
+                return
+            if r == 0xC0D:
+                if v & 0x80:
+                    self.ta_mask |= v & 0x1F
+                else:
+                    self.ta_mask &= ~v & 0x1F
+                return
+            if r == 0xC0E:
+                if self.ta_run and not (v & 1):
+                    self.ta_val = self.ta_value()
+                    self.ta_run = False
+                if v & 0x10:
+                    self.ta_val = self.ta_latch
+                if (v & 1) and not self.ta_run:
+                    self.ta_run = True
+                    # count starts on the next tick from ta_val
+                    self.ta_t0 = self.tick() + 1 - (self.ta_latch - self.ta_val)
+                    self.ta_seen = 0
+                self.io[r] = v
                 return
             if r == 0x031 and self.TURBO:
                 self.io[0x31] = v
@@ -73,7 +133,10 @@ def step_irq(mem, cpu):
     if ln == cmpl and getattr(mem, '_lastirqline', -1) != ln:
         mem.io[0x19] |= 0x81
     mem._lastirqline = ln
-    if (mem.io[0x19] & 1) and (mem.io[0x1a] & 1) and not (cpu.p & 0x04):
+    mem.ta_update()
+    vic = (mem.io[0x19] & 1) and (mem.io[0x1a] & 1)
+    cia = mem.ta_flag & mem.ta_mask & 1
+    if (vic or cia) and not (cpu.p & 0x04):
         pc = cpu.pc
         mem[0x100 + cpu.sp] = pc >> 8; cpu.sp = (cpu.sp - 1) & 255
         mem[0x100 + cpu.sp] = pc & 255; cpu.sp = (cpu.sp - 1) & 255
