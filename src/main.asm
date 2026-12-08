@@ -347,7 +347,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 29", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 30", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -506,10 +506,14 @@ irq_x   jsr rdl                  ; DIAG 15: raster line and pending flags at exi
 nmi_rti rti
 
 ; input: joystick port 2 and keys -> 2600 inputs
-input   lda #$ff
+input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
+        beq +
+        jsr kbdjoy
+        jmp ++
++       lda #$ff
         sta $dc00
         lda $dc00
-        sta joy
+++      sta joy
         and #$0f                 ; up/down/left/right -> SWCHA bits 4-7
         asl
         asl
@@ -526,6 +530,7 @@ input   lda #$ff
         sta $dc00
         lda $dc01
         tax
+        jsr f5tog
         and #$08
         bne +
         jmp dump
@@ -956,6 +961,69 @@ mainend
         !if mainend > $1000 { !error "main program too big" }
 
         * = $2180                ; DIAG helpers and text
+
+; kbdjoy: keyboard as the joystick: W A S D move, Space fires.
+; Returns the same active-low bits as $dc00 (0 up, 1 down, 2 left,
+; 3 right, 4 fire). Only one of joystick/keyboard is read at a time:
+; joystick port 2 shares wires with the keyboard scan.
+kbdjoy  lda #$ff
+        sta kj
+        lda #$fd                 ; row 1: W (bit 1), A (bit 2), S (bit 5)
+        sta $dc00
+        lda $dc01
+        tax
+        and #$02
+        bne +
+        lda kj
+        and #$fe                 ; up
+        sta kj
++       txa
+        and #$20
+        bne +
+        lda kj
+        and #$fd                 ; down
+        sta kj
++       txa
+        and #$04
+        bne +
+        lda kj
+        and #$fb                 ; left
+        sta kj
++       lda #$fb                 ; row 2: D (bit 2)
+        sta $dc00
+        lda $dc01
+        and #$04
+        bne +
+        lda kj
+        and #$f7                 ; right
+        sta kj
++       lda #$7f                 ; row 7: Space (bit 4)
+        sta $dc00
+        lda $dc01
+        and #$10
+        bne +
+        lda kj
+        and #$ef                 ; fire
+        sta kj
++       lda kj
+        rts
+; f5tog: F5 (row 0 bit 6, in X) switches joystick / keyboard, once per press
+f5tog   txa
+        and #$40
+        bne ++
+        lda f5was
+        bne +
+        inc f5was
+        lda ctrl
+        eor #1
+        sta ctrl
++       rts
+++      lda #0
+        sta f5was
+        rts
+kj      !byte $ff
+f5was   !byte 0
+ctrl    !byte 0
 
 ; settail: tail for mode 2 = tailsum - offset (at least 1); mode 1 uses 1
 settail lda #1
