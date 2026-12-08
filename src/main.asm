@@ -17,7 +17,7 @@
         !to "game.prg", cbm
 IMG     = $8000
 DRAW    = $e000
-WAITK   = $2b00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
+WAITK   = $2f00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
 NIB     = $2000
 ROMTMP  = $9000
 TABTMP  = $a000          ; renderer tables, stored after the ROM copy
@@ -342,7 +342,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 24", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 25", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -939,6 +939,129 @@ mainend
 
         * = $2180                ; DIAG helpers and text
 
+; showfps: dump row 1: 2600 frames per second = frames2 * 500 / rcount
+; (tenths), measured with the C64's own frame interrupt (50 a second on PAL)
+showfps ldx #1
+        lda #<d_fps
+        ldy #>d_fps
+        jsr dtext
+        lda #0                   ; a = frames2 * 500 (24-bit)
+        sta a0
+        sta a1
+        sta a2
+        lda #<500
+        sta fpn
+        lda #>500
+        sta fpn+1
+-       lda a0
+        clc
+        adc frames2
+        sta a0
+        lda a1
+        adc frames2+1
+        sta a1
+        lda a2
+        adc #0
+        sta a2
+        bcc +
+        jmp fps_no               ; too long a run to fit: skip
++
+        lda fpn
+        bne +
+        dec fpn+1
++       dec fpn
+        lda fpn
+        ora fpn+1
+        bne -
+        lda rcount
+        sta d0
+        lda rcount+1
+        sta d1
+        ora d0
+        bne +
+        jmp fps_no
++       jsr divide               ; a0/a1 = tenths of a frame per second
+        ldy #0                   ; decimal: hundreds, tens, ones . tenths
+        sty fpd
+-       lda a0                   ; >= 1000?
+        sec
+        sbc #<1000
+        tax
+        lda a1
+        sbc #>1000
+        bcc +
+        sta a1
+        stx a0
+        inc fpd
+        jmp -
++       ldx #0                   ; (1000s: ignored, speeds stay under 100)
+-       lda a0                   ; >= 100?
+        sec
+        sbc #100
+        tay
+        lda a1
+        sbc #0
+        bcc +
+        sta a1
+        sty a0
+        inx
+        jmp -
++       stx fph
+        ldx #0
+        lda a0
+-       cmp #10
+        bcc +
+        sbc #10
+        inx
+        jmp -
++       sta fpo                  ; tenths
+        txa
+        ldx fph
+        ldy dcol
+        pha
+        lda hexsc,x              ; tens of fps
+        sta (dsc),y
+        iny
+        pla
+        tax
+        lda hexsc,x              ; ones
+        sta (dsc),y
+        iny
+        lda #46                  ; "."
+        sta (dsc),y
+        iny
+        ldx fpo
+        lda hexsc,x
+        sta (dsc),y
+        iny
+        sty dcol
+        ldx #1
+        lda #<d_fps2
+        ldy #>d_fps2
+        jmp dtext_c
+fps_no  rts
+dtext_c sta dsp                  ; text at the current column of this row
+        sty dsp+1
+        lda dsc
+        clc
+        adc dcol
+        sta dsc
+        bcc +
+        inc dsc+1
++       ldy #0
+-       lda (dsp),y
+        beq +
+        sta (dsc),y
+        iny
+        bne -
++       rts
+fpn     !word 0
+fpd     !byte 0
+fph     !byte 0
+fpo     !byte 0
+d_fps   !scr "speed: ", 0
+d_fps2  !scr " frames/s (60 = full)", 0
+
 ; calib2: run DRAW 128 times from raster line 20, count the raster lines it
 ; takes, and set period so DRAW's nominal length fits that measurement:
 ; period = dlen * 128 / lines  (dlen = DRAW's nominal cycles + call overhead)
@@ -1283,6 +1406,7 @@ dump    sei
         dec dcol
         lda frames2
         jsr dhex
+        jsr showfps
         ldx #4
         lda #<d_ln
         ldy #>d_ln

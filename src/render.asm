@@ -93,6 +93,14 @@ pfccr   = $78
 pfb     = $79            ; block loop
 zx      = $7a
 bki     = $7b            ; background 2600 color index (for clash check)
+hmf     = $7c            ; HMOVE seen in this line (pass 1)
+pfdt    = $0780          ; playfield fill / map scratch (absolute)
+mkx     = $0781
+mke     = $0782
+pfdl    = $0783
+pfdr    = $0784
+pfb1    = $0785
+pfe     = $0786
 PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
 WREG    = $0740          ; 64 bytes: last value written to each TIA register
 
@@ -148,7 +156,7 @@ rinit   lda #0
         bpl -
         lda #$80                 ; no frame yet: nothing visible
         sta fline+1
-        lda #1
+        lda #$0f                 ; whole playfield map
         sta pfdirty
         lda #0                   ; the all-zero state hashes to 0
         sta zh0
@@ -221,12 +229,22 @@ fz_repj jmp fz_rep
         sta h1
         lda zh2
         sta h2
+        lda #0
+        sta kk2                  ; objects touched by this line's writes
+        sta hmf                  ; HMOVE in this line
         ldx #0
 -       cpx evn
         beq +
         lda EVX,x
         +MIXA
-        lda EVR,x
+        ldy EVR,x
+        lda touch,y
+        ora kk2
+        sta kk2
+        cpy #HMOVE_
+        bne ++
+        inc hmf
+++      tya
         +MIXA
         lda EVV,x
         +MIXA
@@ -256,6 +274,22 @@ fz_rep  ; pass 2: replay (and draw if visible and changed)
         sta rcur
         sta hmb
         sta ri
+        lda vis                  ; draw only visible, changed lines
+        beq fz_fast
+        lda chg
+        bne fz_loop
+fz_fast ldx ri                   ; nothing to draw: just apply the writes
+        cpx evn
+        beq fz_end
+        lda EVX,x
+        sta rxb
+        lda EVR,x
+        sta rr_
+        lda EVV,x
+        sta rv
+        jsr apply
+        inc ri
+        jmp fz_fast
 fz_loop ldx ri
         cpx evn
         beq fz_end
@@ -265,10 +299,6 @@ fz_loop ldx ri
         sta rr_
         lda EVV,x
         sta rv
-        lda vis
-        beq fz_apply
-        lda chg
-        beq fz_apply
         ; draw up to this write's pixel: x = clamp(rxb - 68, 0, 160)
         lda rxb
         sec
@@ -312,24 +342,8 @@ fz_end  lda vis
 ; objmix: fingerprint the objects that can show on this line:
 ; position and graphic of P0, P1 (graphic at line start nonzero, or written
 ; in the line), missiles and ball (enabled at line start, or written)
-objmix  lda #0
-        sta kk2                  ; bit n: object n touched by this line's writes
-        ldx #0
--       cpx evn
-        beq +
-        ldy EVR,x
-        lda touch,y
-        ora kk2
-        sta kk2
-        inx
-        jmp -
-+       ldx #0                   ; HMOVE in this line: motion registers count
--       cpx evn
-        beq +++
-        lda EVR,x
-        inx
-        cmp #HMOVE_
-        bne -
+objmix  lda hmf                  ; (kk2 and hmf come from pass 1)
+        beq +++                  ; HMOVE in this line: motion registers count
         ldx #HMP0_
 -       lda RREG,x
         +MIXA
@@ -470,9 +484,13 @@ zupd    stx zx
 
 ; ------------------------------------------------------------------
 ; apply one write (rr_, rv, rxb) to the TIA state
-apply   ldx rr_
-        cpx #VSYNC_
-        bne ap1
+apply   ldx rr_                  ; dispatch on the register (constant time)
+        lda aphi,x
+        pha
+        lda aplo,x
+        pha
+        rts
+ap_vs
         lda rv                   ; VSYNC switched on: new frame
         and #2
         beq ap_stj
@@ -488,8 +506,7 @@ apply   ldx rr_
         inc fline+1
         jmp frame_hook           ; defined by the program (pacing, test stop)
 ap_stj  jmp ap_st
-ap1     cpx #GRP0_
-        bne ap2
+ap_g0
         lda rv
         ldx #gn0-posp0
         jsr setiv
@@ -497,8 +514,7 @@ ap1     cpx #GRP0_
         ldx #go1-posp0
         jsr setiv
         jmp ap_st
-ap2     cpx #GRP1_
-        bne ap3
+ap_g1
         lda rv
         ldx #gn1-posp0
         jsr setiv
@@ -509,16 +525,12 @@ ap2     cpx #GRP1_
         ldx #eno-posp0
         jsr setiv
         jmp ap_st
-ap3     cpx #ENABL_
-        bne ap4
+ap_en
         lda rv
         ldx #enn-posp0
         jsr setiv
         jmp ap_st
-ap4     cpx #RESP0_
-        bcc ap_hm
-        cpx #RESBL_+1
-        bcs ap_hm
+ap_res
         lda rxb                  ; x = rxb - 68
         cmp #68
         bcs +
@@ -539,8 +551,7 @@ ap4     cpx #RESP0_
         pla
         jsr setiv
         jmp ap_st
-ap_hm   cpx #HMOVE_
-        bne ap5
+ap_hm
         ldx #0
 -       lda RREG+HMP0_,x
         lsr
@@ -576,8 +587,7 @@ ap_hm   cpx #HMOVE_
         lda #1
         sta hmb
         jmp ap_st
-ap5     cpx #HMCLR_
-        bne ap6
+ap_hc
         ldx #HMP0_
 -       lda RREG,x
         beq +
@@ -590,11 +600,7 @@ ap5     cpx #HMCLR_
         cpx #HMBL_+1
         bne -
         jmp ap_st
-ap6     cpx #RESMP0_
-        beq +
-        cpx #RESMP1_
-        bne ap_st
-+       lda rv                   ; lock missile to the player's middle
+ap_rmp  lda rv                   ; lock missile to the player's middle
         and #2
         beq ap_st
         lda RREG+NUSIZ0_-RESMP0_,x
@@ -618,23 +624,37 @@ ap6     cpx #RESMP0_
 ap_st   ldx rr_
         lda rv
         cmp RREG,x
+        beq ++
+        ldy RREG,x               ; Y = old value
+        sta RREG,x
+        lda zon,x                ; part of the state hash?
         beq +
         stx zidx
-        pha
-        lda RREG,x
-        sta zold
-        pla
-        sta RREG,x
-        jsr zupd
-        cpx #CTRLPF_             ; playfield block map needs rebuilding
-        beq ++
-        cpx #PF0_
-        bcc +
-        cpx #PF2_+1
-        bcs +
-++      lda #1
+        tya                      ; zh ^= Z(reg, old) ^ Z(reg, new)
+        clc
+        adc zoff,x
+        tay
+        lda rv
+        clc
+        adc zoff,x
+        tax
+        lda ZT0,y
+        eor ZT0,x
+        eor zh0
+        sta zh0
+        lda ZT1,y
+        eor ZT1,x
+        eor zh1
+        sta zh1
+        lda ZT2,y
+        eor ZT2,x
+        eor zh2
+        sta zh2
+        ldx zidx
++       lda pfdbit,x             ; playfield map: mark the changed part
+        ora pfdirty
         sta pfdirty
-+       rts
+++      rts
 
 hbpos   !byte 3, 3, 2, 2, 2       ; RESP0 RESP1 RESM0 RESM1 RESBL in HBLANK
 resoff  !byte 5, 5, 4, 4, 4
@@ -709,43 +729,75 @@ pffill  lda pfdirty                ; playfield block map up to date?
         tax
         ora shl4,x
         sta pfccr
-        lda sx0
+        eor bkcc                 ; color select masks: bkcc ^ (map & diff)
+        sta pfdr
+        lda pfccl
+        eor bkcc
+        sta pfdl
+        lda sx0                  ; blocks touched: b0 .. b1-1
         lsr
         lsr
         sta pfb
-pf_loop lda pfb                  ; block start
-        asl
-        asl
-        cmp sx1
-        bcs pf_done
-        cmp sx0                  ; partial block at the segment edges?
-        bcc pf_part
-        adc #3                   ; carry set: +4
-        cmp sx1
+        lda sx1
+        clc
+        adc #3
+        lsr
+        lsr
+        sta pfb1
+        lda sx0                  ; partial first block
+        and #3
         beq +
-        bcs pf_part
-+       ldx pfb                  ; whole block: map lookup
+        lda pfb
+        jsr pfpart
+        inc pfb
++       lda sx1                  ; partial last block
+        and #3
+        beq +
+        lda pfb1
+        sec
+        sbc #1
+        cmp pfb
+        bcc +
+        sta pfb1
+        jsr pfpart
++       ldx pfb                  ; whole blocks, left half
+        lda pfb1
+        cmp #20
+        bcc +
+        lda #20
++       sta pfe
+-       cpx pfe
+        bcs +
         lda PFB,x
-        beq ++
-        lda pfccl
-        cpx #20
-        bcc +++
-        lda pfccr
-        jmp +++
-++      lda bkcc
-+++     ldy dbl,x
+        and pfdl
+        eor bkcc
+        ldy dbl,x
         sta LBUF,y
         sta LBUF+1,y
-        inc pfb
-        jmp pf_loop
-pf_part lda pfb                  ; partial block: pixel fill
+        inx
+        bne -
++                                ; whole blocks, right half
+-       cpx pfb1
+        bcs pf_done
+        lda PFB,x
+        and pfdr
+        eor bkcc
+        ldy dbl,x
+        sta LBUF,y
+        sta LBUF+1,y
+        inx
+        bne -
+pf_done rts
+
+; pfpart: block A clipped to the segment sx0..sx1, pixel by pixel
+pfpart  sta pfn
         asl
         asl
         cmp sx0
         bcs +
         lda sx0
 +       sta fa
-        lda pfb
+        lda pfn
         asl
         asl
         clc
@@ -754,47 +806,158 @@ pf_part lda pfb                  ; partial block: pixel fill
         bcc +
         lda sx1
 +       sta fb
-        ldx pfb
-        stx pfn
+        ldx pfn
         lda PFB,x
-        beq ++
+        beq +
         jsr pfcolor
-        jmp +++
-++      lda bkc
-+++     jsr fill
-        inc pfb
-        jmp pf_loop
-pf_done rts
+        jmp fill
++       lda bkc
+        jmp fill
 
 ; mkpfb: rebuild the 40-block playfield map from PF0-PF2 and CTRLPF
-mkpfb   lda #0
-        sta pfdirty
+; mkpfb: update the playfield block map PFB (40 blocks, $ff on / 0 off) for
+; the registers marked in pfdirty: 1 PF0, 2 PF1, 4 PF2, 8 CTRLPF (mirror only)
+mkpfb   lda pfdirty
         ldx #0
--       ldy pfreg,x
-        lda RREG,y
-        and pfmask,x
-        beq +
-        lda #$ff
-+       sta PFB,x
-        inx
-        cpx #20
-        bne -
+        stx pfdirty
+        sta pfdt
+        lsr
+        bcc mk_1
+        lda RREG+PF0_            ; PF0 bits 4-7: blocks 0-3
+        lsr
+        lsr
+        lsr
+        lsr
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+0
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+1
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+2
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+3
+mk_1    lda pfdt
+        and #2
+        beq mk_2
+        lda RREG+PF1_            ; PF1 bits 7-0: blocks 4-11
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+4
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+5
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+6
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+7
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+8
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+9
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+10
+        ldy #0
+        asl
+        bcc +
+        dey
++       sty PFB+11
+mk_2    lda pfdt
+        and #4
+        beq mk_m
+        lda RREG+PF2_            ; PF2 bits 0-7: blocks 12-19
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+12
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+13
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+14
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+15
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+16
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+17
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+18
+        ldy #0
+        lsr
+        bcc +
+        dey
++       sty PFB+19
+mk_m    ldx pfdt                 ; right half: copy the changed span
+        lda mklo,x
+        sta mkx
+        lda mkhi,x
+        sta mke
+        ldx mkx
         lda RREG+CTRLPF_
         lsr
-        bcc ++
-        ldx #19                  ; reflected
-        ldy #20
--       lda PFB,x
-        sta PFB,y
-        iny
-        dex
-        bpl -
-        rts
-++      ldx #19
--       lda PFB,x
+        bcs mk_r
+-       lda PFB,x                ; repeated
         sta PFB+20,x
-        dex
-        bpl -
+        inx
+        cpx mke
+        bne -
+        rts
+mk_r                             ; reflected: block 20+i = block 19-i
+-       ldy mkrev,x
+        lda PFB,x
+        sta PFB,y
+        inx
+        cpx mke
+        bne -
         rts
 
 pfcolor_l

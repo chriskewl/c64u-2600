@@ -64,10 +64,10 @@ tflag2  = $40            ; set once the timer has passed zero
 !macro IOWR .n, .r {
         php
         pha
-        lda #.n
-        jsr addc
         lda #.r
-        jsr iowrite
+        sta wreg
+        lda #.n
+        jsr iow
         pla
         plp
 }
@@ -604,8 +604,73 @@ q_add   clc
 
 ; ---------------------------------------------------------------- writes
 ; iowrite: A = register id (TIA $00-$3f, RIOT $40+), value in tval
+; iow: one TIA/RIOT write (IOWR): add A cycles, then filter and record it.
+; wreg = register, tval = value. Keeps X and Y.
+iow     cld
+        clc
+        adc pos
+        bcs iw_ovf
+        cmp #76
+        bcs iw_big
+        sta pos
+iw_go   stx sxx
+        ldx wreg
+        lda wkind,x
+        bne iw_spec
+iw_rec  sty sy                   ; record: EVX = x + delay, EVR, EVV
+        ldy evn
+        cpy #MAXEV
+        bcs iw_ry
+        txa
+        sta EVR,y
+        lda tval
+        sta EVV,y
+        lda delay,x
+        ldx pos
+        clc
+        adc mul3,x
+        sta EVX,y
+        inc evn
+iw_ry   ldy sy
+iw_x    ldx sxx
+        rts
+iw_ovf  jsr addc_ovf
+        jmp iw_go
+iw_big  jsr addc_big
+        jmp iw_go
+iw_spec cmp #1                   ; plain register: drop if unchanged
+        bne iw_s2
+        lda tval
+        cmp WREG,x
+        beq iw_x
+        sta WREG,x
+        jmp iw_rec
+iw_s2   cmp #3                   ; WSYNC
+        bne iw_s4
+        lda pos                  ; ended exactly on a line start:
+        beq iw_x                 ; the CPU already resumes here
+        jsr nextline
+        lda #0
+        sta pos
+        jmp iw_x
+iw_s4   cmp #4                   ; HMCLR: zero the motion shadows, record
+        bne iw_s5
+        lda #0
+        sta WREG+$20
+        sta WREG+$21
+        sta WREG+$22
+        sta WREG+$23
+        sta WREG+$24
+        jmp iw_rec
+iw_s5   cmp #5                   ; RIOT: the general path
+        bne iw_x                 ; 2: sound / RSYNC: dropped
+        ldx sxx
+        lda wreg
+        jmp iowrite_n
+
 iowrite
         cld
+iowrite_n
         sta wreg
         stx sxx
         sty sy
@@ -634,10 +699,11 @@ iowrite
         sta WREG+$22
         sta WREG+$23
         sta WREG+$24
-+       lda wkind,x              ; 0 always record, 1 drop if unchanged,
-        beq w_rec                ; 2 drop (sound: not part of the picture)
-        cmp #2
++       lda wkind,x              ; 1 drop if unchanged, 2 drop (sound),
+        cmp #2                   ; anything else: record
         beq w_done
+        cmp #1
+        bne w_rec
         lda tval
         cmp WREG,x
         beq w_done
@@ -666,20 +732,18 @@ w_riot  lda wreg
         jmp w_done
 shifts  !byte 0, 3, 6, 10
 
-; wkind: per TIA register, what to do with a write (see iowrite)
-;               VSYNC VBLANK WSYNC RSYNC NUSIZ0 NUSIZ1 COLUP0 COLUP1
-wkind   !byte   1,    1,     0,    0,    1,     1,     1,     1
-;               COLUPF COLUBK CTRLPF REFP0 REFP1 PF0 PF1 PF2
-        !byte   1,     1,     1,     1,    1,    1,  1,  1
-;               RESP0 RESP1 RESM0 RESM1 RESBL AUDC0 AUDC1 AUDF0
-        !byte   0,    0,    0,    0,    0,    2,    2,    2
-;               AUDF1 AUDV0 AUDV1 GRP0 GRP1 ENAM0 ENAM1 ENABL
-        !byte   2,    2,    2,    0,   0,   1,    1,    1
-;               HMP0 HMP1 HMM0 HMM1 HMBL VDELP0 VDELP1 VDELBL
-        !byte   1,   1,   1,   1,   1,   1,     1,     1
-;               RESMP0 RESMP1 HMOVE HMCLR CXCLR
-        !byte   0,     0,     0,    0,    0
-        !fill 19, 0
+; wkind: per register (TIA $00-$3f, RIOT $40-$7f), what iow does with a write:
+; 0 record, 1 record unless unchanged, 2 drop (sound, RSYNC), 3 WSYNC,
+; 4 HMCLR, 5 RIOT (general path). iowrite's own filter uses 0/1/2 only.
+wkind
+        !byte 1, 1, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+        !byte 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 0, 0, 1, 1, 1
+        !byte 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 4, 0, 0, 0, 0
+        !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
+        !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
+        !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
+        !byte 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
 
 iowrite_x
         cld

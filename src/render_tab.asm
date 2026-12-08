@@ -79,3 +79,35 @@ dbl
 !for .i, 0, 39 {
         !byte .i * 2
 }
+
+; apply's dispatch table (handler address - 1, for the RTS trick)
+aplo
+        !byte <(ap_vs-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+        !byte <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+        !byte <(ap_res-1), <(ap_res-1), <(ap_res-1), <(ap_res-1), <(ap_res-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+        !byte <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_g0-1), <(ap_g1-1), <(ap_st-1), <(ap_st-1), <(ap_en-1)
+        !byte <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+        !byte <(ap_rmp-1), <(ap_rmp-1), <(ap_hm-1), <(ap_hc-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+        !byte <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+        !byte <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1), <(ap_st-1)
+aphi
+        !byte >(ap_vs-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+        !byte >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+        !byte >(ap_res-1), >(ap_res-1), >(ap_res-1), >(ap_res-1), >(ap_res-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+        !byte >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_g0-1), >(ap_g1-1), >(ap_st-1), >(ap_st-1), >(ap_en-1)
+        !byte >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+        !byte >(ap_rmp-1), >(ap_rmp-1), >(ap_hm-1), >(ap_hc-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+        !byte >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+        !byte >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1), >(ap_st-1)
+
+; playfield map: which part each register changes (1 PF0, 2 PF1, 4 PF2, 8 CTRLPF)
+pfdbit
+        !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 1, 2, 4
+        !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+; block span to mirror into the right half, per pfdirty value
+mklo    !byte 0, 0, 4, 0, 12, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0
+mkhi    !byte 20, 4, 12, 12, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20
+; reflected position of left block i: 39 - i
+mkrev   !byte 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20
