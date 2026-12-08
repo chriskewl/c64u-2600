@@ -225,12 +225,14 @@ nextline
 finalize
         lda #0
         sta vis
+        lda fline                ; drow = fline - TOPLINE (16-bit: PAL
+        sec                      ; pictures run past frame line 255)
+        sbc #<TOPLINE
+        tax
         lda fline+1
-        bne fz_repj
-        lda fline
-        sec
-        sbc #TOPLINE
-        bcc fz_repj
+        sbc #>TOPLINE
+        bne fz_repj              ; before TOPLINE (negative) or far below
+        txa
         cmp #192
         bcc +
 fz_repj jmp fz_rep

@@ -12,10 +12,17 @@ cp "$HERE/test/m2sim.asm" "$W/"
 EXTRA=""
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && EXTRA="$EXTRA --extra $GAMEDIR/extra.txt"
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
-python3 "$HERE/tools/recomp.py" "$ROM" "$W/game.asm" $EXTRA --topline 32
+OPTS="--topline 32"
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/options" ] && OPTS=$(cat "$GAMEDIR/options")
+python3 "$HERE/tools/recomp.py" "$ROM" "$W/game.asm" $EXTRA $OPTS
 (cd "$W" && acme -f plain -l m2.lbl m2sim.asm)
 (cd "$W" && { echo "SKIPTEST = 1"; sed 's/"m2.bin"/"m2s.bin"/' m2sim.asm; } > m2sim_skip.asm && acme -f plain -l m2s.lbl m2sim_skip.asm)
 PY=python3; command -v pypy3 >/dev/null && PY=pypy3
+# frame length, palette and picture start for the reference model, from the options
+REGION=ntsc; case "$OPTS" in *"--region pal"*) REGION=pal;; esac
+LPF=262; case "$OPTS" in *"--hz 50"*) LPF=312;; esac
+TOPLINE=$(echo "$OPTS" | sed -n 's/.*--topline \([0-9]*\).*/\1/p'); TOPLINE=${TOPLINE:-32}
+export REGION LPF TOPLINE ROM=rom.bin
 echo "every frame drawn:"
 (cd "$W" && $PY "$HERE/test/m2test.py" "$FRAMES" "$SEED")
 echo "every other frame skipped (checks the drawn ones):"

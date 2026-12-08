@@ -16,12 +16,13 @@ BIN=os.environ.get('M2BIN','m2.bin'); LBL=os.environ.get('M2LBL','m2.lbl')
 img=open(BIN,'rb').read()
 mem=[0]*65536; mem[0x1000:0x1000+len(img)]=list(img)
 cpu=ref2600.CPU(memory=mem); cpu.cur_cycles=0; cpu.pc=L['rt_start']
-pal=palette.c64_table()
+REGION=os.environ.get('REGION','ntsc'); LPF=int(os.environ.get('LPF','262')); TOP=int(os.environ.get('TOPLINE','32'))
+pal=palette.c64_table(REGION)
 # reference frames
-log=ref2600.run(open('rom.bin','rb').read(),10**9,76*262*(NF+2),script=script)
+log=ref2600.run(open(os.environ.get('ROM','qb.bin'),'rb').read(),10**9,76*LPF*(NF+2),script=script,lpf=LPF)
 frames=tia.render(log)
 def expect(fi):
-    return [[0 if c is None else pal[c>>1] for c in row] for row in frames[fi][32:224]]
+    return [[0 if c is None else pal[c>>1] for c in row] for row in frames[fi][TOP:TOP+192]]
 def imgnow():
     out=[]
     for y in range(192):
@@ -36,7 +37,7 @@ bad_total=0; checked=0
 while j<NF:
     if script:
         line=mem[8]|mem[9]<<8|mem[10]<<16
-        f=line//262
+        f=line//LPF
         if f!=lastf:
             lastf=f; a,b,c=script(f); mem[0x24]=a; mem[0x25]=b; mem[0x26]=c
     cpu.step()

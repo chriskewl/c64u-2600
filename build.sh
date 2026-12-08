@@ -19,7 +19,9 @@ cp "$ROM" "$B/game.rom"
 EXTRA=""
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && EXTRA="$EXTRA --extra $GAMEDIR/extra.txt"
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
-python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA --topline 32
+OPTS="--topline 32"
+[ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/options" ] && OPTS=$(cat "$GAMEDIR/options")
+python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
 (cd "$B" && acme -l game.lbl main.asm)
 cp "$B/game.prg" "$HERE/out/$NAME.prg"
 cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"

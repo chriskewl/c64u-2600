@@ -47,7 +47,12 @@ class CPU(MPU):
 class Mem:
     def __init__(self, rom, swcha=0xFF, swchb=0x0B, inpt4=0x80, script=None):
         self.script = script
+        self.lpf = 262           # lines per frame, for the input script's frame count
         self.rom = rom
+        # bank switching: F4 (32K, 8 banks, hotspots $1FF4-$1FFB)
+        self.nbanks = len(rom) // 4096
+        self.bank = 0
+        self.switches = 0
         self.ram = bytearray(128)
         self.log = []
         self.cpu = None
@@ -57,9 +62,14 @@ class Mem:
         self.ts = 10
         self.swcha, self.swchb, self.inpt4 = swcha, swchb, inpt4
 
+    def switch(self, b):
+        if b != self.bank:
+            self.switches += 1
+        self.bank = b
+
     def inputs(self):
         if self.script:
-            self.swcha, self.swchb, self.inpt4 = self.script(self.now() // (76 * 262))
+            self.swcha, self.swchb, self.inpt4 = self.script(self.now() // (76 * self.lpf))
 
     def now(self):
         c = self.cpu
@@ -78,7 +88,10 @@ class Mem:
     def __getitem__(self, a):
         a &= 0x1FFF
         if a & 0x1000:
-            return self.rom[a & 0xFFF]
+            v = self.rom[(self.bank << 12) | (a & 0xFFF)]
+            if self.nbanks == 8 and 0x1FF4 <= a <= 0x1FFB:
+                self.switch(a - 0x1FF4)
+            return v
         if a & 0x80 == 0:                       # TIA read
             self.inputs()
             r = a & 0x0F
@@ -99,6 +112,8 @@ class Mem:
     def __setitem__(self, a, v):
         a &= 0x1FFF
         if a & 0x1000:
+            if self.nbanks == 8 and 0x1FF4 <= a <= 0x1FFB:
+                self.switch(a - 0x1FF4)
             return
         if a & 0x80 == 0:
             t = self.now()
@@ -116,8 +131,9 @@ class Mem:
             self.ts = (0, 3, 6, 10)[a & 3]
 
 
-def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, script=None, rts=None):
+def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, script=None, rts=None, lpf=262):
     mem = Mem(rom, script=script)
+    mem.lpf = lpf
     cpu = CPU(memory=mem)
     mem.cpu = cpu
     cpu.cur_cycles = 0
@@ -126,7 +142,7 @@ def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, s
     cpu.processorCycles = 0
     while len(mem.log) < max_events and cpu.processorCycles < max_cycles:
         if pcs is not None:
-            pcs.add(cpu.pc)
+            pcs.add(cpu.pc if mem.nbanks == 1 else (mem.bank << 16) | (cpu.pc & 0x1FFF))
         was_rts = rts is not None and mem[cpu.pc] == 0x60
         cpu.step()
         if was_rts:

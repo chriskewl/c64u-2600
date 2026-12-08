@@ -349,7 +349,7 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-t_title !pet 13, "c64u 2600 loader - test build 35", 13, 0
+t_title !pet 13, "c64u 2600 loader - test build 36", 13, 0
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -939,6 +939,9 @@ mainend
 sn_ntsc lda cpl
         cmp #63
         beq +++
+        lda #85                  ; NTSC: timer-mode picture position
+        sta offset               ; (found centered on hardware)
+        sta offs+2
         ldx #0
 -       lda sn_fhi,x             ; v = hi:lo (result in a1:a0, original in so1:so0)
         sta a1
@@ -1211,9 +1214,9 @@ pace    lda #6                   ; C64 frame rate: PAL 50 (6), NTSC 60 (5)
         inc pics
         bne +
         inc pics+1
-+       lda gclk                 ; this frame took 5 units of game time
-        clc
-        adc #5
++       lda gclk                 ; this frame took GSUB units of game time
+        clc                      ; (5 for a 60 Hz game, 6 for 50 Hz)
+        adc #GSUB
         sta gclk
 -       lda tclk                 ; d = real time - game time (signed)
         sec
@@ -1226,7 +1229,7 @@ pace    lda #6                   ; C64 frame rate: PAL 50 (6), NTSC 60 (5)
         sbc #10
         sta gclk
         lda #10
-+       cmp #5                   ; behind by a frame or more: skip a picture
++       cmp #GSUB                ; behind by a frame or more: skip a picture
         bcc pc_draw
         lda nskip
         cmp #3
@@ -1474,8 +1477,14 @@ fps_go
         sta (dsc),y
         iny
         sty dcol
-        lda #<d_fps2
+        ldx #<d_fps2             ; full speed: the game's own frame rate
         ldy #>d_fps2
+        lda #GSUB
+        cmp #6
+        bne +
+        ldx #<d_fps5
+        ldy #>d_fps5
++       txa
         jmp dtext_c
 fps_no  rts
 dtext_c sta dsp                  ; text at the current column of this row
@@ -1501,6 +1510,7 @@ fpo     !byte 0
 d_fps   !scr "speed: ", 0
 d_pic   !scr "pictures: ", 0
 d_fps2  !scr "/s (60 = full)        ", 0
+d_fps5  !scr "/s (50 = full)        ", 0
 
 ; calib2: run DRAW 128 times from raster line 20, count the raster lines it
 ; takes, and set period so DRAW's nominal length fits that measurement:
