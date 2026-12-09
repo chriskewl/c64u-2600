@@ -147,8 +147,20 @@ format of Run Stop Restored's C64U remake of the Commodore 64 Christmas Album
   placed where it appears on the screen, with the border color around it.
 
 Saving: the game pauses for a moment, the picture is built in the REU and
-written to `shots/` as NAME-01.FPI, NAME-02.FPI, ... with DOS_CMD_SAVE_REU,
-a status line says SAVED, and the game goes on.
+written to `shots/` with DOS_CMD_SAVE_REU, a status line says SAVED and the
+file name, and the game goes on.
+
+File names: the game's file name, then a two-digit number, then .FPI, with
+at most 16 characters before the .FPI (the length C64 file lists show):
+
+- The name is cut to fit and the number always stays at the end:
+  QB.C26 -> QB01.FPI; STRIKEZONEXMAS.C26 -> STRIKEZONEXMAS01.FPI (14 + 2);
+  ATARIHOMEBREWGAME.C26 -> ATARIHOMEBREWG01.FPI.
+- The number is one more than the highest already in shots/ for that game
+  (read with OPEN_DIR/READ_DIR once, when the game starts), so a picture is
+  never written over, even after deleting some.
+- After 99 the number gets a third digit and the name gives up one more
+  character: STRIKEZONEXMA100.FPI.
 The same pictures, packed, are the menu's screenshots.
 
 ## Memory plan
