@@ -523,7 +523,8 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         jsr f5tog
         and #$08
         bne +
-        jmp dump
+        jsr dumpr                ; diagnostics; F7 again goes back to the game
+        ldx #$ff
 +
         lda #$0b
         cpx #$ff
@@ -1772,6 +1773,90 @@ restdsp lda dsave
 m_tyes  !scr "turbo: yes, line length (cycles): ", 0
 m_tno   !scr "turbo: no (test mode, no picture)", 0
 m_tl    !scr "$d031 at start (twice): ", 0
+; dumpr: F7 in a game - the diagnostics screen over the game's screen-area
+; buffers ($0400-$07ff, saved first), until F7 is pressed again; then the
+; buffers come back and every line is drawn again
+dumpr   lda $d011
+        sta dsv
+        lda $d018
+        sta dsv+1
+        lda $d020
+        sta dsv+2
+        lda $d021
+        sta dsv+3
+        lda #$90                 ; save: C64 -> keep
+        jsr dscr
+        jsr dump
+-       jsr dkey                 ; F7 up, down, up
+        beq -
+-       jsr dkey
+        bne -
+-       jsr dkey
+        beq -
+        lda #$91                 ; restore
+        jsr dscr
+        ldx #191                 ; the line fingerprints no longer match:
+-       lda HS0,x                ; every line is drawn again
+        eor #$ff
+        sta HS0,x
+        dex
+        cpx #$ff
+        bne -
+        lda dsv
+        sta $d011
+        lda dsv+1
+        sta $d018
+        lda dsv+2
+        sta $d020
+        lda dsv+3
+        sta $d021
+        rts
+dkey    lda #$fe                 ; Z set while F7 is down
+        sta $dc00
+        lda $dc01
+        and #$08
+        rts
+; dscr: A = $90 save $0400-$07ff, $91 restore (REU when the game has one,
+; else RAM above the picture)
+dscr
+!ifdef BANKED {
+        ldx #0
+        stx $df02
+        stx $df04
+        stx $df05
+        stx $df07
+        stx $df0a
+        ldx #$04
+        stx $df03
+        stx $df08
+        ldx #$07                 ; REU $070000
+        stx $df06
+        sta $df01
+        rts
+} else {
+        ldx #0
+        cmp #$90
+        bne dsr
+-
+!for .p, 0, 3 {
+        lda $0400 + .p * 256, x
+        sta DSBUF + .p * 256, x
+}
+        inx
+        bne -
+        rts
+dsr
+!for .p, 0, 3 {
+        lda DSBUF + .p * 256, x
+        sta $0400 + .p * 256, x
+}
+        inx
+        bne dsr
+        rts
+DSBUF   = $c400                  ; free above the picture (no screen banks here)
+}
+dsv     !fill 4, 0
+
 ; dump: F7 - stop, screen on, print the game's state
 dump    sei
         lda #$1b
@@ -1983,8 +2068,7 @@ dump    sei
         sta wline
         ldx #16
         jsr wrow
-        jsr nmirow
--       jmp -
+        jmp nmirow               ; (returns)
 wrow    lda #<d_l
         ldy #>d_l
         jsr dtext
@@ -2145,7 +2229,8 @@ nmidump pha
         lda $dc0e
         sta crce
         inc nmif
-        jmp dump
+        jsr dump                 ; a crash: stay on the screen
+-       jmp -
 tabend
         }
         !if tabend > $f000 { !error "renderer tables too big" }

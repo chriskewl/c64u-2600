@@ -109,7 +109,7 @@ used only when no PAL release of a game exists.
 | F1 / F3 | Reset / Select (console switches) |
 | 1 / 2 | raster mode / timer mode (timer is the default) |
 | + / − | move the picture sideways |
-| F7 | diagnostics dump |
+| F7 | diagnostics screen; F7 again goes back to the game |
 | RESTORE | crash dump (where the CPU was) |
 | ← or RUN/STOP | quit |
 
