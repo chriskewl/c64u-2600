@@ -83,6 +83,17 @@ class Screen:
         im.resize((w * SCALE, h * SCALE), Image.NEAREST).save(path)
 
 
+def fkeys(s, top, bottom, starts=(0, 11, 22)):
+    """two rows of F keys in four columns; the last column right-justified to
+    the screen's edge, the others left-justified at even spacing"""
+    for row, items in ((23, top), (24, bottom)):
+        for i, (k, word) in enumerate(items):
+            text = f'{k} {word}'
+            col = starts[i] if i < 3 else 40 - len(text)
+            s.put(row, col, k, MGREY)
+            s.put(row, col + len(k) + 1, word, LGREY)
+
+
 def keys(s, row, items, width=10):
     """F-key line in columns: key names medium grey, words light grey"""
     for i, (k, word) in enumerate(items):
@@ -140,17 +151,18 @@ def game_list(extra=22, first=0, sel=0):
     g = games[sel]                                   # details box
     if not g[3]:
         g = g[:3] + ('AUTHOR NAME', 'PUBLISHER', '1 PLAYER', 'GENRE')
-    box(s, 17, 0, 5, 40)
-    s.put(18, 2, 'BY', MGREY)
-    s.put(18, 5, g[3], WHITE)
-    s.put(19, 2, g[1], LGREY)
-    s.put(19, 8, g[4], LGREY)
-    s.put(20, 2, g[2], LGREY)
-    s.put(20, 9, g[5], LGREY)
-    s.put(20, 22, g[6], LGREY)
+    box(s, 16, 0, 5, 40)
+    s.put(17, 2, g[0], WHITE)
+    s.put(17, 3 + len(g[0]), 'BY', MGREY)
+    s.put(17, 6 + len(g[0]), g[3], LGREY)
+    s.put(18, 2, g[1], LGREY)
+    s.put(18, 8, g[4], LGREY)
+    s.put(19, 2, g[2], LGREY)
+    s.put(19, 9, g[5], LGREY)
+    s.put(19, 22, g[6], LGREY)
     s.bar(22, f'{first + 1}-{min(first + page, n)} OF {n} GAMES')
-    keys(s, 23, [('F1', 'SELECT'), ('F2', 'DISK'), ('F3', 'RANDOM'), ('F4', 'FAVS')])
-    keys(s, 24, [('F5', 'HELP'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')])
+    fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
+             [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
     return s
 
 

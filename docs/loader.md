@@ -100,9 +100,11 @@ Made by the converter from a ROM and its `games/NAME` folder:
 with a scroll bar in the right-hand column (track: the checkerboard
 character, screen code $66; a solid block marks the page; no bar, just black, when all
 games fit on one page). Below the
-list, a rounded box shows the chosen game's details: author, year and
-publisher, region, players and genre. The grey bar above the F keys says which
-games are shown (1-13 OF 24 GAMES); the F keys sit in four even columns.
+list, a rounded box shows the chosen game's details (QB BY ANDREW DAVIE; year
+and publisher; region, players and genre), with a blank line between it and
+the grey bar. The grey bar says which games are shown (1-13 OF 40 GAMES).
+F keys: F1 F3 F5 F7 on the top row, F2 F4 F6 F8 below; F7 and F8 right-
+justified to the screen's edge, the other columns evenly spaced.
 
 **Game dialog:** title, author, year, region, players, genre, then RUN GAME,
 CONFIGURE GAME, INSTRUCTIONS, SCREENSHOTS. ← goes back.
