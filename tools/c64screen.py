@@ -157,10 +157,10 @@ def needs(c64u=False, reu=False, cmd=False):
     sbar(s, 1, [('SETUP NEEDED', 'ALERT')])
     s.center(5, 'THE GAMES NEED A', LGREY)
     s.center(6, 'COMMODORE 64 ULTIMATE', WHITE)
-    box(s, 9, 6, 7, 28)
+    box(s, 9, 4, 7, 32)
     for i, (name, ok) in enumerate((('C64 ULTIMATE', c64u), ('REU ENABLED', reu), ('COMMAND INTERFACE', cmd))):
-        s.put(11 + i, 9, name, LGREY)
-        s.put(11 + i, 31 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
+        s.put(11 + i, 7, name, LGREY)
+        s.put(11 + i, 33 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
     s.center(18, 'TURN ON IN THE ULTIMATE MENU (F2):', LGREY)
     s.center(19, 'C64 AND CARTRIDGE SETTINGS', WHITE)
     s.center(22, 'OR USE THE LOADER.CFG THAT CAME WITH IT', DGREY)
