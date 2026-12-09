@@ -104,8 +104,7 @@ list, a rounded box shows the chosen game's details (QB BY ANDREW DAVIE; year
 and publisher; region, players and genre), with a blank line between it and
 the status bar. The status bar says which games are shown (1-12 OF 40 GAMES).
 Colors follow SIDAmp wherever it has a rule (from sidamp-cbm's own mockup
-tools): top line with CPU speed and REU size in dark grey at the sides and the
-name in the middle (C64U white, 2600 yellow, version light grey); list
+tools): top line is just the name, centered (C64U white, 2600 yellow, version light grey); list
 entries light grey, the cursor a reversed white bar; F keys as reversed cyan
 blocks with light grey words. Title and status bars are SIDAmp's (sidamp-cbm build_screen.py, bar2): a
 dark grey line that lights up next to its labels, labels in reverse video in
@@ -178,3 +177,11 @@ font from chriskewl/sidamp-android (pass the font's path):
 - Custom palettes: firmware 1.2.1 gives each picture its own 16 colors
   (per the Christmas Album remake). If games can set it too, each game could
   get its own 16 colors close to the real 2600 ones.
+
+## Setup check
+
+The top line shows no CPU speed or REU size. At start-up the loader checks
+the machine instead, and if anything is missing it shows a SETUP NEEDED
+screen (docs/mockups/loader-needs-*.png) listing C64 ULTIMATE, REU ENABLED
+and COMMAND INTERFACE as OK or MISSING, with where to turn them on. Any key
+resets. The game list only appears when all three are OK.

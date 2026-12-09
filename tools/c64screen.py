@@ -143,13 +143,29 @@ def sbar(s, row, items):
 
 
 def header(s):
-    """SIDAmp's top line: CPU speed and REU dark grey at the sides, the name
-    in the middle (SIDAmp: SID white, AMP yellow, version light grey)"""
-    s.put(0, 1, 'CPU 64MHZ', DGREY)
+    """SIDAmp-style name line, centered (C64U white, 2600 yellow, version light grey)"""
     s.put(0, 13, 'C64U', WHITE)
     s.put(0, 18, '2600', YELLOW)
     s.put(0, 23, 'V0.1', LGREY)
-    s.put(0, 31, 'REU 16MB', DGREY)
+
+
+def needs(c64u=False, reu=False, cmd=False):
+    """shown instead of the list when the machine can't run the games:
+    each requirement with OK (green) or MISSING (yellow)"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('SETUP NEEDED', 'ALERT')])
+    s.center(5, 'THE GAMES NEED A', LGREY)
+    s.center(6, 'COMMODORE 64 ULTIMATE', WHITE)
+    box(s, 9, 6, 7, 28)
+    for i, (name, ok) in enumerate((('C64 ULTIMATE', c64u), ('REU ENABLED', reu), ('COMMAND INTERFACE', cmd))):
+        s.put(11 + i, 9, name, LGREY)
+        s.put(11 + i, 31 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
+    s.center(18, 'TURN ON IN THE ULTIMATE MENU (F2):', LGREY)
+    s.center(19, 'C64 AND CARTRIDGE SETTINGS', WHITE)
+    s.center(22, 'OR USE THE LOADER.CFG THAT CAME WITH IT', DGREY)
+    sbar(s, 24, [('PRESS ANY KEY TO RESET', 'INFO')])
+    return s
 
 
 def game_list(extra=22, first=0, sel=0):
@@ -227,4 +243,6 @@ if __name__ == '__main__':
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
     game_dialog().render(font, os.path.join(out, 'loader-dialog.png'))
+    needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
+    needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)
