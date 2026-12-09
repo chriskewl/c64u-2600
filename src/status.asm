@@ -111,7 +111,17 @@ msgpos  lda offset
         rts
 
 ; msgnew: draw the text at X/Y (screen codes, 0-terminated), centered
-msgnew  stx getch+1              ; (self-modifying: the string's address)
+msgnew  lda mp                   ; mp is the interpreter's pointer too
+        pha
+        lda mp+1
+        pha
+        jsr msgnew0
+        pla
+        sta mp+1
+        pla
+        sta mp
+        rts
+msgnew0 stx getch+1              ; (self-modifying: the string's address)
         sty getch+2
         jsr msgsave
         lda msgrow               ; text rows: msgrow .. msgrow+7

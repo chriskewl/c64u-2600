@@ -14,9 +14,8 @@
 ; I/O area (read with $01 = $34, interrupts off for the moment) or in the
 ; code segment; window banks are copied from the REU to $F000 when needed.
 
-ifp     = $7e            ; C64 pointer to the bytes being read ($7e/$7f;
-                         ; shared with the status text, which only runs
-                         ; inside I/O calls: ifp is always set again after)
+ifp     = $7e            ; C64 pointer to the instruction being run
+                         ; ($7e/$7f; the status text saves and restores it)
 
 !macro BANKGO .b, .pc {          ; translated code: run bank .b from .pc
         php
@@ -39,7 +38,7 @@ ienter  pla
         lda #$ff
         sta inewb
         jsr isel
-        jmp iloop
+        jmp inewpc
 
 ; isel: point the fetch at bank ibank (load the window if needed)
 isel    ldx ibank
@@ -106,13 +105,13 @@ irb     lda iio
         plp
         rts
 
-; ------------------------------------------------------------ main loop
-iloop   lda ipc
-        ldx ipc+1
-        jsr imap
-        ldy #0
-        lda iio
+;------------------------------------------------------------ main loop
+; ifp points at the instruction ipc; cycles collect in ipend and are
+; passed on (addc) before anything that needs the time: TIA and RIOT
+; accesses, timer waits, the return to translated code.
+iloop   lda iio
         bne ifio
+        ldy #0
         lda (ifp),y
         sta iop
         iny
@@ -125,6 +124,7 @@ iloop   lda ipc
 ifio    sei
         lda #$34
         sta $01
+        ldy #0
         lda (ifp),y
         sta iop
         iny
@@ -136,28 +136,46 @@ ifio    sei
         lda #$35
         sta $01
         cli
-idec    lda iop
-        cmp #$ad                 ; LDA abs: maybe a timer wait
+idec    ldx iop
+        cpx #$ad                 ; LDA abs: maybe a timer wait
         bne +
         jsr ispin
         bcc +
-        jmp iloop
-+       ldx iop
-        lda icyl,x               ; cycles (bits 0-3)
+        jmp inewpc
++       lda icyl,x               ; cycles (bits 0-3)
         and #$0f
-        jsr addc
-        ldx iop
+        clc
+        adc ipend
+        sta ipend
+        bpl +
+        jsr iflush
++       ldx iop
         lda icyl,x               ; length (bits 4-5)
         lsr
         lsr
         lsr
         lsr
+        tay
         clc
         adc ipc
         sta ipc
         bcc +
         inc ipc+1
-+       lda icls,x               ; class (bits 4-7) -> handler
++       tya
+        clc
+        adc ifp
+        sta ifp
+        bcc +
+        inc ifp+1
++       lda ipc+1                ; into the stub area ($f80-$fff): map again
+        and #$0f
+        cmp #$0f
+        bne +
+        lda ipc
+        bpl +
+        jsr imapc
++       ldx iop
+        lda icls,x               ; class (bits 4-7) -> handler
         lsr
         lsr
         lsr
@@ -167,8 +185,9 @@ idec    lda iop
         pha
         lda ijl,y
         pha
-        rts                      ; (handlers end with jmp inext)
+        rts                      ; (handlers end with jmp inext / inewpc)
 
+inewpc  jsr imapc                ; ipc changed: point ifp at it
 inext   lda inewb
         bpl +
         jmp iloop
@@ -178,10 +197,11 @@ inext   lda inewb
         lda ibank
         beq iexit
         jsr isel
-        jmp iloop
+        jmp inewpc
 
 ; iexit: back to translated bank 0 at ipc
-iexit   lda ipc
+iexit   jsr iflush
+        lda ipc
         sta rlo
         lda ipc+1
         sta rhi
@@ -194,6 +214,18 @@ iexit   lda ipc
         lda iy
         sta ry
         jmp rt_look
+
+imapc   lda ipc
+        ldx ipc+1
+        jmp imap
+
+; iflush: pass the collected cycles on
+iflush  lda ipend
+        beq +
+        ldx #0
+        stx ipend
+        jsr addc
++       rts
 
 ; ------------------------------------------------------------ handlers
 ijl     !byte <(h_nat-1), <(h_rd-1), <(h_st-1), <(h_rmw-1), <(h_br-1)
@@ -222,24 +254,90 @@ h_nat   lda iop
         jmp inext
 
 ; memory read: fetch the operand, run the op on ival
-h_rd    jsr iead
+h_rd    jsr ifast
+        bcs +
+        jsr iead
         jsr ird
         sta ival
         jsr iabs
         jsr iexec
++       jmp inext
+h_st    jsr ifast
+        bcs ++
+        jsr iead
+        lda iea+1                ; TIA ($00-$7f): the fast write
+        bne +
+        lda iea
+        bmi +
+        lda iop                  ; the store into tval
+        and #$e3
+        ora #$0c
+        sta ibuf
+        lda #<tval
+        sta ibuf+1
+        lda #>tval
+        sta ibuf+2
+        jsr iexec
+        lda iea
+        and #$3f
+        sta wreg
+        lda ipend
+        ldx #0
+        stx ipend
+        jsr iow
         jmp inext
-h_st    jsr iead
-        jsr iabs
++       jsr iabs
         jsr iexec
         jsr iwr
-        jmp inext
-h_rmw   jsr iead
+++      jmp inext
+h_rmw   jsr ifast
+        bcs +
+        jsr iead
         jsr ird
         sta ival
         jsr iabs
         jsr iexec
         jsr iwr
-        jmp inext
++       jmp inext
+
+; ifast: zero page operands that land in 2600 RAM ($80-$ff) are the C64's
+; own $80-$ff: run the instruction as it is. Carry set when done.
+ifast   ldx iop
+        lda icls,x
+        and #$0f
+        cmp #1
+        beq ifzp
+        cmp #2
+        beq ifzx
+        cmp #3
+        beq ifzy
+        clc
+        rts
+ifzp    lda io1
+        bmi ifgo
+        clc
+        rts
+ifzx    lda io1
+        clc
+        adc ix
+        bmi ifgo
+        clc
+        rts
+ifzy    lda io1
+        clc
+        adc iy
+        bmi ifgo
+        clc
+        rts
+ifgo    lda iop
+        sta ibuf
+        lda io1
+        sta ibuf+1
+        lda #$ea
+        sta ibuf+2
+        jsr iexec
+        sec
+        rts
 
 ; branches: bits 7-6 pick the flag (N V C Z), bit 5 the wanted value
 h_br    lda iop
@@ -268,10 +366,9 @@ h_br    lda iop
 +       lda ipc+1
         cmp ival
         beq +
-        lda #1
-        jsr addc
-+       lda #1
-        jsr addc
+        inc ipend
++       inc ipend
+        jmp inewpc
 ++      jmp inext
 ibmask  !byte $80, $40, $01, $02
 
@@ -279,7 +376,7 @@ h_jmp   lda io1
         sta ipc
         lda io2
         sta ipc+1
-        jmp inext
+        jmp inewpc
 h_jmpi  lda io1                  ; JMP (ind), with the 6502 page wrap
         sta iea
         lda io2
@@ -292,7 +389,7 @@ h_jmpi  lda io1                  ; JMP (ind), with the 6502 page wrap
         sta ipc+1
         lda ival
         sta ipc
-        jmp inext
+        jmp inewpc
 h_jsr   lda ipc                  ; push the address of the JSR's last byte
         sec
         sbc #1
@@ -314,7 +411,7 @@ h_rts   jsr epull
         inc ipc
         bne +
         inc ipc+1
-+       jmp inext
++       jmp inewpc
 h_pha   lda ia
         sta tval
         jsr epush
@@ -450,6 +547,7 @@ iz_y    clc
 ird     lda iea+1
         and #$10
         bne ird_rom
+        jsr iflush
         lda iea
         bmi ird_rr
         and #$3f                 ; TIA
@@ -468,17 +566,29 @@ ird_rr  lda iea+1
         jsr ioread
         lda tval
         rts
-ird_rom jsr ihot
+ird_rom jsr ihot                 ; (ifp points at the instruction: keep it)
+        lda ifp
+        pha
+        lda ifp+1
+        pha
         lda iea
         ldx iea+1
         jsr imap
         ldy #0
-        jmp irb
+        jsr irb
+        tay
+        pla
+        sta ifp+1
+        pla
+        sta ifp
+        tya
+        rts
 
 ; iwr: store ival at iea
 iwr     lda iea+1
         and #$10
         bne ihot                 ; ROM: only the bank switch matters
+        jsr iflush
         lda ival
         sta tval
         lda iea
@@ -542,6 +652,7 @@ ispin   lda io2                  ; RIOT, register & 5 = 4 (INTIM)?
         beq +
         lda #8
 +       sta spp
+        jsr iflush
         jsr spin_intim
         lda #0
         sta ia
@@ -688,6 +799,7 @@ ibank   !byte 0              ; bank being run
 inewb   !byte $ff            ; bank switch requested by this instruction ($ff none)
 iio     !byte 0              ; current bank's image is under I/O
 ival    !byte 0              ; operand value (the native op works on it)
+ipend   !byte 0              ; cycles not yet passed on
 ilbl    !byte 0                  ; current bank: low part base, stub base
 ilbh    !byte 0
 itbl    !byte 0
