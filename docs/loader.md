@@ -97,6 +97,16 @@ Ends with SAVE or BACK. Saved settings go to `GAMESET`.
   to the REU), measure the timing (once per loader start, not per game),
   then run.
 
+## Mockups
+
+`tools/c64screen.py` renders C64 text screens to PNG with the SIDAmp C64 Mono
+font from chriskewl/sidamp-android (pass the font's path):
+
+    python3 tools/c64screen.py ../sidamp-android/app/src/main/res/font/c64_mono.ttf docs/mockups
+
+![Game list](mockups/loader-list.png)
+![Game dialog](mockups/loader-dialog.png)
+
 ## Open questions
 
 - The game file name (`.G26` is a placeholder).
