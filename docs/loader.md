@@ -98,7 +98,8 @@ Made by the converter from a ROM and its `games/NAME` folder:
 
 **Game list:** one line per game (title, year, region), 13 games a page,
 with a scroll bar in the right-hand column (track: the checkerboard
-character, screen code $66; a solid block marks the page). Below the
+character, screen code $66; a solid block marks the page; no bar, just black, when all
+games fit on one page). Below the
 list, a rounded box shows the chosen game's details: author, year and
 publisher, region, players and genre. The grey bar above the F keys says which
 games are shown (1-13 OF 24 GAMES); the F keys sit in four even columns.

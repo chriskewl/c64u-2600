@@ -111,17 +111,17 @@ def header(s):
     s.put(0, 26, 'BY CHRIS KEWL', DGREY)
 
 
-def game_list():
-    """one line per game, scroll bar in column 39, details of the chosen game
-    in a rounded box below the list"""
+def game_list(extra=22):
+    """one line per game, scroll bar in column 39 (only when the list is longer
+    than a page), details of the chosen game in a rounded box below the list"""
     s = Screen()
     header(s)
     s.bar(2, 'GAME LIST')
     games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
              ('STRIKE ZONE XMAS', '----', 'PAL60', 'EDWARD SMITH, KEVIN MOSLEY', '', '1-2 PLAYERS', 'SPORTS')]
-    games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 25)]
+    games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 3 + extra)]
     first, sel, page, top = 0, 0, 13, 3
-    for i in range(page):
+    for i in range(min(page, len(games))):
         g = games[first + i]
         r = top + i
         fg, bg, fg2 = (BLACK, YELLOW, BLACK) if first + i == sel else (WHITE, None, LGREY)
@@ -130,12 +130,13 @@ def game_list():
         s.put(r, 1, g[0], fg, bg)
         s.put(r, 28, f'{g[1]}  {g[2]}', fg2, bg)
     n = len(games)
-    tsize = max(1, page * page // n)
-    tpos = top + (page - tsize) * first // max(1, n - page)
-    for r in range(top, top + page):
-        put_code(s, r, 39, 0x66, DGREY)              # track: checkerboard (screen code $66)
-    for r in range(tpos, tpos + tsize):
-        put_code(s, r, 39, 0x20, MGREY, MGREY)       # thumb
+    if n > page:                                     # scroll bar only when needed
+        tsize = max(1, page * page // n)
+        tpos = top + (page - tsize) * first // max(1, n - page)
+        for r in range(top, top + page):
+            put_code(s, r, 39, 0x66, DGREY)          # track: checkerboard (screen code $66)
+        for r in range(tpos, tpos + tsize):
+            put_code(s, r, 39, 0x20, MGREY, MGREY)   # marker
     g = games[sel]                                   # details box
     box(s, 17, 0, 5, 40)
     s.put(18, 2, 'BY', MGREY)
@@ -145,7 +146,7 @@ def game_list():
     s.put(20, 2, g[2], LGREY)
     s.put(20, 9, g[5], LGREY)
     s.put(20, 22, g[6], LGREY)
-    s.bar(22, f'1-{page} OF {n} GAMES')
+    s.bar(22, f'1-{min(page, n)} OF {n} GAMES')
     keys(s, 23, [('F1', 'SELECT'), ('F2', 'DISK'), ('F3', 'RANDOM'), ('F4', 'FAVS')])
     keys(s, 24, [('F5', 'HELP'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')])
     return s
@@ -177,5 +178,6 @@ if __name__ == '__main__':
     out = sys.argv[2]
     os.makedirs(out, exist_ok=True)
     game_list().render(font, os.path.join(out, 'loader-list.png'))
+    game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_dialog().render(font, os.path.join(out, 'loader-dialog.png'))
     print('written', out)
