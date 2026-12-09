@@ -83,8 +83,9 @@ Made by the converter from a ROM and its `games/NAME` folder:
 
 | Key | Does |
 |---|---|
-| cursor up/down | move through the game list |
-| F1 / RETURN | select: opens the game dialog |
+| cursor up/down, joystick | move through the game list |
+| + / − | next / previous page |
+| F1 / RETURN / fire | select: opens the game dialog |
 | F2 | read the disk again |
 | F3 | random game |
 | F4 | favorites list / all games |
@@ -94,6 +95,11 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | F8 | quit |
 | * | add or remove a favorite |
 | ← | back (never quits from the list) |
+
+**Game list:** two lines per game (title, year and region; author below),
+9 games a page, with a scroll bar in the right-hand column like SIDAmp's
+playlist: the bar's thumb shows where the page is in the whole list, and the
+line under the list says which games are shown (1-9 OF 24 GAMES).
 
 **Game dialog:** title, author, year, region, players, genre, then RUN GAME,
 CONFIGURE GAME, INSTRUCTIONS, SCREENSHOTS. ← goes back.
@@ -158,5 +164,3 @@ font from chriskewl/sidamp-android (pass the font's path):
 - Custom palettes: firmware 1.2.1 gives each picture its own 16 colors
   (per the Christmas Album remake). If games can set it too, each game could
   get its own 16 colors close to the real 2600 ones.
-- How the list looks: one line per game, or two (title + author/year), like
-  SIDAmp's playlist.

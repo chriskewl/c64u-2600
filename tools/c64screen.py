@@ -44,6 +44,10 @@ def screen_code(ch):
     return 32
 
 
+def put_code(s, row, col, code, fg, bg=None):
+    s.cells[row][col] = (code, fg, bg)
+
+
 class Screen:
     def __init__(self, border=BLACK, bg=BLACK):
         self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(25)]
@@ -94,15 +98,35 @@ def header(s):
 
 
 def game_list():
+    """two lines per game, scroll bar in column 39 (rows 3-20: 9 games a page)"""
     s = Screen()
     header(s)
     s.bar(2, 'GAME LIST')
-    s.put(3, 0, ' QB                         2001  PAL   ', BLACK, YELLOW)
-    s.put(4, 0, '   ANDREW DAVIE', MGREY)
-    s.put(5, 1, 'STRIKE ZONE XMAS', WHITE)
-    s.put(5, 28, '----  PAL60', LGREY)
-    s.put(6, 3, 'EDWARD SMITH, KEVIN MOSLEY', MGREY)
-    s.center(21, '2 GAMES', DGREY)
+    games = [('QB', 'ANDREW DAVIE', '2001', 'PAL'),
+             ('STRIKE ZONE XMAS', 'EDWARD SMITH, KEVIN MOSLEY', '----', 'PAL60')]
+    games += [(f'EXAMPLE GAME {i:02d}', 'AUTHOR NAME', '20XX', 'PAL') for i in range(3, 25)]
+    first, sel, page = 0, 0, 9
+    for i in range(page):
+        g = games[first + i]
+        r = 3 + 2 * i
+        if first + i == sel:
+            s.put(r, 0, ' ' * 39, BLACK, YELLOW)
+            s.put(r, 1, g[0], BLACK, YELLOW)
+            s.put(r, 28, f'{g[2]}  {g[3]}', BLACK, YELLOW)
+        else:
+            s.put(r, 1, g[0], WHITE)
+            s.put(r, 28, f'{g[2]}  {g[3]}', LGREY)
+        s.put(r + 1, 3, g[1], MGREY)
+    # scroll bar: track rows 3-20, thumb size and place from the list
+    top, height = 3, 18
+    n = len(games)
+    tsize = max(1, height * page // n)
+    tpos = top + (height - tsize) * first // max(1, n - page)
+    for r in range(top, top + height):
+        put_code(s, r, 39, 0x5D, DGREY)              # thin line
+    for r in range(tpos, tpos + tsize):
+        put_code(s, r, 39, 0x20, MGREY, MGREY)       # thumb
+    s.center(21, f'1-{page} OF {n} GAMES', DGREY)
     s.bar(22)
     keys(s, 23, [('F1', 'SELECT'), ('F2', 'DISK'), ('F3', 'RANDOM'), ('F4', 'FAVS')])
     keys(s, 24, [('F5', 'HELP'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')])
