@@ -133,7 +133,7 @@ def game_list():
     tsize = max(1, page * page // n)
     tpos = top + (page - tsize) * first // max(1, n - page)
     for r in range(top, top + page):
-        put_code(s, r, 39, 0x5D, DGREY)              # thin line
+        put_code(s, r, 39, 0x66, DGREY)              # track: checkerboard (screen code $66)
     for r in range(tpos, tpos + tsize):
         put_code(s, r, 39, 0x20, MGREY, MGREY)       # thumb
     g = games[sel]                                   # details box

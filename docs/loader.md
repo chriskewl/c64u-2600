@@ -97,7 +97,8 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | ← | back (never quits from the list) |
 
 **Game list:** one line per game (title, year, region), 13 games a page,
-with a scroll bar in the right-hand column like SIDAmp's playlist. Below the
+with a scroll bar in the right-hand column (track: the checkerboard
+character, screen code $66; a solid block marks the page). Below the
 list, a rounded box shows the chosen game's details: author, year and
 publisher, region, players and genre. The grey bar above the F keys says which
 games are shown (1-13 OF 24 GAMES); the F keys sit in four even columns.
