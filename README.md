@@ -7,14 +7,12 @@ turbo CPU.
 
 by Chris Kewl - <https://chriskewl.com>
 
-> Status: in development. The first test game, Qb, runs on real C64U hardware
-> at full speed on PAL with picture, sound, joystick or keyboard, and on-screen
-> status messages. How it was built is written up in [docs/qb.md](docs/qb.md).
-> Bank-switched 32K (F4) games are in testing with Strike Zone Xmas: bank 0 is
-> translated, the other banks run in a built-in 2600 CPU interpreter, with
-> whole-screen banks kept in the C64U's REU (`tools/banks.py`,
-> `src/interp.asm`). The disk loader menu and the desktop converter are still
-> to come.
+> Status: in development. Two games run at full speed on a PAL C64U:
+> Qb (4K) and Strike Zone Xmas (32K, bank-switched, 59.9 of 60 frames a
+> second), with picture, sound, collisions, joystick or keyboard and
+> on-screen status messages. How they were built: [docs/qb.md](docs/qb.md),
+> [docs/strikezone.md](docs/strikezone.md). The disk loader menu and the
+> desktop converter are still to come.
 
 ## How it works
 
@@ -73,5 +71,5 @@ beam racing.
 | `tools/` | the translator, palette conversion, C64U config template |
 | `test/` | reference model, pixel check, profilers, C64 simulator |
 | `games/` | per-game options, titles and code-address lists (no ROMs) |
-| `docs/` | write-ups, e.g. [how Qb was built](docs/qb.md) |
+| `docs/` | write-ups: [Qb](docs/qb.md), [Strike Zone Xmas](docs/strikezone.md) |
 | `probe/` | hardware timing probe |

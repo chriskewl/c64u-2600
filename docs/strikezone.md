@@ -1,0 +1,121 @@
+# How Strike Zone Xmas was built (reference)
+
+Strike Zone Xmas (PAL60) is the first bank-switched game on the C64U 2600
+Loader, and the first at full speed on a PAL C64U: **59.9 of 60 game frames a
+second during play, 48.7 pictures a second (of 50 possible), title and music
+at full tempo**. That's test build 4 (commit `a2d5543`), December 2026.
+
+The ROM is not in this repository.
+
+## The ROM
+
+| Version | Size | MD5 | SHA-1 |
+|---|---|---|---|
+| Strike Zone Xmas PAL60 | 32K, F4 | `da4699a3940bb980cf5b195a49880a69` | `0234d346560885d1722a652a3b294488539340d1` |
+
+PAL60 means PAL colors with 60 Hz timing: 262 lines a frame, picture on lines
+44-234. A PAL50 version (312 lines) would run at 50 game frames a second.
+We asked the authors whether one exists.
+
+## The game's structure
+
+F4 bank switching: 8 banks of 4K, selected by reading $1FF4-$1FFB. Every
+bank has small stubs at $1F80-$1FEF: bank 0 calls bank N with
+`JSR $1Fx0`; the stub does `LDX $1FF4+N`, then in bank N `JSR` to the
+routine, then `LDX $1FF4` back to bank 0 and `RTS`.
+
+| Bank | What it does | How it runs on the C64U |
+|---|---|---|
+| 0 | main game, gameplay screen, 92% of the time | converted code, always in memory |
+| 1, 2, 6 | small routines called every frame | 2600 CPU interpreter |
+| 3, 4, 5, 7 | whole screens (title, between-frame screens) | converted code, copied from the REU when its screen comes up |
+
+Collisions it reads: CXM0P, CXM1P, CXP0FB, CXP1FB (pin hits and gutter balls).
+
+## Memory layout (C64)
+
+| Area | Holds |
+|---|---|
+| $0380-$03FF | stub area shared by banks 1, 2, 6 |
+| $0640-$067F | sound queue |
+| $1000-$1FFF | bank 0 image (its data, read by the converted code) |
+| $3000-$7FE2 | runtime, renderer, status text, interpreter, bank 0 code, bank 2 image |
+| $8000-$C0FF | picture: 80 columns, 208 bytes apart |
+| $C100-$CFFF | OVL: the converted screen bank in use (largest: bank 3, 3,707 bytes) |
+| $D000-$DF7F | banks 1 and 6 images, under the I/O area (interpreter reads with $01 = $34) |
+| $F000-$FFF9 | window: the screen bank's 2600 data |
+| REU | screen banks: data, stubs and converted code (24,938 bytes) |
+
+At start-up the .prg's temporary area ($8000-$CFFF, before the picture and
+OVL are in use) holds the renderer tables, the start-up code and the packed
+banks (`tools/lz.py`). They're unpacked into the REU and to $D000 before the
+game starts.
+
+## Build
+
+    ./build.sh Strike_Zone_Xmas_PAL60.bin sz games/sz
+
+`games/sz` holds:
+- `options` (`--topline 44 --region pal --hz 60`);
+- `title`;
+- `banks` (`--resident 1,2,6 --window 3,4,5,7`);
+- `collisions` (turns collision detection on).
+
+For a 32K ROM, build.sh does the following:
+
+1. `tools/banks.py` splits the banks and packs the resident and window data.
+2. `tools/recomp.py --banked --rombase 1000 --compact` converts bank 0.
+3. ACME assembles the main program.
+4. `tools/ovlbuild.py` converts each screen bank (`recomp.py --overlay`) at
+   OVL against the main program's labels. It then calls banks.py again with
+   that code.
+5. ACME assembles a second time with the final tables, and checks that no
+   label moved.
+
+The .cfg adds `RAM Expansion Unit=Enabled` to the usual turbo and bus
+settings.
+
+## Checks
+
+    test/check3.sh Strike_Zone_Xmas_PAL60.bin sz games/sz 700 7
+
+This runs the whole game (bank 0 + interpreter + converted screen banks + REU)
+and compares every picture with the 2600 reference model, collisions
+included. The color-clash fallback shades are switched off for the
+comparison. Three play sessions, the longest 1,500 frames, matched on every
+pixel.
+
+## Results on the PAL C64U, test by test
+
+| Build | Change | Title speed | Play speed | Notes |
+|---|---|---|---|---|
+| 1 | bank 0 converted, all other banks interpreted | slow | slow | pins not detected |
+| 2 | TIA collisions | 26.9 / 60, 6.7 pictures | 35.5 / 60, 9.6 pictures | pins work; music slow |
+| 3 | screen banks converted, loaded from the REU | 59.8 / 60, 39.8 pictures | | music tempo right, some skips |
+| 4 | sound queue at the game's frame rate | | **59.9 / 60, 48.7 pictures** | music clean |
+
+## What we learned
+
+- **The REU copies at 1 byte per microsecond, turbo or not.** The
+  `probe/reuspeed.asm` result was 16K in $400A ticks. So banks can only be
+  swapped when a screen changes, never every frame.
+- **Interpreting a whole screen is too slow.** About 100 C64 instructions per
+  2600 instruction. Fine for the small per-frame helpers, not for a screen.
+- **Music needs its own clock.** A 60 Hz game on a 50 Hz C64 runs two game
+  frames back to back now and then. Writing sound straight to the SID cut
+  notes short. The queue plays one frame's sound settings per 1/60 second,
+  at the frame start and the end of the picture.
+- **Collisions are needed by real games.** P0/P1 against the playfield,
+  ball and missiles are detected per drawn pixel and kept per line, so lines
+  that aren't redrawn still count.
+- **Memory is the hard limit.** These are what made room: picture columns
+  208 bytes apart, packed start-up data, start-up code in the temporary area,
+  shared I/O-access stubs, and the stub area moved to $0380.
+
+## Not done yet
+
+- Banks 1, 2 and 6 still run in the interpreter. There's no room to convert
+  them.
+- Collisions not detected: P0-P1, M0-M1, and missile or ball against the
+  playfield.
+- The shared loader on a disk image, with games as separate files.
