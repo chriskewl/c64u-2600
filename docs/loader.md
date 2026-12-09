@@ -1,22 +1,36 @@
 # The loader: design (draft for discussion)
 
-Goal: one disk image with a menu program and one file per game. The shared
+Goal: one loader program and one file per game, in a folder on the C64U. The shared
 engine (renderer, runtime, sound, interpreter, status messages, timing) lives
 in the loader. Each game file holds only that game's converted code, its data
 and its metadata. Examples: `games/qb/game.txt`, `games/sz/game.txt`.
 
-## Disk
+## Where it runs
 
-A .d81 (800K; a .d64 is too small for more than a game or two):
+C64U only: the games need its turbo (Ultimate-II+ cartridges and other
+Ultimates don't have it). Main setup: a folder on the SD card or USB stick:
+
+    (any folder)/
+        loader.prg
+        loader.cfg      turbo registers, REU (16 MB), command interface
+        games/          the .c26 files, GAMES.IDX, FAVORITES, GAMESET
+        shots/          screenshots (.fpi)
+
+Files are read and written through the C64U's command interface ("Ultimate
+DOS", $DF1C-$DF1F, by Gideon's Logic): a game is opened and loaded straight
+into the REU in one command (DOS_CMD_LOAD_REU), then unpacked from there;
+screenshots are built in the REU and written with DOS_CMD_SAVE_REU. No
+serial bus, no slowdown. A .d81 version may follow for people who prefer disk
+images; it would use the ordinary (slower) disk routines.
 
 | File | What it is |
 |---|---|
-| `LOADER` | the menu and the engine (the one you load and run) |
-| `LOADER.CFG` | the loader's settings |
-| `GAMES.IDX` | the game list for the menu: file name, title, author, year, region, players, genre. Written by the converter, so the menu doesn't open every game file to build its list |
-| `FAVORITES` | favorite games, written by the menu |
-| `GAMESET` | per-game saved settings (Configure Game) |
-| `QB.C26`, `STRIKEZONE.C26`, ... | one file per game (USR files on the disk) |
+| `loader.prg` | the menu and the engine (the one you run) |
+| `loader.cfg` | C64U settings applied when it starts |
+| `games/GAMES.IDX` | the game list for the menu: file name, title, author, year, region, players, genre. Written by the converter, so the menu doesn't open every game file to build its list |
+| `games/FAVORITES` | favorite games, written by the menu |
+| `games/GAMESET` | per-game saved settings (Configure Game) |
+| `games/QB.C26`, ... | one file per game |
 
 `.c26` (Commodore 2600) is the game file type.
 
@@ -113,9 +127,9 @@ format of Run Stop Restored's C64U remake of the Commodore 64 Christmas Album
 - **The game picture:** 320 x 192 C64 pixels (each 2600 pixel is two wide),
   placed where it appears on the screen, with the border color around it.
 
-Saving: the game pauses, the C64 drops to 1 MHz for the disk write (writes at
-turbo speed can corrupt files), the file goes to the current disk or folder as
-NAME-01.FPI, NAME-02.FPI, ..., a status line says SAVED, and the game goes on.
+Saving: the game pauses for a moment, the picture is built in the REU and
+written to `shots/` as NAME-01.FPI, NAME-02.FPI, ... with DOS_CMD_SAVE_REU,
+a status line says SAVED, and the game goes on.
 The same pictures, packed, are the menu's screenshots.
 
 ## Memory plan
@@ -144,7 +158,5 @@ font from chriskewl/sidamp-android (pass the font's path):
 - Custom palettes: firmware 1.2.1 gives each picture its own 16 colors
   (per the Christmas Album remake). If games can set it too, each game could
   get its own 16 colors close to the real 2600 ones.
-- Whether the loader runs from the .d81 only, or also from a folder on the
-  C64U's SD card or USB stick (the Software IEC drive).
 - How the list looks: one line per game, or two (title + author/year), like
   SIDAmp's playlist.
