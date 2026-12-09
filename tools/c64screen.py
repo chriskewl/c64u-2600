@@ -111,7 +111,7 @@ def header(s):
     s.put(0, 26, 'BY CHRIS KEWL', DGREY)
 
 
-def game_list(extra=22):
+def game_list(extra=22, first=0, sel=0):
     """one line per game, scroll bar in column 39 (only when the list is longer
     than a page), details of the chosen game in a rounded box below the list"""
     s = Screen()
@@ -120,7 +120,7 @@ def game_list(extra=22):
     games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
              ('STRIKE ZONE XMAS', '----', 'PAL60', 'EDWARD SMITH, KEVIN MOSLEY', '', '1-2 PLAYERS', 'SPORTS')]
     games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 3 + extra)]
-    first, sel, page, top = 0, 0, 13, 3
+    page, top = 13, 3
     for i in range(min(page, len(games))):
         g = games[first + i]
         r = top + i
@@ -138,6 +138,8 @@ def game_list(extra=22):
         for r in range(tpos, tpos + tsize):
             put_code(s, r, 39, 0x20, MGREY, MGREY)   # marker
     g = games[sel]                                   # details box
+    if not g[3]:
+        g = g[:3] + ('AUTHOR NAME', 'PUBLISHER', '1 PLAYER', 'GENRE')
     box(s, 17, 0, 5, 40)
     s.put(18, 2, 'BY', MGREY)
     s.put(18, 5, g[3], WHITE)
@@ -146,7 +148,7 @@ def game_list(extra=22):
     s.put(20, 2, g[2], LGREY)
     s.put(20, 9, g[5], LGREY)
     s.put(20, 22, g[6], LGREY)
-    s.bar(22, f'1-{min(page, n)} OF {n} GAMES')
+    s.bar(22, f'{first + 1}-{min(first + page, n)} OF {n} GAMES')
     keys(s, 23, [('F1', 'SELECT'), ('F2', 'DISK'), ('F3', 'RANDOM'), ('F4', 'FAVS')])
     keys(s, 24, [('F5', 'HELP'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')])
     return s
@@ -179,5 +181,8 @@ if __name__ == '__main__':
     os.makedirs(out, exist_ok=True)
     game_list().render(font, os.path.join(out, 'loader-list.png'))
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
+    game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
+    game_list(38, 13, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
+    game_list(38, 27, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
     game_dialog().render(font, os.path.join(out, 'loader-dialog.png'))
     print('written', out)
