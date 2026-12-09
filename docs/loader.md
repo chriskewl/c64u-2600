@@ -96,10 +96,11 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | * | add or remove a favorite |
 | ← | back (never quits from the list) |
 
-**Game list:** two lines per game (title, year and region; author below),
-9 games a page, with a scroll bar in the right-hand column like SIDAmp's
-playlist: the bar's thumb shows where the page is in the whole list, and the
-line under the list says which games are shown (1-9 OF 24 GAMES).
+**Game list:** one line per game (title, year, region), 13 games a page,
+with a scroll bar in the right-hand column like SIDAmp's playlist. Below the
+list, a rounded box shows the chosen game's details: author, year and
+publisher, region, players and genre. The grey bar above the F keys says which
+games are shown (1-13 OF 24 GAMES); the F keys sit in four even columns.
 
 **Game dialog:** title, author, year, region, players, genre, then RUN GAME,
 CONFIGURE GAME, INSTRUCTIONS, SCREENSHOTS. ← goes back.

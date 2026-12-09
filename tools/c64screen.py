@@ -83,13 +83,27 @@ class Screen:
         im.resize((w * SCALE, h * SCALE), Image.NEAREST).save(path)
 
 
-def keys(s, row, items):
-    """F-key line: key names medium grey, words light grey"""
-    col = 0
-    for k, word in items:
+def keys(s, row, items, width=10):
+    """F-key line in columns: key names medium grey, words light grey"""
+    for i, (k, word) in enumerate(items):
+        col = i * width
         s.put(row, col, k, MGREY)
         s.put(row, col + len(k) + 1, word, LGREY)
-        col += len(k) + len(word) + 2
+
+
+def box(s, top, left, height, width, color=MGREY):
+    """rounded PETSCII frame"""
+    right, bottom = left + width - 1, top + height - 1
+    put_code(s, top, left, 0x55, color)          # rounded corners
+    put_code(s, top, right, 0x49, color)
+    put_code(s, bottom, left, 0x4A, color)
+    put_code(s, bottom, right, 0x4B, color)
+    for c in range(left + 1, right):
+        put_code(s, top, c, 0x40, color)         # horizontal line
+        put_code(s, bottom, c, 0x40, color)
+    for r in range(top + 1, bottom):
+        put_code(s, r, left, 0x5D, color)        # vertical line
+        put_code(s, r, right, 0x5D, color)
 
 
 def header(s):
@@ -98,36 +112,40 @@ def header(s):
 
 
 def game_list():
-    """two lines per game, scroll bar in column 39 (rows 3-20: 9 games a page)"""
+    """one line per game, scroll bar in column 39, details of the chosen game
+    in a rounded box below the list"""
     s = Screen()
     header(s)
     s.bar(2, 'GAME LIST')
-    games = [('QB', 'ANDREW DAVIE', '2001', 'PAL'),
-             ('STRIKE ZONE XMAS', 'EDWARD SMITH, KEVIN MOSLEY', '----', 'PAL60')]
-    games += [(f'EXAMPLE GAME {i:02d}', 'AUTHOR NAME', '20XX', 'PAL') for i in range(3, 25)]
-    first, sel, page = 0, 0, 9
+    games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
+             ('STRIKE ZONE XMAS', '----', 'PAL60', 'EDWARD SMITH, KEVIN MOSLEY', '', '1-2 PLAYERS', 'SPORTS')]
+    games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 25)]
+    first, sel, page, top = 0, 0, 13, 3
     for i in range(page):
         g = games[first + i]
-        r = 3 + 2 * i
-        if first + i == sel:
-            s.put(r, 0, ' ' * 39, BLACK, YELLOW)
-            s.put(r, 1, g[0], BLACK, YELLOW)
-            s.put(r, 28, f'{g[2]}  {g[3]}', BLACK, YELLOW)
-        else:
-            s.put(r, 1, g[0], WHITE)
-            s.put(r, 28, f'{g[2]}  {g[3]}', LGREY)
-        s.put(r + 1, 3, g[1], MGREY)
-    # scroll bar: track rows 3-20, thumb size and place from the list
-    top, height = 3, 18
+        r = top + i
+        fg, bg, fg2 = (BLACK, YELLOW, BLACK) if first + i == sel else (WHITE, None, LGREY)
+        if bg is not None:
+            s.put(r, 0, ' ' * 39, fg, bg)
+        s.put(r, 1, g[0], fg, bg)
+        s.put(r, 28, f'{g[1]}  {g[2]}', fg2, bg)
     n = len(games)
-    tsize = max(1, height * page // n)
-    tpos = top + (height - tsize) * first // max(1, n - page)
-    for r in range(top, top + height):
+    tsize = max(1, page * page // n)
+    tpos = top + (page - tsize) * first // max(1, n - page)
+    for r in range(top, top + page):
         put_code(s, r, 39, 0x5D, DGREY)              # thin line
     for r in range(tpos, tpos + tsize):
         put_code(s, r, 39, 0x20, MGREY, MGREY)       # thumb
-    s.center(21, f'1-{page} OF {n} GAMES', DGREY)
-    s.bar(22)
+    g = games[sel]                                   # details box
+    box(s, 17, 0, 5, 40)
+    s.put(18, 2, 'BY', MGREY)
+    s.put(18, 5, g[3], WHITE)
+    s.put(19, 2, g[1], LGREY)
+    s.put(19, 8, g[4], LGREY)
+    s.put(20, 2, g[2], LGREY)
+    s.put(20, 9, g[5], LGREY)
+    s.put(20, 22, g[6], LGREY)
+    s.bar(22, f'1-{page} OF {n} GAMES')
     keys(s, 23, [('F1', 'SELECT'), ('F2', 'DISK'), ('F3', 'RANDOM'), ('F4', 'FAVS')])
     keys(s, 24, [('F5', 'HELP'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')])
     return s
