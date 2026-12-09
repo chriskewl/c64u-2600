@@ -155,10 +155,10 @@ def needs(c64u=False, reu=False, cmd=False):
     s = Screen()
     header(s)
     sbar(s, 1, [('SETUP NEEDED', 'ALERT')])
-    s.center(5, 'THE GAMES NEED A', LGREY)
-    s.center(6, 'COMMODORE 64 ULTIMATE', WHITE)
+    s.center(5, 'THE GAMES NEED AN', LGREY)
+    s.center(6, 'ULTIMATE 64 OR C64 ULTIMATE', WHITE)
     box(s, 9, 4, 7, 32)
-    for i, (name, ok) in enumerate((('C64 ULTIMATE', c64u), ('REU ENABLED', reu), ('COMMAND INTERFACE', cmd))):
+    for i, (name, ok) in enumerate((('ULTIMATE 64 / C64U', c64u), ('REU ENABLED', reu), ('COMMAND INTERFACE', cmd))):
         s.put(11 + i, 7, name, LGREY)
         s.put(11 + i, 33 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
     s.center(18, 'TURN ON IN THE ULTIMATE MENU (F2):', LGREY)

@@ -182,6 +182,23 @@ font from chriskewl/sidamp-android (pass the font's path):
 
 The top line shows no CPU speed or REU size. At start-up the loader checks
 the machine instead, and if anything is missing it shows a SETUP NEEDED
-screen (docs/mockups/loader-needs-*.png) listing C64 ULTIMATE, REU ENABLED
+screen (docs/mockups/loader-needs-*.png) listing ULTIMATE 64 / C64U, REU ENABLED
 and COMMAND INTERFACE as OK or MISSING, with where to turn them on. Any key
 resets. The game list only appears when all three are OK.
+
+## Ultimate 64 too
+
+The loader is for Gideon's Ultimate 64 family as well as the C64 Ultimate:
+Ultimate 64, Ultimate 64 Elite, Elite-II and C64U all have the turbo
+registers ($D031), the REU and the command interface. (The Ultimate-II+
+cartridge has no turbo, so it stays out.) What differs:
+
+- Top speed: 48 MHz on the Ultimate 64 / Elite, 64 MHz on the Elite-II and
+  C64U. The engine asks for the fastest speed and measures it (calib), so it
+  paces itself either way; heavy games like Strike Zone may show fewer
+  pictures a second on a 48 MHz board. Needs a hardware test.
+- The .cfg: on the C64U the setting is "Turbo Control=C64U Turbo Registers";
+  on the Ultimate 64 the same option is called "U64 Turbo Registers". Either
+  ship two .cfg files or check whether one file can carry both.
+- Hardware check: the command interface's identify answer, plus $D031 not
+  reading $FF, instead of looking for a C64U specifically.
