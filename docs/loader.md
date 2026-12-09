@@ -103,7 +103,11 @@ games fit on one page). Below the
 list, a rounded box shows the chosen game's details (QB BY ANDREW DAVIE; year
 and publisher; region, players and genre), with a blank line between it and
 the status bar. The status bar says which games are shown (1-12 OF 40 GAMES).
-Title and status bars are SIDAmp's (sidamp-cbm build_screen.py, bar2): a
+Colors follow SIDAmp wherever it has a rule (from sidamp-cbm's own mockup
+tools): top line with CPU speed and REU size in dark grey at the sides and the
+name in the middle (C64U white, 2600 yellow, version light grey); list
+entries light grey, the cursor a reversed white bar; F keys as reversed cyan
+blocks with light grey words. Title and status bars are SIDAmp's (sidamp-cbm build_screen.py, bar2): a
 dark grey line that lights up next to its labels, labels in reverse video in
 their role's color (title white, info light blue, alert yellow, warning light
 red). GAME LIST is the title bar on row 1; the game count is the status bar

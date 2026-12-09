@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 PAL = [(0, 0, 0), (255, 255, 255), (104, 55, 43), (112, 164, 178), (111, 61, 134), (88, 141, 67),
        (53, 40, 121), (184, 199, 111), (111, 79, 37), (67, 57, 0), (154, 103, 89), (68, 68, 68),
        (108, 108, 108), (154, 210, 132), (108, 94, 181), (149, 149, 149)]
-BLACK, WHITE, YELLOW, DGREY, MGREY, LGREY = 0, 1, 7, 11, 12, 15
+BLACK, WHITE, CYAN, YELLOW, DGREY, MGREY, LGREY = 0, 1, 3, 7, 11, 12, 15
 SCALE, BORDER = 3, 32
 
 
@@ -90,7 +90,7 @@ def fkeys(s, top, bottom, starts=(0, 11, 22)):
         for i, (k, word) in enumerate(items):
             text = f'{k} {word}'
             col = starts[i] if i < 3 else 40 - len(text)
-            s.put(row, col, k, MGREY)
+            s.put(row, col, k, BLACK, CYAN)               # SIDAmp: key in reverse cyan
             s.put(row, col + len(k) + 1, word, LGREY)
 
 
@@ -143,8 +143,13 @@ def sbar(s, row, items):
 
 
 def header(s):
-    s.put(0, 1, 'C64U 2600 LOADER', YELLOW)
-    s.put(0, 26, 'BY CHRIS KEWL', DGREY)
+    """SIDAmp's top line: CPU speed and REU dark grey at the sides, the name
+    in the middle (SIDAmp: SID white, AMP yellow, version light grey)"""
+    s.put(0, 1, 'CPU 64MHZ', DGREY)
+    s.put(0, 13, 'C64U', WHITE)
+    s.put(0, 18, '2600', YELLOW)
+    s.put(0, 23, 'V0.1', LGREY)
+    s.put(0, 31, 'REU 16MB', DGREY)
 
 
 def game_list(extra=22, first=0, sel=0):
@@ -160,7 +165,7 @@ def game_list(extra=22, first=0, sel=0):
     for i in range(min(page, len(games))):
         g = games[first + i]
         r = top + i
-        fg, bg, fg2 = (BLACK, YELLOW, BLACK) if first + i == sel else (WHITE, None, LGREY)
+        fg, bg, fg2 = (BLACK, WHITE, BLACK) if first + i == sel else (LGREY, None, LGREY)   # SIDAmp cursor
         if bg is not None:
             s.put(r, 0, ' ' * 39, fg, bg)
         s.put(r, 1, g[0], fg, bg)
@@ -202,7 +207,7 @@ def game_dialog():
         s.put(4 + i, 2, k, MGREY)
         s.put(4 + i, 13, v, c)
     s.bar(13)
-    s.put(14, 0, '   RUN GAME' + ' ' * 29, BLACK, YELLOW)
+    s.put(14, 0, '   RUN GAME' + ' ' * 29, BLACK, WHITE)
     for i, t in enumerate(('CONFIGURE GAME', 'INSTRUCTIONS', 'SCREENSHOTS')):
         s.put(15 + i, 3, t, LGREY)
     s.bar(18)
