@@ -4,7 +4,28 @@
 ; by Chris Kewl
 
 ; reuinit (start-up, I/O on): check for the REU, store the window banks
-reuinit lda #$55
+reuinit ldx #127                 ; resident banks' stub area -> ITAIL
+-       lda TAILTMP,x
+        sta ITAIL,x
+        dex
+        bpl -
+        php                      ; resident banks -> $d000 (RAM under I/O)
+        sei
+        lda #<RESIOLZ
+        sta zs
+        lda #>RESIOLZ
+        sta zs+1
+        lda #0
+        sta zd
+        lda #$d0
+        sta zd+1
+        lda #$34
+        sta $01
+        jsr lzdec
+        lda #$37
+        sta $01
+        plp
+        lda #$55
         sta $df02
         cmp $df02
         bne +

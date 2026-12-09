@@ -284,3 +284,118 @@ w1s     bit $d011                ; wait for the bottom of the frame
         dex
         bne w1s
         rts
+
+; ------------------------------------------------------------------
+; sound queue: the game's sound settings at the end of each 2600 frame
+; (sqpush, from pace) are played out at the game's own frame rate (sqtick,
+; at two points of every C64 frame), so a 60 Hz game's music keeps an even
+; tempo on a 50 Hz C64 even when 2600 frames run in bunches.
+SQ      = $0640                  ; 8 entries x 6 bytes (screen RAM spare)
+sqw     = $0670                  ; next entry to fill
+sqr     = $0671                  ; next entry to play
+sqn     = $0672                  ; entries waiting
+sqon    = $0673                  ; playing (after two frames were queued)
+sqacc   = $0674                  ; sound clock (2 bytes)
+AUDP    = $0678                  ; settings being played (6 bytes)
+
+sqinit  lda #0
+        ldx #$3f
+-       sta SQ,x
+        dex
+        bpl -
+        rts
+
+sqpush  php
+        sei
+        lda sqn
+        cmp #8
+        bcc +
+        lda sqr                  ; full: drop the oldest
+        clc
+        adc #1
+        and #7
+        sta sqr
+        dec sqn
++       ldx sqw
+        ldy sq6,x
+        ldx #0
+-       lda AUDS,x
+        sta SQ,y
+        iny
+        inx
+        cpx #6
+        bne -
+        lda sqw
+        clc
+        adc #1
+        and #7
+        sta sqw
+        inc sqn
+        plp
+        rts
+sq6     !byte 0, 6, 12, 18, 24, 30, 36, 42
+
+; sqtick (interrupt; X = 0 frame start, 1 end of the picture)
+sqtick  lda sqacc
+        clc
+        adc sqal,x
+        sta sqacc
+        lda sqacc+1
+        adc sqah,x
+        sta sqacc+1
+        lda sqacc                ; a 2600 frame's time passed?
+        sec
+        sbc sqtl
+        tay
+        lda sqacc+1
+        sbc sqth
+        bcc sqt_x
+        sta sqacc+1
+        sty sqacc
+        lda sqn
+        beq sqt_x
+        ldy sqon
+        bne +
+        cmp #2                   ; start once two frames are waiting
+        bcc sqt_x
+        inc sqon
++       ldx sqr
+        ldy sq6,x
+        ldx #0
+-       lda SQ,y
+        sta AUDP,x
+        iny
+        inx
+        cpx #6
+        bne -
+        lda sqr
+        clc
+        adc #1
+        and #7
+        sta sqr
+        dec sqn
+        ldx #0
+        jsr sn_upd
+        ldx #1
+        jsr sn_upd
+sqt_x   rts
+; time in lines x gadd: frame start -> end of the picture (about 196
+; lines), end of the picture -> next frame start; a 2600 frame is
+; lines-per-C64-frame x GSUB
+sqal    !byte <((312 - 196) * 6), <(196 * 6)
+sqah    !byte >((312 - 196) * 6), >(196 * 6)
+sqtl    !byte <(312 * GSUB)
+sqth    !byte >(312 * GSUB)
+sqntsc  lda #<((263 - 196) * 5)
+        sta sqal
+        lda #>((263 - 196) * 5)
+        sta sqah
+        lda #<(196 * 5)
+        sta sqal+1
+        lda #>(196 * 5)
+        sta sqah+1
+        lda #<(263 * GSUB)
+        sta sqtl
+        lda #>(263 * GSUB)
+        sta sqth
+        rts

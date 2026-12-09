@@ -22,9 +22,8 @@ DRAW    = $e000
 WAITK   = $2f00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
 NIB     = $2000
 !ifdef BANKED {                  ; 32K F4 game: start-up copies in the file
-RESIOTMP = $8000         ; resident banks for under the I/O area ($d000)
-TABTMP  = $8f80          ; renderer tables
-REUTMP  = $9780          ; window banks for the REU
+TABTMP  = $8000          ; renderer tables
+REUTMP  = $8800          ; start-up code, packed banks (REU, $d000), stubs
 } else {
 ROMTMP  = $9000
 TABTMP  = $a000          ; renderer tables, stored after the ROM copy
@@ -175,17 +174,6 @@ start   sei
 +
 
 !ifdef BANKED {
-        ; resident banks -> $d000 (RAM under the I/O area)
-        lda #$34
-        sta $01
-        ldx #0
--
-!for .p, 0, 15 {
-        lda RESIOTMP + .p * 256, x
-        sta $d000 + .p * 256, x
-}
-        inx
-        bne -
         lda #$36                 ; BASIC out: the tables are RAM
         sta $01
 } else {
@@ -402,7 +390,9 @@ irq     pha
         tax
         pla
         rti
-irq_r   jsr rdl              ; DIAG 15: raster line at entry
+irq_r   ldx #0                   ; sound clock: frame start
+        jsr sqtick
+        jsr rdl              ; DIAG 15: raster line at entry
         sta enl
         lda $d011
         sta enh
@@ -486,6 +476,8 @@ lineC   ldx offset               ; 4 + 8*offset - 1
         jmp lineB
 +       lda trapc                 ; border black
         sta $d020
+        ldx #1                   ; sound clock: end of the picture
+        jsr sqtick
         jsr input
         jsr tune
 irq_x   jsr rdl                  ; DIAG 15: raster line and pending flags at exit
@@ -947,6 +939,7 @@ sn_ntsc lda cpl
         sta offs+2
         lda #MSGNTSC             ; status text higher (shorter NTSC frame)
         sta msgrow
+        jsr sqntsc
         ldx #0
 -       lda sn_fhi,x             ; v = hi:lo (result in a1:a0, original in so1:so0)
         sta a1
@@ -1033,25 +1026,17 @@ snd_write
         bcc +
         cpx #$1b
         bcs +
-        sty sny
-        lda tval
+        lda tval                 ; kept; played from the sound queue
         sta AUDS-$15,x
-        txa
-        sec
-        sbc #$15
-        and #1
-        tax
-        jsr sn_upd
-        ldy sny
 +       rts
 ; sn_upd: set SID voice X (0/1) from AUDC/AUDF/AUDV
 sn_upd  stx snc
         lda snvb,x
         sta snvo
-        lda AUDS+4,x             ; volume
+        lda AUDP+4,x             ; volume
         and #15
         sta snv
-        lda AUDS,x               ; distortion
+        lda AUDP,x               ; distortion
         and #15
         tay
         lda sn_wave,y
@@ -1061,7 +1046,7 @@ sn_upd  stx snc
         beq sn_off
         lda sn_pw,y
         sta snp
-        lda AUDS+2,x             ; frequency
+        lda AUDP+2,x             ; frequency
         and #31
         clc
         adc sn_row,y
@@ -1111,7 +1096,7 @@ sn_init lda #0                   ; SID: all quiet, full master volume
         bpl -
         lda #$0f
         sta $d418
-        rts
+        jmp sqinit
 AUDS    !fill 6, 0               ; AUDC0 AUDC1 AUDF0 AUDF1 AUDV0 AUDV1
 snvb    !byte 0, 7
 sn_lv   !byte 0, 0
@@ -1205,7 +1190,8 @@ settail lda #1
 ; pace: once per 2600 frame (VSYNC). Keeps the game at its real speed:
 ; waits when ahead of real time, skips the next frame's picture when behind
 ; (the game logic always runs; at least every 4th picture is drawn).
-pace    jsr msgchk               ; status message (settings changed)
+pace    jsr sqpush               ; this frame's sound settings -> queue
+        jsr msgchk               ; status message (settings changed)
         lda #6                   ; C64 frame rate: PAL 50 (6), NTSC 60 (5)
         ldx cpl
         cpx #63
@@ -1264,6 +1250,8 @@ pics    !word 0
 ; 1 MHz, the video chip's own clock), just before the picture's left edge.
 frm_t   lda trapc                 ; border black (no diagnostic band)
         sta $d020
+        ldx #0                   ; sound clock: frame start
+        jsr sqtick
         jsr input
         jsr tune
         lda #<lineT              ; fine delays return to lineT
@@ -1359,6 +1347,8 @@ lineT   ldx offlo                ; sub-microsecond offset
         sty cline
         cpy nlines
         bne +
+        ldx #1                   ; sound clock: end of the picture
+        jsr sqtick
         lda #$01                 ; last line: stop the timer, and drop any
         sta $dc0d                ; request it already raised (a late line can
         lda #0                   ; run past the next underflow; the request
@@ -2058,8 +2048,8 @@ diagend
         !source "game.asm"
 !ifdef BANKED {
         !source "banks.asm"
-        !align 127, 0
-ITAIL   !binary "tail.bin"       ; stub area of the resident banks
+ITAIL   = $0380                  ; stub area of the resident banks (128,
+                                 ; copied there at start-up)
 RESMAIN !binary "resmain.bin"    ; resident banks that didn't fit at $d000
 }
 codeend
@@ -2072,13 +2062,12 @@ OVL     = IMGEND
 OVLEND  = $d000
 }
 !ifdef BANKED {
-        * = RESIOTMP
-        !binary "resio.bin"
-        !if * > TABTMP { !error "resident banks too big" }
         * = REUTMP
         !source "reuinit.asm"    ; start-up only: runs from here (below
                                  ; BASIC's ROM), then the picture overwrites it
         !if * > $a000 { !error "start-up code under BASIC" }
+TAILTMP !binary "tail.bin"       ; -> ITAIL
+RESIOLZ !binary "resio.lz"       ; resident banks for $d000, packed
 REULZ   !binary "reu.lz"         ; window banks, packed
         !if * > $d000 { !error "window banks too big for the file" }  ; (the picture and OVL are free until start-up is done)
 } else {

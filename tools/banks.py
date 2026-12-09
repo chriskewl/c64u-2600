@@ -79,6 +79,7 @@ def main():
             place[b] = ('main', len(resmain))
             resmain += banks[b][:n]
     open(os.path.join(a.out, 'resio.bin'), 'wb').write(resio)
+    open(os.path.join(a.out, 'resio.lz'), 'wb').write(lz.pack(resio))
     open(os.path.join(a.out, 'resmain.bin'), 'wb').write(resmain)
 
     # window banks in the REU: content, then the stub area ($F80-$FF9)
