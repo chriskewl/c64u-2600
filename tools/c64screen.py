@@ -212,25 +212,41 @@ def game_list(extra=22, first=0, sel=0):
     return s
 
 
-def game_dialog():
+def game_page(g):
+    """what opens when a game is chosen: everything from its metadata, the
+    2600 console switches, then F keys (SIDAmp style)"""
     s = Screen()
     header(s)
-    s.bar(2, 'QB')
-    rows = [('AUTHOR', 'ANDREW DAVIE', WHITE), ('PUBLISHER', 'XYPE', LGREY), ('RELEASED', '2001', LGREY),
-            ('VERSION', '2.15', LGREY), ('GENRE', 'PUZZLE', LGREY), ('PLAYERS', '1', LGREY),
-            ('REGION', 'PAL', LGREY), ('CONTROLS', 'JOYSTICK', LGREY)]
-    for i, (k, v, c) in enumerate(rows):
-        s.put(4 + i, 2, k, MGREY)
-        s.put(4 + i, 13, v, c)
-    s.bar(13)
-    s.put(14, 0, '   RUN GAME' + ' ' * 29, BLACK, WHITE)
-    for i, t in enumerate(('CONFIGURE GAME', 'INSTRUCTIONS', 'SCREENSHOTS')):
-        s.put(15 + i, 3, t, LGREY)
-    s.bar(18)
-    s.put(21, 2, 'IN A GAME: ← ASKS EXIT TO MENU', DGREY)
-    s.put(22, 2, 'RUN/STOP+RESTORE EXITS AT ONCE', DGREY)
-    keys(s, 24, [('←', 'BACK'), ('RETURN', 'CHOOSE'), ('*', 'FAVORITE')])
+    sbar(s, 1, [(g['TITLE'], 'TITLE')])
+    s.center(3, 'BY ' + g['AUTHOR'], WHITE)
+    rows = [('PUBLISHER', 'PUBLISHER'), ('RELEASED', 'RELEASED'), ('VERSION', 'VERSION'),
+            ('GENRE', 'GENRE'), ('PLAYERS', 'PLAYERS'), ('CONTROLS', 'CONTROLS'),
+            ('REGION', 'REGION'), ('LICENSE', 'LICENSE')]
+    for i, (k, key) in enumerate(rows):
+        s.put(5 + i, 4, k, MGREY)
+        s.put(5 + i, 15, g.get(key, '----'), LGREY)
+    box(s, 14, 4, 5, 32)
+    s.put(14, 6, ' CONSOLE SWITCHES ', MGREY)
+    sw = [('TV', g['TV']), ('LEFT DIFFICULTY', 'B'), ('RIGHT DIFFICULTY', 'B')]
+    for i, (k, v) in enumerate(sw):
+        line = ' ' + k + ' ' * (25 - len(k) - len(v)) + '< ' + v + ' > '
+        if i == 0:
+            s.put(15 + i, 5, line[:30], BLACK, WHITE)      # SIDAmp cursor
+        else:
+            s.put(15 + i, 5, line[:30], LGREY)
+    s.center(19, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
+    sbar(s, 22, [(g['STATUS'], 'INFO')])
+    fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'SHOTS')],
+             [('F2', 'BACK'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
     return s
+
+
+QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
+      'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK PORT 2',
+      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS'}
+SZ = {'TITLE': 'STRIKE ZONE XMAS', 'AUTHOR': 'AUTHOR TBD', 'PUBLISHER': '----', 'RELEASED': '----',
+      'VERSION': '----', 'GENRE': 'SPORTS / BOWLING', 'PLAYERS': '1-4', 'CONTROLS': 'JOYSTICK PORT 2',
+      'REGION': 'PAL60', 'LICENSE': 'FREE TO SHARE', 'TV': 'COLOR', 'STATUS': 'NO SCREENSHOTS YET'}
 
 
 if __name__ == '__main__':
@@ -242,7 +258,8 @@ if __name__ == '__main__':
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
-    game_dialog().render(font, os.path.join(out, 'loader-dialog.png'))
+    game_page(QB).render(font, os.path.join(out, 'loader-game-qb.png'))
+    game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
     needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)

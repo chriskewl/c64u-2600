@@ -214,3 +214,18 @@ cartridge has no turbo, so it stays out.) What differs:
   ship two .cfg files or check whether one file can carry both.
 - Hardware check: the command interface's identify answer, plus $D031 not
   reading $FF, instead of looking for a C64U specifically.
+
+## Game page
+
+Choosing a game (RETURN or F1 in the list) opens its page
+(docs/mockups/loader-game-*.png):
+
+- Title bar: the game's title. Under it, BY AUTHOR in white.
+- Metadata: PUBLISHER, RELEASED, VERSION, GENRE, PLAYERS, CONTROLS, REGION,
+  LICENSE; labels medium grey, values light grey, ---- when not known.
+- CONSOLE SWITCHES box: TV (COLOR / B&W), LEFT DIFFICULTY and RIGHT
+  DIFFICULTY (A / B). Cursor up/down picks one, left/right changes it; the
+  game starts with these, and they're remembered per game.
+- Status bar: how many screenshots there are.
+- F1 PLAY (or RETURN), F3 HOW TO (instructions), F5 HELP, F7 SHOTS (view the
+  screenshots full screen); F2 BACK (or ←), F4 FAV, F6 ABOUT, F8 QUIT.
