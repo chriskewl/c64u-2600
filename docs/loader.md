@@ -228,4 +228,5 @@ Choosing a game (RETURN or F1 in the list) opens its page
   game starts with these, and they're remembered per game.
 - Status bar: how many screenshots there are.
 - F1 PLAY (or RETURN), F3 HOW TO (instructions), F5 HELP, F7 SHOTS (view the
-  screenshots full screen); F2 BACK (or ←), F4 FAV, F6 ABOUT, F8 QUIT.
+  screenshots full screen); F4 FAV, F6 ABOUT, F8 BACK (or ←). F2 is unused
+  here. Only the main list has QUIT.

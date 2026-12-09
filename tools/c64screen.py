@@ -88,6 +88,8 @@ def fkeys(s, top, bottom, starts=(0, 11, 22)):
     the screen's edge, the others left-justified at even spacing"""
     for row, items in ((23, top), (24, bottom)):
         for i, (k, word) in enumerate(items):
+            if not k:
+                continue                                  # unused key: left blank
             text = f'{k} {word}'
             col = starts[i] if i < 3 else 40 - len(text)
             s.put(row, col, k, BLACK, CYAN)               # SIDAmp: key in reverse cyan
@@ -237,7 +239,7 @@ def game_page(g):
     s.center(19, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'SHOTS')],
-             [('F2', 'BACK'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
+             [('', ''), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')])
     return s
 
 
