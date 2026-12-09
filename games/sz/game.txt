@@ -1,0 +1,26 @@
+; C64U 2600 Loader - game metadata (the converter packs this into the game file)
+; KEY: value lines; INSTRUCTIONS runs to the end of the file.
+; Text is shown on the C64 in 38 columns; ---- starts a new page.
+
+TITLE: Strike Zone Xmas
+VERSION: TODO
+AUTHOR: Edward Smith, Kevin Mosley (TODO: confirm for the Xmas edition)
+PUBLISHER: TODO
+RELEASED: TODO
+GENRE: Sports
+PLAYERS: 1-2
+REGION: PAL60
+CONTROLS: JOYSTICK
+DIFFICULTY: B B
+TV: COLOR
+LICENSE: Released to the community with permission
+SCREENSHOT: TODO (2600 frame numbers to capture, e.g. 30 400)
+
+INSTRUCTIONS:
+Step up to the lane and throw the ball
+into the strike zone.
+
+Spares and splits need the right spin.
+----
+TODO: the controls and the rest of the
+instructions (from the game's manual).

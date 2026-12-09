@@ -1,0 +1,28 @@
+; C64U 2600 Loader - game metadata (the converter packs this into the game file)
+; KEY: value lines; INSTRUCTIONS runs to the end of the file.
+; Text is shown on the C64 in 38 columns; ---- starts a new page.
+
+TITLE: Qb
+VERSION: 2.15
+AUTHOR: Andrew Davie
+PUBLISHER: XYPE
+RELEASED: 2001
+GENRE: Puzzle
+PLAYERS: 1
+REGION: PAL
+CONTROLS: JOYSTICK
+DIFFICULTY: B B
+TV: COLOR
+LICENSE: TODO (who allows its use, and how)
+SCREENSHOT: TODO (2600 frame numbers to capture, e.g. 20 400)
+
+INSTRUCTIONS:
+Slide the blocks in the left field to
+match the pattern in the right field.
+Jump from block to block, as long as
+they're next to each other.
+
+Fruit on a block gives extra points,
+but watch out for the monsters.
+----
+TODO: the rest of the instructions.
