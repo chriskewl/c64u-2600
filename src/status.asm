@@ -10,10 +10,10 @@
 ; Called from pace (main program, once per 2600 frame), never from an
 ; interrupt, so drawing the text can't delay a picture line.
 
-; First text row: PAL 206 (14 blank rows under the picture). NTSC 198: its
+; First text row: PAL 200 (8 blank rows under the picture). NTSC 198: its
 ; frame has only 263 lines and raster mode counts lines in 8 bits, so the
 ; last drawn line must stay below raster 263 (TOP + 206 = 262).
-MSGPAL  = 206
+MSGPAL  = 200
 MSGNTSC = 198
 MSGTIME = 120                    ; frames shown (about 2 s)
 mp      = $7e                    ; zero-page pointer (renderer's spare bytes)

@@ -16,7 +16,7 @@
         !cpu 6502
         !to "game.prg", cbm
 IMG     = $8000          ; picture: 80 columns, COLSTEP bytes apart
-COLSTEP = 214            ; rows 0-191 picture, up to 213 status text
+COLSTEP = 208            ; rows 0-191 picture, up to 207 status text
 IMGEND  = IMG + 80 * COLSTEP
 DRAW    = $e000
 WAITK   = $2f00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
@@ -343,11 +343,7 @@ ctext   sta dsp
         jmp -
 +       rts
 t_load  !scr "loading", 0
-!ifdef BANKED {
-t_nreu1 !scr "this game needs the reu", 0
-t_nreu2 !scr "turn on ram expansion unit", 0
-t_nreu3 !scr "in the c64u menu (f2)", 0
-}
+
         !source "title.asm"      ; t_game: name and region (from build.sh)
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
@@ -2054,8 +2050,10 @@ diagend
         * = $3000
         !source "runtime.asm"
         !source "render.asm"
+        !source "status.asm"
 !ifdef BANKED {
         !source "interp.asm"
+        !source "interp_tab.asm"
 }
         !source "game.asm"
 !ifdef BANKED {
@@ -2067,20 +2065,21 @@ RESMAIN !binary "resmain.bin"    ; resident banks that didn't fit at $d000
 codeend
         !if codeend > IMG { !error "game code too big" }
 
-        ; above the picture, up to the I/O area
-        * = IMGEND
-        !source "status.asm"
 !ifdef BANKED {
-        !source "interp_tab.asm"
+        ; above the picture, up to the I/O area: the converted screen bank
+        ; in use (copied from the REU)
+OVL     = IMGEND
+OVLEND  = $d000
 }
-highend
-        !if highend > $d000 { !error "too much above the picture" }
 !ifdef BANKED {
         * = RESIOTMP
         !binary "resio.bin"
         !if * > TABTMP { !error "resident banks too big" }
         * = REUTMP
-        !binary "reu.lz"
+        !source "reuinit.asm"    ; start-up only: runs from here (below
+                                 ; BASIC's ROM), then the picture overwrites it
+        !if * > $a000 { !error "start-up code under BASIC" }
+REULZ   !binary "reu.lz"         ; window banks, packed
         !if * > IMGEND { !error "window banks too big for the file" }
 } else {
         * = ROMTMP

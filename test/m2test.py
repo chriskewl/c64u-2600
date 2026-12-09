@@ -28,7 +28,7 @@ def imgnow():
     for y in range(192):
         row=[]
         for c in range(80):
-            b=mem[0x8000+c*214+y]; row+= [b&15, b>>4]
+            b=mem[0x8000+c*208+y]; row+= [b&15, b>>4]
         out.append(row)
     return out
 j=0; prev=None; t0=time.time(); lastf=-1; cyc=[]

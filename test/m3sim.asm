@@ -4,7 +4,7 @@
         !to "m3.bin", plain
         !initmem 0
 IMG     = $8000
-COLSTEP = 214
+COLSTEP = 208
 BANKED  = 1
 REUTMP  = 0
         * = $1000
@@ -21,9 +21,6 @@ ITAIL   !binary "tail.bin"
 RESMAIN !binary "resmain.bin"
 snd_write rts                    ; (no SID in the test image)
 ctext   rts
-t_nreu1
-t_nreu2
-t_nreu3
 frame_hook
 !ifdef SKIPTEST {
         lda rskip                ; test: draw every other frame
