@@ -17,28 +17,61 @@
 ifp     = $7e            ; C64 pointer to the instruction being run
                          ; ($7e/$7f; the status text saves and restores it)
 
-!macro BANKGO .b, .pc {          ; translated code: run bank .b from .pc
-        php
-        sta ia
-        lda #.b
-        sta ibank
-        lda #<.pc
-        sta ipc
-        lda #>.pc
-        sta ipc+1
-        jmp ienter
-}
 
-; ienter: P on the stack, A in ia
+; ienter: P on the stack, A in ia. Bank 0 and the screen (window) banks
+; run as converted code: the window bank's code and data are copied in
+; from the REU when needed, then the return table for that code is used.
+; The other banks run in the interpreter.
 ienter  pla
         sta ip
         stx ix
         sty iy
         cld
-        lda #$ff
+        ldx ibank
+        beq ito0
+        lda bk_win,x
+        bmi iint
+        cmp iwbank               ; converted screen bank
+        beq +
+        jsr iwload
++       jsr rtovl
+        jmp ijump
+ito0    jsr rtmain
+ijump   lda #0
+        sta ipend
+        jmp iexit
+iint    lda #$ff
         sta inewb
         jsr isel
         jmp inewpc
+
+; rtmain / rtovl: which return table rt_look searches (bank 0's, or the
+; converted screen bank's: its addresses are at the start of OVL)
+rtmain  lda #<rtmtab
+        ldx #>rtmtab
+        bne rtset
+rtovl   lda #<OVL
+        ldx #>OVL
+rtset   sta rts1+1
+        stx rts1+2
+        ldy #8
+rts1    lda $ffff,y
+        ldx rtdl,y
+        stx rts2+1
+        ldx rtdh,y
+        stx rts2+2
+rts2    sta $ffff
+        dey
+        bpl rts1
+        lda rlm1+1
+        sta rlm2+1
+        rts
+rtmtab  !word rh_khi, rh_klo, rh_jlo, rh_jhi
+        !byte HMASK
+rtdl    !byte <(rlk1+1), <(rlk1+2), <(rlk2+1), <(rlk2+2)
+        !byte <(rlj1+1), <(rlj1+2), <(rlj2+1), <(rlj2+2), <(rlm1+1)
+rtdh    !byte >(rlk1+1), >(rlk1+2), >(rlk2+1), >(rlk2+2)
+        !byte >(rlj1+1), >(rlj1+2), >(rlj2+1), >(rlj2+2), >(rlm1+1)
 
 ; isel: point the fetch at bank ibank (load the window if needed)
 isel    ldx ibank
@@ -674,28 +707,23 @@ ispin   lda io2                  ; RIOT, register & 5 = 4 (INTIM)?
 ; iwload: copy window bank A (index into the wn_ tables) from the REU
 iwload  sta iwbank
         tax
-        ldy #0                   ; fill $f000-$fff9 with $ff (the gaps)
-        lda #$ff
--       sta $f000,y
-        sta $f100,y
-        sta $f200,y
-        sta $f300,y
-        sta $f400,y
-        sta $f500,y
-        sta $f600,y
-        sta $f700,y
-        sta $f800,y
-        sta $f900,y
-        sta $fa00,y
-        sta $fb00,y
-        sta $fc00,y
-        sta $fd00,y
-        sta $fe00,y
-        cpy #$fa
-        bcs +
-        sta $ff00,y
-+       iny
+        lda #$ff                 ; fill $f000-$fff9 with $ff (the gaps)
+        ldy #$f9
+-       sta $ff00,y
+        dey
+        cpy #$ff
         bne -
+        ldy #$f0
+        sty iwf+2
+        ldy #0
+iwf     sta $f000,y
+        iny
+        bne iwf
+        inc iwf+2
+        ldy iwf+2
+        cpy #$ff
+        bne iwf - 2
+        ldy #0
         lda #0                   ; content -> $f000
         sta $df02
         lda #$f0
@@ -734,7 +762,36 @@ iwload  sta iwbank
         sta $df08
         lda #$91
         sta $df01
-        rts
+        lda #<OVL                ; the converted code -> OVL: stored after
+        sta $df02                ; the stubs
+        lda #>OVL
+        sta $df03
+        lda wn_ll,x              ; REU offset + content + $7a
+        clc
+        adc #$7a
+        sta iea
+        lda wn_lh,x
+        adc #0
+        sta iea+1
+        lda wn_ol,x
+        clc
+        adc iea
+        sta $df04
+        lda wn_om,x
+        adc iea+1
+        sta $df05
+        lda wn_oh,x
+        adc #0
+        sta $df06
+        lda wn_cl,x
+        sta $df07
+        lda wn_ch,x
+        sta $df08
+        ora wn_cl,x
+        beq +
+        lda #$91
+        sta $df01
++       rts
 
 ipc     !word 0              ; 2600 program counter
 iea     !word 0              ; effective address

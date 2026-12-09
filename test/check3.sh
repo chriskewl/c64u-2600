@@ -12,7 +12,7 @@ W="$HERE/build/check-$NAME"
 mkdir -p "$W"
 B="$HERE/build/$NAME"
 cp "$B/bank0.rom" "$B/game.asm" "$B/banks.asm" "$B/tail.bin" "$B/resmain.bin" "$B/resio.bin" "$B/reu.bin" "$B/reu.lz" "$W/"
-cp "$HERE/src/interp_tab.asm" "$HERE/test/m3sim.asm" "$W/"
+cp "$HERE/src/interp_tab.asm" "$HERE/src/macros.asm" "$HERE/test/m3sim.asm" "$W/"
 python3 - "$W/game.asm" <<'PYEOF'
 import sys
 p = sys.argv[1]; s = open(p).read()
@@ -23,6 +23,11 @@ s = s[:j + 7] + col + s[j + 7 + len('\n'.join(rows)):]
 open(p, 'w').write(s)
 PYEOF
 DEFS=""; [ -f "$GAMEDIR/collisions" ] && DEFS="-DCOLL=1"
+BANKS="--resident 1,2,6 --window 3,4,5,7"
+[ -f "$GAMEDIR/banks" ] && BANKS=$(cat "$GAMEDIR/banks")
+(cd "$W" && acme -f plain $DEFS -l m3.lbl m3sim.asm 2>&1 | grep -v "oversized\|called from" || true)
+# screen banks converted against the test image's labels
+python3 "$HERE/tools/ovlbuild.py" "$ROM" "$W" "$W/m3.lbl" $BANKS -- $(cat "$GAMEDIR/options") > /dev/null
 (cd "$W" && acme -f plain $DEFS -l m3.lbl m3sim.asm 2>&1 | grep -v "oversized\|called from" || true)
 PY=python3; command -v pypy3 >/dev/null && PY=pypy3
 OPTS=$(cat "$GAMEDIR/options")

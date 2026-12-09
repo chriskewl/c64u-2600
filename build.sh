@@ -45,6 +45,27 @@ if [ "$SIZE" -eq 32768 ]; then
   python3 "$HERE/tools/recomp.py" "$B/bank0.rom" "$B/game.asm" --extra "$B/x_extra.txt" \
     --rts "$B/x_rts.txt" --banked --rombase 1000 --hashsize 64 --compact $OPTS
   (cd "$B" && acme -DBANKED=1 $DEFS -l game.lbl main.asm)
+  # screen banks: converted against these labels, then the program again
+  # with their sizes in its tables (nothing moves: same labels)
+  python3 "$HERE/tools/ovlbuild.py" "$ROM" "$B" "$B/game.lbl" $BANKS -- $OPTS
+  cp "$B/syms.asm" "$B/syms1.asm"
+  (cd "$B" && acme -DBANKED=1 $DEFS -l game.lbl main.asm)
+  python3 - "$B" <<'PYEOF'
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0] if sys.argv[0] != '-' else '.')), 'tools'))
+B = sys.argv[1]
+import re
+def lab(p):
+    L = {}
+    for line in open(p):
+        m = re.match(r'\s*([A-Za-z_]\w*)\s*=\s*\$([0-9a-fA-F]+)', line)
+        if m: L[m.group(1)] = m.group(2)
+    return L
+a = lab(os.path.join(B, 'syms1.asm')); b = lab(os.path.join(B, 'game.lbl'))
+moved = [k for k in a if k in b and int(a[k], 16) != int(b[k], 16) and k not in ('REULEN', 'REUZLEN')]
+if moved:
+    raise SystemExit("build: labels moved between passes: " + " ".join(moved[:8]))
+PYEOF
   cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
 else
   python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS

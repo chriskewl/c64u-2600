@@ -41,6 +41,8 @@ def main():
     ap.add_argument('out')
     ap.add_argument('--resident', default='1,2,6')
     ap.add_argument('--window', default='3,4,5,7')
+    ap.add_argument('--code', action='append', default=[],
+                    help='BANK=FILE: converted code of a window bank (copied to OVL)')
     a = ap.parse_args()
     rom = open(a.rom, 'rb').read()
     if len(rom) != 32768:
@@ -81,14 +83,19 @@ def main():
 
     # window banks in the REU: content, then the stub area ($F80-$FF9)
     # (packed in the .prg, one stream per bank, unpacked into the REU at start)
+    code = {}
+    for c in a.code:
+        b, f = c.split('=', 1)
+        code[int(b)] = open(f, 'rb').read()
     reu = b''
     packed = b''
     wseg = {}
     zoff = []
     for b in win:
         n = content_len(banks[b])
-        wseg[b] = (len(reu), n)
-        seg = banks[b][:n] + banks[b][TAILOFF:WINLEN]
+        cb = code.get(b, b'')
+        wseg[b] = (len(reu), n, len(cb), n + (WINLEN - TAILOFF) + len(cb))
+        seg = banks[b][:n] + banks[b][TAILOFF:WINLEN] + cb
         reu += seg
         zoff.append(len(packed))
         packed += lz.pack(seg)
@@ -136,11 +143,14 @@ def main():
                     ('wn_oh', lambda s: s[0] >> 16), ('wn_ll', lambda s: s[1] & 0xFF),
                     ('wn_lh', lambda s: s[1] >> 8)):
         L.append(f"{name:8s}!byte " + ", ".join(str(f(wseg[b])) for b in win))
+    for name, f in (('wn_cl', lambda s: s[2] & 0xFF), ('wn_ch', lambda s: s[2] >> 8),
+                    ('wn_tl', lambda s: s[3] & 0xFF), ('wn_th', lambda s: s[3] >> 8)):
+        L.append(f"{name:8s}!byte " + ", ".join(str(f(wseg[b])) for b in win))
     L.append("wn_zl   !byte " + ", ".join(str(z & 0xFF) for z in zoff))
     L.append("wn_zh   !byte " + ", ".join(str(z >> 8) for z in zoff))
     open(os.path.join(a.out, 'banks.asm'), 'w').write("\n".join(L) + "\n")
     print(f"banks: resident {res} ({len(resio)} bytes under I/O, {len(resmain)} in main), "
-          f"window {win} ({len(reu)} bytes in the REU, {len(packed)} packed), exits {sorted(hex(x) for x in exits)}")
+          f"window {win} ({len(reu)} bytes in the REU, {len(packed)} packed; code {sorted((b, len(c)) for b, c in code.items())}), exits {sorted(hex(x) for x in exits)}")
 
 
 if __name__ == '__main__':

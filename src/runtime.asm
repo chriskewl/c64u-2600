@@ -52,133 +52,7 @@ m2      = $3f
 tflag2  = $40            ; set once the timer has passed zero
 
 ; ---------------------------------------------------------------- macros
-!macro ADDC .n {                 ; keeps A and the flags
-        jsr addc_tab + (.n - 1) * 7
-}
-!macro ADDCF .n {                ; A is dead here: keeps the flags only
-        php                      ; (before the LDA, which changes N and Z)
-        lda #.n
-        jsr addcf
-        plp
-}
-!macro IOWR .n, .r {
-        php
-        pha
-        lda #.r
-        sta wreg
-        lda #.n
-        jsr iow
-        pla
-        plp
-}
-!macro IOWRX .n, .r {
-        php
-        pha
-        lda #.n
-        jsr addc
-        lda #.r
-        jsr iowrite_x
-        pla
-        plp
-}
-!macro IOWRY .n, .r {
-        php
-        pha
-        lda #.n
-        jsr addc
-        lda #.r
-        jsr iowrite_y
-        pla
-        plp
-}
-!macro IORD .n, .r {
-        php
-        pha
-        lda #.n
-        jsr addc
-        lda #.r
-        jsr ioread
-        pla
-        plp
-}
-!macro IORDX .n, .r {
-        php
-        pha
-        lda #.n
-        jsr addc
-        lda #.r
-        jsr ioread_x
-        pla
-        plp
-}
-!macro IORDY .n, .r {
-        php
-        pha
-        lda #.n
-        jsr addc
-        lda #.r
-        jsr ioread_y
-        pla
-        plp
-}
-!macro SPIN .a, .p {
-        php
-        pha
-        lda #.a
-        sta spa
-        lda #.p
-        sta spp
-        jsr spin_intim
-        pla
-        plp
-        lda #0                   ; the loop ended reading 0
-}
-!macro EPUSHW .a {
-        php
-        pha
-        lda #>.a
-        sta tval
-        jsr epush
-        lda #<.a
-        sta tval
-        jsr epush
-        pla
-        plp
-}
-!macro EPHA {
-        php
-        sta tval
-        pha
-        jsr epush
-        pla
-        plp
-}
-!macro EPHP {
-        stx sx
-        php
-        pha
-        tsx
-        lda $0102,x
-        sta tval
-        jsr epush
-        ldx sx
-        pla
-        plp
-}
-!macro EPLA {
-        php
-        jsr epull
-        plp
-        lda tval
-}
-!macro EPLP {
-        sta sa
-        jsr epull
-        lda tval
-        pha
-        lda sa
-        plp
-}
+        !source "macros.asm"     ; (shared with the converted screen banks)
 
 ; ---------------------------------------------------------------- start
 rt_start
@@ -1062,8 +936,9 @@ rt_look lda rhi                  ; slot = lo EOR (hi << 4), linear probing
         asl
         asl
         eor rlo
-        and #HMASK
+rlm1    and #HMASK               ; (operands set by rtmain / rtovl)
         tay
+rlk1
 -       lda rh_khi,y
         beq rt_miss
         cmp #$10                 ; stored hi + $10
@@ -1071,17 +946,18 @@ rt_look lda rhi                  ; slot = lo EOR (hi << 4), linear probing
         sbc #$10
         cmp rhi
         bne +
-        lda rh_klo,y
+rlk2    lda rh_klo,y
         cmp rlo
         beq ++
 +       iny
         tya
-        and #HMASK
+rlm2    and #HMASK
         tay
         jmp -
-++      lda rh_jlo,y
+++
+rlj1    lda rh_jlo,y
         sta jvec
-        lda rh_jhi,y
+rlj2    lda rh_jhi,y
         sta jvec+1
         ldx rx
         ldy ry

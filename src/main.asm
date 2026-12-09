@@ -2080,7 +2080,7 @@ OVLEND  = $d000
                                  ; BASIC's ROM), then the picture overwrites it
         !if * > $a000 { !error "start-up code under BASIC" }
 REULZ   !binary "reu.lz"         ; window banks, packed
-        !if * > IMGEND { !error "window banks too big for the file" }
+        !if * > $d000 { !error "window banks too big for the file" }  ; (the picture and OVL are free until start-up is done)
 } else {
         * = ROMTMP
         !binary "game.rom"

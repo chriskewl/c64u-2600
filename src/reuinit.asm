@@ -45,12 +45,9 @@ rzloop  stx rzi
         sta $df05
         lda wn_oh,x
         sta $df06
-        lda wn_ll,x              ; content + the stub area ($7a bytes)
-        clc
-        adc #$7a
+        lda wn_tl,x              ; content, stub area, converted code
         sta $df07
-        lda wn_lh,x
-        adc #0
+        lda wn_th,x
         sta $df08
         lda #$90                 ; C64 -> REU, now
         sta $df01
