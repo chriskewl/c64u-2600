@@ -96,13 +96,18 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | * | add or remove a favorite |
 | ← | back (never quits from the list) |
 
-**Game list:** one line per game (title, year, region), 13 games a page,
+**Game list:** one line per game (title, year, region), 12 games a page,
 with a scroll bar in the right-hand column (track: the checkerboard
 character, screen code $66; a solid block marks the page; no bar, just black, when all
 games fit on one page). Below the
 list, a rounded box shows the chosen game's details (QB BY ANDREW DAVIE; year
 and publisher; region, players and genre), with a blank line between it and
-the grey bar. The grey bar says which games are shown (1-13 OF 40 GAMES).
+the status bar. The status bar says which games are shown (1-12 OF 40 GAMES).
+Title and status bars are SIDAmp's (sidamp-cbm build_screen.py, bar2): a
+dark grey line that lights up next to its labels, labels in reverse video in
+their role's color (title white, info light blue, alert yellow, warning light
+red). GAME LIST is the title bar on row 1; the game count is the status bar
+on row 22.
 F keys: F1 F3 F5 F7 on the top row, F2 F4 F6 F8 below; F7 and F8 right-
 justified to the screen's edge, the other columns evenly spaced.
 

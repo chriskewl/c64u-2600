@@ -117,6 +117,31 @@ def box(s, top, left, height, width, color=MGREY):
         put_code(s, r, right, 0x5D, color)
 
 
+ROLE = {'TITLE': WHITE, 'ALERT': YELLOW, 'INFO': 14, 'WARN': 10}
+
+
+def sbar(s, row, items):
+    """a SIDAmp bar (sidamp-cbm build_screen.py bar2): horizontal line in
+    columns 1-38, labels reversed in their role color with a space each side
+    (one centered; two left/right; three left/center/right), the line lit
+    light grey within 2 characters of a label, medium grey within 4"""
+    for c in range(40):
+        s.cells[row][c] = (32, LGREY, None)
+    w = [len(t) + 2 for t, _ in items]
+    n = len(items)
+    pos = [(40 - w[0]) // 2] if n == 1 else ([3, 37 - w[1]] if n == 2 else [3, (40 - w[1]) // 2, 37 - w[2]])
+    lv = [0] * 40
+    for (t, role), p, wd in zip(items, pos, w):
+        for d in (1, 2, 3, 4):
+            for x in (p - d, p + wd - 1 + d):
+                if 1 <= x <= 38:
+                    lv[x] = max(lv[x], 2 if d <= 2 else 1)
+    for c in range(1, 39):
+        put_code(s, row, c, 0x40, (DGREY, MGREY, LGREY)[lv[c]])
+    for (t, role), p in zip(items, pos):
+        s.put(row, p, ' ' + t + ' ', BLACK, ROLE[role])     # reverse video
+
+
 def header(s):
     s.put(0, 1, 'C64U 2600 LOADER', YELLOW)
     s.put(0, 26, 'BY CHRIS KEWL', DGREY)
@@ -127,11 +152,11 @@ def game_list(extra=22, first=0, sel=0):
     than a page), details of the chosen game in a rounded box below the list"""
     s = Screen()
     header(s)
-    s.bar(2, 'GAME LIST')
+    sbar(s, 1, [('GAME LIST', 'TITLE')])
     games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
              ('STRIKE ZONE XMAS', '----', 'PAL60', 'EDWARD SMITH, KEVIN MOSLEY', '', '1-2 PLAYERS', 'SPORTS')]
     games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 3 + extra)]
-    page, top = 13, 3
+    page, top = 12, 3
     for i in range(min(page, len(games))):
         g = games[first + i]
         r = top + i
@@ -160,7 +185,7 @@ def game_list(extra=22, first=0, sel=0):
     s.put(19, 2, g[2], LGREY)
     s.put(19, 9, g[5], LGREY)
     s.put(19, 22, g[6], LGREY)
-    s.bar(22, f'{first + 1}-{min(first + page, n)} OF {n} GAMES')
+    sbar(s, 22, [(f'{first + 1}-{min(first + page, n)} OF {n} GAMES', 'INFO')])
     fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
              [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
     return s
@@ -194,7 +219,7 @@ if __name__ == '__main__':
     game_list().render(font, os.path.join(out, 'loader-list.png'))
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
-    game_list(38, 13, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
-    game_list(38, 27, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
+    game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
+    game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
     game_dialog().render(font, os.path.join(out, 'loader-dialog.png'))
     print('written', out)
