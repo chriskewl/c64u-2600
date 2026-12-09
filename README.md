@@ -73,3 +73,9 @@ beam racing.
 | `games/` | per-game options, titles and code-address lists (no ROMs) |
 | `docs/` | write-ups: [Qb](docs/qb.md), [Strike Zone Xmas](docs/strikezone.md) |
 | `probe/` | hardware timing probe |
+
+## Credits
+
+- Screenshot format: .fpi, from Run Stop Restored's C64U remake of the
+  Commodore 64 Christmas Album (youtube.com/@RunStopRestored).
+- Mockup font: SIDAmp C64 Mono (chriskewl/sidamp-android).
