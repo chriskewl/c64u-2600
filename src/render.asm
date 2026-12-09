@@ -1535,12 +1535,18 @@ cxskip  lda fline
 CXLN    !fill 192, 0
 }
 
+; column addresses in the picture
+imglo
+!for .c, 0, 79 { !byte <(IMG + .c * COLSTEP) }
+imghi
+!for .c, 0, 79 { !byte >(IMG + .c * COLSTEP) }
+
 ; ------------------------------------------------------------------
 ; pack: copy LBUF into the picture tables, row Y
 pack
 !for .c, 0, 79 {
         lda LBUF + .c
-        sta IMG + .c * 256, y
+        sta IMG + .c * COLSTEP, y
 }
         rts
 

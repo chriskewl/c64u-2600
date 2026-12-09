@@ -15,7 +15,9 @@
 
         !cpu 6502
         !to "game.prg", cbm
-IMG     = $8000
+IMG     = $8000          ; picture: 80 columns, COLSTEP bytes apart
+COLSTEP = 214            ; rows 0-191 picture, up to 213 status text
+IMGEND  = IMG + 80 * COLSTEP
 DRAW    = $e000
 WAITK   = $2f00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
 NIB     = $2000
@@ -64,6 +66,7 @@ rr      !word 0
 rpad    !byte 0
 padn    !byte 0
 colhi   !byte 0
+collo   !byte 0
 ysave   !byte 0
 xsave   !byte 0
 lo      !word 0
@@ -230,7 +233,12 @@ start   sei
         bne -
         inc eptr+1
         ldx eptr+1
-        cpx #$d0
+        cpx #>IMGEND
+        bne -
+        ldy #<IMGEND - 1         ; the last part page
+-       sta (eptr),y
+        dey
+        cpy #$ff
         bne -
 
         lda #$7f                 ; CIA interrupts off
@@ -778,12 +786,14 @@ build   lda cpl
         sta eptr
         lda #>DRAW
         sta eptr+1
+        lda #<IMG
+        sta collo
         lda #>IMG
         sta colhi
         ldx #COLS
 b_col   lda #$be                 ; LDX col,Y
         jsr emit
-        lda #0
+        lda collo
         jsr emit
         lda colhi
         jsr emit
@@ -799,7 +809,13 @@ b_col   lda #$be                 ; LDX col,Y
         lda #$8d                 ; STA $D020
         jsr emitd020
         jsr nextint
-        inc colhi
+        lda collo
+        clc
+        adc #<COLSTEP
+        sta collo
+        lda colhi
+        adc #>COLSTEP
+        sta colhi
         dex
         bne b_col
         lda #$ea
@@ -1883,7 +1899,7 @@ dump    sei
         bne --
         inc eptr+1
         lda eptr+1
-        cmp #$d0
+        cmp #>IMGEND
         bne --
         ldx #8
         lda #<d_nz
@@ -2038,7 +2054,6 @@ diagend
         * = $3000
         !source "runtime.asm"
         !source "render.asm"
-        !source "status.asm"
 !ifdef BANKED {
         !source "interp.asm"
 }
@@ -2051,13 +2066,22 @@ RESMAIN !binary "resmain.bin"    ; resident banks that didn't fit at $d000
 }
 codeend
         !if codeend > IMG { !error "game code too big" }
+
+        ; above the picture, up to the I/O area
+        * = IMGEND
+        !source "status.asm"
+!ifdef BANKED {
+        !source "interp_tab.asm"
+}
+highend
+        !if highend > $d000 { !error "too much above the picture" }
 !ifdef BANKED {
         * = RESIOTMP
         !binary "resio.bin"
         !if * > TABTMP { !error "resident banks too big" }
         * = REUTMP
-        !binary "reu.bin"
-        !if * > $d000 { !error "window banks too big for the file" }
+        !binary "reu.lz"
+        !if * > IMGEND { !error "window banks too big for the file" }
 } else {
         * = ROMTMP
         !binary "game.rom"

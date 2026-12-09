@@ -3,6 +3,7 @@
         !to "m2.bin", plain
         !initmem 0
 IMG     = $8000
+COLSTEP = 214
         * = $1000
         !binary "rom.bin"
         * = $3000

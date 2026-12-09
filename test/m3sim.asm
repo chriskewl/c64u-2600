@@ -4,6 +4,7 @@
         !to "m3.bin", plain
         !initmem 0
 IMG     = $8000
+COLSTEP = 214
 BANKED  = 1
 REUTMP  = 0
         * = $1000
@@ -12,6 +13,7 @@ REUTMP  = 0
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
         !source "../../src/interp.asm"
+        !source "interp_tab.asm"
         !source "game.asm"
         !source "banks.asm"
         !align 127, 0

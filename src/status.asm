@@ -128,19 +128,19 @@ msgnew0 stx getch+1              ; (self-modifying: the string's address)
         clc
         adc #8
         sta mend
-        lda #0                   ; clear the text rows on all 80 columns
+        ldx #0                   ; clear the text rows on all 80 columns
+--      lda imglo,x
         sta mp
-        lda #>IMG
+        lda imghi,x
         sta mp+1
---      lda #0
+        lda #0
         ldy msgrow
 -       sta (mp),y
         iny
         cpy mend
         bne -
-        inc mp+1
-        lda mp+1
-        cmp #(>IMG)+80
+        inx
+        cpx #80
         bne --
         ldy #0                   ; length (at most 20)
 -       jsr getch
@@ -197,11 +197,7 @@ mgl     lda $d000,y
         lda mglyph,x
         sta mbits
         lda mcol
-        clc
-        adc #>IMG
-        sta mp+1
-        lda #0
-        sta mp
+        sta mcx
         lda #4
         sta mj
 -       lda mbits                ; top two bits: left and right pixel
@@ -214,13 +210,18 @@ mgl     lda $d000,y
         pha
         asl mbits
         asl mbits
+        ldx mcx                  ; this column's address
+        lda imglo,x
+        sta mp
+        lda imghi,x
+        sta mp+1
         lda mr
         clc
         adc msgrow
         tay
         pla
         sta (mp),y
-        inc mp+1
+        inc mcx
         dec mj
         bne -
         inc mr
@@ -239,6 +240,7 @@ mdone   lda mend
         sta msgt
         rts
 
+mcx     !byte 0
 getch   lda $ffff,y              ; character Y of the message (Z set at the end)
         rts
 

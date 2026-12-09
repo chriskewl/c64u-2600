@@ -17,6 +17,9 @@ addresses execution returns to from the other banks).
 """
 import argparse
 import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lz
 
 HOT0, HOT1 = 0x1FF4, 0x1FFB
 TAILOFF = 0xF80
@@ -77,13 +80,20 @@ def main():
     open(os.path.join(a.out, 'resmain.bin'), 'wb').write(resmain)
 
     # window banks in the REU: content, then the stub area ($F80-$FF9)
+    # (packed in the .prg, one stream per bank, unpacked into the REU at start)
     reu = b''
+    packed = b''
     wseg = {}
+    zoff = []
     for b in win:
         n = content_len(banks[b])
         wseg[b] = (len(reu), n)
-        reu += banks[b][:n] + banks[b][TAILOFF:WINLEN]
+        seg = banks[b][:n] + banks[b][TAILOFF:WINLEN]
+        reu += seg
+        zoff.append(len(packed))
+        packed += lz.pack(seg)
     open(os.path.join(a.out, 'reu.bin'), 'wb').write(reu)
+    open(os.path.join(a.out, 'reu.lz'), 'wb').write(packed)
 
     # where execution comes back to bank 0: after each stub's switch to bank 0
     exits = set()
@@ -113,6 +123,7 @@ def main():
     L.append("RESIO   = $%04x" % IOBASE)
     L.append("RESIOLEN = %d" % len(resio))
     L.append("REULEN  = %d" % len(reu))
+    L.append("REUZLEN = %d" % len(packed))
     L.append("NWIN    = %d" % len(win))
     L.append("bk_lol  !byte " + ", ".join(f"<({x})" for x in lo))
     L.append("bk_loh  !byte " + ", ".join(f">({x})" for x in lo))
@@ -125,9 +136,11 @@ def main():
                     ('wn_oh', lambda s: s[0] >> 16), ('wn_ll', lambda s: s[1] & 0xFF),
                     ('wn_lh', lambda s: s[1] >> 8)):
         L.append(f"{name:8s}!byte " + ", ".join(str(f(wseg[b])) for b in win))
+    L.append("wn_zl   !byte " + ", ".join(str(z & 0xFF) for z in zoff))
+    L.append("wn_zh   !byte " + ", ".join(str(z >> 8) for z in zoff))
     open(os.path.join(a.out, 'banks.asm'), 'w').write("\n".join(L) + "\n")
     print(f"banks: resident {res} ({len(resio)} bytes under I/O, {len(resmain)} in main), "
-          f"window {win} ({len(reu)} bytes in the REU), exits {sorted(hex(x) for x in exits)}")
+          f"window {win} ({len(reu)} bytes in the REU, {len(packed)} packed), exits {sorted(hex(x) for x in exits)}")
 
 
 if __name__ == '__main__':

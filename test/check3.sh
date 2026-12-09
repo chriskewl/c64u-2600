@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 W="$HERE/build/check-$NAME"
 mkdir -p "$W"
 B="$HERE/build/$NAME"
-cp "$B/bank0.rom" "$B/game.asm" "$B/banks.asm" "$B/tail.bin" "$B/resmain.bin" "$B/resio.bin" "$B/reu.bin" "$W/"
+cp "$B/bank0.rom" "$B/game.asm" "$B/banks.asm" "$B/tail.bin" "$B/resmain.bin" "$B/resio.bin" "$B/reu.bin" "$B/reu.lz" "$W/"
 cp "$HERE/src/interp_tab.asm" "$HERE/test/m3sim.asm" "$W/"
 python3 - "$W/game.asm" <<'PYEOF'
 import sys
