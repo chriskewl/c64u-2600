@@ -16,11 +16,23 @@ A .d81 (800K; a .d64 is too small for more than a game or two):
 | `GAMES.IDX` | the game list for the menu: file name, title, author, year, region, players, genre. Written by the converter, so the menu doesn't open every game file to build its list |
 | `FAVORITES` | favorite games, written by the menu |
 | `GAMESET` | per-game saved settings (Configure Game) |
-| `QB.G26`, `STRIKEZONE.G26`, ... | one file per game |
+| `QB.C26`, `STRIKEZONE.C26`, ... | one file per game (USR files on the disk) |
 
-`.G26` is a working name for the game file type.
+`.c26` (Commodore 2600) is the game file type.
 
-## Game file
+## Game file (.c26)
+
+Not runnable on its own:
+- **USR, not PRG.** It's a USR file on the disk image, so the C64U doesn't
+  offer to run it. In a folder, the `.c26` ending does the same.
+- **No load address or BASIC line.** The file starts with the marker `C26`
+  and a format version.
+- **Needs the loader.** The game's code calls the engine inside the loader at
+  fixed addresses; the engine isn't in the file.
+- **Packed and scrambled,** so the ROM isn't readable with a hex viewer.
+
+This stops casual running and copying. It isn't strong protection: the
+loader must unscramble a game to play it.
 
 Made by the converter from a ROM and its `games/NAME` folder:
 
@@ -109,7 +121,6 @@ font from chriskewl/sidamp-android (pass the font's path):
 
 ## Open questions
 
-- The game file name (`.G26` is a placeholder).
 - Whether screenshots come only from the converter's captures, or whether
   you'd also want to supply your own.
 - Whether the loader runs from the .d81 only, or also from a folder on the
