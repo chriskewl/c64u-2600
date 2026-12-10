@@ -215,7 +215,7 @@ def needs(c64u=False, reu=False, cmd=False):
 FAVS = {'QB', 'STRIKE ZONE XMAS', 'EXAMPLE GAME 05', 'EXAMPLE GAME 21'}
 
 
-def game_list(extra=22, first=0, sel=0, favs=False):
+def game_list(extra=22, first=0, sel=0, favs=False, hearts=None):
     """one line per game, scroll bar in column 39 (only when the list is longer
     than a page), details of the chosen game in a rounded box below the list"""
     s = Screen()
@@ -224,8 +224,9 @@ def game_list(extra=22, first=0, sel=0, favs=False):
     games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
              ('STRIKE ZONE XMAS', '2023', 'PAL60', 'E. SMITH & K. MOSLEY', 'HOMEBREW', '1-2 PLAYERS', 'SPORTS')]
     games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 3 + extra)]
+    hearts = FAVS if hearts is None else hearts
     if favs:                                         # the curated list: same screen, favorites only
-        games = [g for g in games if g[0] in FAVS]
+        games = [g for g in games if g[0] in hearts]
     page, top = 12, 3
     for i in range(min(page, len(games))):
         g = games[first + i]
@@ -233,7 +234,7 @@ def game_list(extra=22, first=0, sel=0, favs=False):
         fg, bg, fg2 = (BLACK, WHITE, BLACK) if first + i == sel else (LGREY, None, LGREY)   # SIDAmp cursor
         if bg is not None:
             s.put(r, 0, ' ' * 39, fg, bg)
-        if g[0] in FAVS and not favs:                # favorite: a heart (not needed in FAVORITES)
+        if g[0] in hearts and not favs:                # favorite: a heart (not needed in FAVORITES)
             s.put(r, 0, '♥', BLACK if bg is not None else 10, bg)
         s.put(r, 1, g[0], fg, bg)
         s.put(r, 28, f'{g[1]}  {g[2]}', fg2, bg)
@@ -265,7 +266,8 @@ def game_list(extra=22, first=0, sel=0, favs=False):
     what = 'FAVORITES' if favs else 'GAMES'
     sbar(s, 22, [(f'{first + 1}-{min(first + page, n)} OF {n} {what}', 'INFO')])
     fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
-             [('F2', 'DISK'), ('F4', 'ALL' if favs else 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
+             [('F2', 'DISK'), ('F4', 'ALL' if favs else 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')],
+          off=() if hearts else ('F4',))                 # no favorites yet: FAVS greyed out
     return s
 
 
@@ -505,6 +507,7 @@ if __name__ == '__main__':
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_list(38, 0, 1, favs=True).render(font, os.path.join(out, 'loader-favorites.png'))
     game_list(38, 0, 1).render(font, os.path.join(out, 'loader-main-40.png'))
+    game_list(38, 0, 0, hearts=set()).render(font, os.path.join(out, 'loader-main-nofavs.png'))
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))

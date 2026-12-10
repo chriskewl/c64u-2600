@@ -363,3 +363,7 @@ any config saved with F1.
 
 Details box: when title + BY + author won't fit on one line, the author
 moves to line 2 and year, region, players and genre share line 3.
+
+No favorites yet: F4 FAVS is greyed out (dark grey, does nothing), and
+START ON FAVORITES opens the full list instead. Taking the last heart off
+while in FAVORITES goes back to the full list.
