@@ -81,6 +81,7 @@ rt_init
         sta swchb
         lda #$80
         sta inpt4
+        sta inpt5
         lda #10
         sta ts
 !ifdef LOGEVENTS {
@@ -706,6 +707,7 @@ logev   lda logp+1
 }
 
 ; ---------------------------------------------------------------- reads
+inpt5   !byte $80            ; right controller's fire, set by the input code
 ; ioread: A = register id, result in tval
 ioread
         cld
@@ -720,9 +722,9 @@ ioread
         bne +
         lda inpt4
         jmp r_done
-+       cmp #$0d                 ; INPT5
++       cmp #$0d                 ; INPT5: right controller's fire button (port 1)
         bne +
-        lda #$80
+        lda inpt5
         jmp r_done
 +       cmp #8                   ; collisions (from the renderer's latch)
         bcs +

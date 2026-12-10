@@ -496,7 +496,19 @@ irq_x   jsr rdl                  ; DIAG 15: raster line and pending flags at exi
 nmi_rti rti
 
 ; input: joystick port 2 and keys -> 2600 inputs
-input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
+input   lda #$ff                 ; joystick port 1: the 2600's right controller
+        sta $dc00
+        lda $dc01
+        sta joy1
+        eor #$ff
+        and #$1f
+        sta p1mask               ; lines it holds low read as keys in every row
+        lda joy1
+        and #$10
+        beq +
+        lda #$80
++       sta inpt5
+        lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         beq +
         jsr kbdjoy
         jmp ++
@@ -509,7 +521,10 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         asl
         asl
         asl
-        ora #$0f
+        sta swcha
+        lda joy1                 ; port 1 -> SWCHA bits 0-3 (same order)
+        and #$0f
+        ora swcha
         sta swcha
         lda joy
         and #$10
@@ -519,6 +534,7 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         lda #$fe                 ; F1 (bit 4) reset, F3 (bit 5) select, F7 (bit 3) debug
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         tax
         jsr f5tog
         and #$08
@@ -547,6 +563,7 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         lda #$7f                 ; 1 (bit 0) = mode 1, 2 (bit 3) = mode 2
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         tax
         and #$01
         bne +
@@ -570,6 +587,7 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
 +       lda #$df                 ; + (bit 0) right, - (bit 3) left
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         tax
         and #$01
         bne +
@@ -588,6 +606,7 @@ input   lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         lda #$7f                 ; back arrow (bit 1), RUN/STOP (bit 7)
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         and #$82
         cmp #$82
         bne quit
@@ -1112,11 +1131,15 @@ sny     !byte 0
 ; Returns the same active-low bits as $dc00 (0 up, 1 down, 2 left,
 ; 3 right, 4 fire). Only one of joystick/keyboard is read at a time:
 ; joystick port 2 shares wires with the keyboard scan.
+joy1    !byte $ff            ; port 1 as read (active low)
+p1mask  !byte 0
+
 kbdjoy  lda #$ff
         sta kj
         lda #$fd                 ; row 1: W (bit 1), A (bit 2), S (bit 5)
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         tax
         and #$02
         bne +
@@ -1138,6 +1161,7 @@ kbdjoy  lda #$ff
 +       lda #$fb                 ; row 2: D (bit 2)
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         and #$04
         bne +
         lda kj
@@ -1146,6 +1170,7 @@ kbdjoy  lda #$ff
 +       lda #$7f                 ; row 7: Space (bit 4)
         sta $dc00
         lda $dc01
+        ora p1mask               ; (joystick 1 holds these lines: not keys)
         and #$10
         bne +
         lda kj
