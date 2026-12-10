@@ -351,7 +351,8 @@ opening it. Pressing it again takes the heart off. A favorite shows a heart (PET
 on its page and in column 0 of the game list, reversed with the cursor bar.
 F4 FAVS on the list opens the favorites list (docs/mockups/
 loader-favorites.png): the same screen, titled FAVORITES, only the hearted
-games, counted 1-4 OF 4 FAVORITES; F4 there reads ALL and goes back. CONFIG's
+games (no hearts there: they're all favorites), counted 1-4 OF 4
+FAVORITES; F4 there reads ALL and goes back. CONFIG's
 START ON can open on it.
 
 Making a game a favorite also saves its config (the game's current

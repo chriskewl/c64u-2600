@@ -233,7 +233,7 @@ def game_list(extra=22, first=0, sel=0, favs=False):
         fg, bg, fg2 = (BLACK, WHITE, BLACK) if first + i == sel else (LGREY, None, LGREY)   # SIDAmp cursor
         if bg is not None:
             s.put(r, 0, ' ' * 39, fg, bg)
-        if g[0] in FAVS:                             # favorite: a heart before the title
+        if g[0] in FAVS and not favs:                # favorite: a heart (not needed in FAVORITES)
             s.put(r, 0, '♥', BLACK if bg is not None else 10, bg)
         s.put(r, 1, g[0], fg, bg)
         s.put(r, 28, f'{g[1]}  {g[2]}', fg2, bg)
@@ -504,6 +504,7 @@ if __name__ == '__main__':
     game_list().render(font, os.path.join(out, 'loader-list.png'))
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_list(38, 0, 1, favs=True).render(font, os.path.join(out, 'loader-favorites.png'))
+    game_list(38, 0, 1).render(font, os.path.join(out, 'loader-main-40.png'))
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
