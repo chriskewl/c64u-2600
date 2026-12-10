@@ -345,13 +345,13 @@ def holiday():
     put_code(s, 12, sx - 2, 0x4D, BROWN); put_code(s, 12, sx + 2, 0x4E, BROWN)   # arms
     # reindeer, facing the tree
     def p(r, c, code, fg, bg=None): put_code(s, r, c - 2, code, fg, bg)
-    p(8, 8, 0x4D, ORANGE); p(8, 10, 0x4E, ORANGE)              # antlers: two beams
-    p(7, 7, 0x4D, ORANGE); p(7, 11, 0x4E, ORANGE)              # going out and up,
-    p(6, 6, 0x4D, ORANGE); p(6, 12, 0x4E, ORANGE)
-    p(7, 8, 0x5D, ORANGE); p(7, 10, 0x5D, ORANGE)              # a point straight up
-    p(6, 7, 0x5D, ORANGE); p(6, 11, 0x5D, ORANGE)              # from each bend
-    p(7, 6, 0x63, ORANGE); p(7, 12, 0x63, ORANGE)              # and one out to the side
-    p(9, 9, 0x5F, ORANGE); p(9, 10, 0x69, ORANGE)
+    p(8, 8, 0x4D, MGREY); p(8, 10, 0x4E, MGREY)              # antlers: two beams
+    p(7, 7, 0x4D, MGREY); p(7, 11, 0x4E, MGREY)              # going out and up,
+    p(6, 6, 0x4D, MGREY); p(6, 12, 0x4E, MGREY)
+    p(7, 8, 0x5D, MGREY); p(7, 10, 0x5D, MGREY)              # a point straight up
+    p(6, 7, 0x5D, MGREY); p(6, 11, 0x5D, MGREY)              # from each bend
+    p(7, 6, 0x63, MGREY); p(7, 12, 0x63, MGREY)              # and one out to the side
+    p(9, 9, 0x5F, MGREY); p(9, 10, 0x69, MGREY)
     p(10, 9, 0x20, ORANGE, ORANGE); p(10, 10, 0x20, ORANGE, ORANGE)  # head
     s.dots.append(((9 - 2) * 8 + 6, 10 * 8 + 2, 2, 2, BLACK))    # eye (a sprite), above the snout
     p(10, 11, 0x51, RED)                                     # nose
