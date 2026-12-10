@@ -342,7 +342,12 @@ f5      bit $02
 ; dumpr: F7 in a game - the diagnostics screen over the game's screen-area
 ; buffers ($0400-$07ff, saved first), until F7 is pressed again; then the
 ; buffers come back and every line is drawn again
-dumpr   lda $d011
+dumpr   ldx #5                   ; the F7 screen's pointers ($f7-$fc) are
+-       lda $f7,x                ; 2600 RAM (often the game's stack): keep it
+        sta zpsv,x
+        dex
+        bpl -
+        lda $d011
         sta dsv
         lda $d018
         sta dsv+1
@@ -382,7 +387,13 @@ dumpr   lda $d011
         sta $d020
         lda dsv+3
         sta $d021
+        ldx #5
+-       lda zpsv,x
+        sta $f7,x
+        dex
+        bpl -
         rts
+zpsv    !fill 6, 0
 dkey    lda #$fe                 ; Z set while F7 is down
         sta $dc00
         lda $dc01
