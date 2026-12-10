@@ -11,11 +11,11 @@ C64U only: the games need its turbo (Ultimate-II+ cartridges and other
 Ultimates don't have it). Main setup: a folder on the SD card or USB stick:
 
     c64u-2600/          (the folder in the zip; it can go anywhere on the card)
-        c64u-2600.prg
-        c64u-2600.cfg      turbo registers, REU (16 MB), command interface
-        c64u-2600.ini      the loader's own CONFIG (KEY=VALUE text, like SIDAMP.CFG)
+        c64u-2600.prg   the loader (the one you run)
+        c64u-2600.cfg   C64U firmware settings: turbo, REU (16 MB), command interface
+        c64u-2600.ini   the loader's own CONFIG (KEY=VALUE text, like SIDAMP.CFG)
         games/          the .c26 files and GAMES.IDX
-        screenscreenshots/    the player's F7 screenshots (.fpi)
+        screenshots/    the player's F7 screenshots (.fpi)
 
 Files are read and written through the C64U's command interface ("Ultimate
 DOS", $DF1C-$DF1F, by Gideon's Logic): a game is opened and loaded straight
