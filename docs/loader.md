@@ -259,19 +259,23 @@ Games where players take turns on one joystick work as they are.
 
 ## Screenshots viewer (F5 on the game page)
 
-The engine draws the picture (320 x 192, each 2600 pixel two wide) and,
-exactly as in a game, writes one line of its own text in the rows under it
-(8 blank rows, then the text). Nothing is ever drawn over the picture. That
-text is the engine's: double-wide, so 20 characters across, any color
-(docs/mockups/loader-shots-*.png).
+A still picture can be shown pixel by pixel on the C64U: Run Stop Restored's
+Christmas demo does it (its .fpi pictures have single-pixel detail, and its
+code is unrolled color-register writes, one per pixel, which 64 MHz has time
+for). The viewer does the same, so its text is normal size: a SIDAmp bar in
+the row under the picture, never over it (docs/mockups/loader-shots-*.png).
+(A running game is different: the engine works the picture out live, at the
+2600's 160 pixels, so its own text stays double-wide.)
 
-- First the game's own pictures (GAME PICTURE 1 OF 4), then the player's F7
-  shots from shots/, oldest first, each named under it
-  (STRIKEZONEXMAS01.FPI is exactly 20 characters).
+- First the game's own pictures (GAME PICTURE, 1 OF 4), then the player's F7
+  shots from shots/, oldest first, named in the bar (STRIKEZONEXMAS01.FPI,
+  2 OF 4).
 - Cursor left/right: previous / next. F8 or ←: back to the game page.
-- DEL on a player's shot: the line reads DELETE? NO YES; left/right picks
-  (white), RETURN does it. Game pictures can't be deleted.
+- DEL on a player's shot: the bar row reads DELETE STRIKEZONEXMAS01.FPI?
+  NO YES; left/right picks, RETURN does it. Game pictures can't be deleted.
 - No pictures at all: F5 SHOTS is greyed out on the game page.
+- Ultimate 64 at 48 MHz: one write per pixel may not fit (6 cycles); there
+  the viewer can fall back to the engine's 2600-resolution drawing.
 
 ## HOW TO (F3 on the game page)
 

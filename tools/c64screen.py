@@ -342,13 +342,18 @@ def game_config(g, unsaved=False):
     return s
 
 
-def shot_view(pic, parts):
-    """F5 on the game page: one picture as the engine draws it (320 x 192,
-    2600 pixels two wide) and, as in a game, a line of the engine's
-    double-wide text in the rows under it; nothing is drawn over the picture"""
+def shot_view(pic, parts=None, items=None):
+    """F5 on the game page. A still picture can be shown pixel by pixel on the
+    C64U, as Run Stop Restored's Christmas demo does (unrolled color writes,
+    one per pixel at 64 MHz), so the viewer's text is normal size: a SIDAmp
+    bar in the row under the picture (items). parts: the game engine's own
+    double-wide text instead (in a game)."""
     s = Screen()
     s.pic = (Image.open(pic).resize((320, 192), Image.NEAREST), 0, 0)
-    s.wide.append((200, parts))                     # as in a game: 8 blank rows, then the text (MSGPAL)
+    if items:
+        sbar(s, 24, items)
+    if parts:
+        s.wide.append((200, parts))                 # as in a game: 8 blank rows, then the text (MSGPAL)
     return s
 
 
@@ -661,10 +666,15 @@ if __name__ == '__main__':
             how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
         shots = sys.argv[3].split(',')
-        shot_view(shots[0], [('GAME PICTURE 1 OF 4', WHITE)]).render(font, os.path.join(out, 'loader-shots-game.png'))
-        shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', WHITE)]).render(font, os.path.join(out, 'loader-shots-view.png'))
-        shot_view(shots[1], [('DELETE? ', YELLOW), ('NO', WHITE), ('  ', DGREY), ('YES', DGREY)]).render(
-            font, os.path.join(out, 'loader-shots-delete.png'))
+        shot_view(shots[0], items=[('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')]).render(
+            font, os.path.join(out, 'loader-shots-game.png'))
+        shot_view(shots[1], items=[('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
+            font, os.path.join(out, 'loader-shots-view.png'))
+        d = shot_view(shots[1])
+        d.put(24, 0, 'DELETE STRIKEZONEXMAS01.FPI?', YELLOW)
+        d.put(24, 30, ' NO ', BLACK, WHITE)
+        d.put(24, 36, 'YES', LGREY)
+        d.render(font, os.path.join(out, 'loader-shots-delete.png'))
         for name, parts in (('saved', [('STRIKEZONEXMAS01.FPI', YELLOW)]),
                             ('full', [('NOT SAVED: CARD FULL', 10)]),
                             ('locked', [('CARD WRITE-PROTECTED', 10)])):
