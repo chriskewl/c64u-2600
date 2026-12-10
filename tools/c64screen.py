@@ -304,7 +304,7 @@ def loader_config(sel=0, unsaved=False):
     r, i = 3, 0
     for head, items in groups:
         s.put(r, 3, head, WHITE)
-        r += 1
+        r += 2                                           # blank row under the heading
         for k, v in items:
             line = ' ' + (k + ' ' * 16)[:16] + '< ' + v + ' >'
             line = (line + ' ' * 34)[:34]
