@@ -245,9 +245,10 @@ SIDAmp config style: cursor up/down picks, left/right changes.
 F1 SAVE, F3 DEFAULTS (the game's own defaults from its metadata), F8 or ←
 BACK. Unsaved changes show NOT SAVED YET in the status bar (SIDAmp's WARN).
 
-## Two players (engine work needed)
+## Two players
 
-The engine reads only the 2600's left controller today: C64 port 2 (or the
+Done in the engine (port 1 = right controller; the config's port swap is
+still to come). Before, the engine read only the 2600's left controller: C64 port 2 (or the
 keyboard) -> SWCHA bits 4-7 and INPT4. Two-player games need the right
 controller too: the other C64 port ($DC01 with $DC00 = $FF) -> SWCHA bits
 0-3 and INPT5, following the RIGHT JOYSTICK setting. Port 1 shares lines
