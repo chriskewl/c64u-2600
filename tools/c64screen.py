@@ -364,6 +364,14 @@ def holiday():
     p(11, 3, 0x69, ORANGE)                                    # tail
     for c in (4, 5, 7, 8):
         p(13, c, 0x65 if c in (4, 7) else 0x67, ORANGE)       # legs
+    # more snow around the reindeer: in the empty cells, none right next to it
+    rnd2 = random.Random(1225)
+    def empty(r, c):
+        return not (0 <= c < 40) or (s.cells[r + 3][c][0] == 32 and s.cells[r + 3][c][2] is None)
+    for r in range(6, 14):
+        for c in range(0, 13):
+            if all(empty(r, cc) for cc in (c - 1, c, c + 1)) and empty(r - 1, c) and empty(r + 1, c) and rnd2.random() < 0.4:
+                put_code(s, r, c, 0x2E if rnd2.random() < 0.7 else 0x2A, WHITE if rnd2.random() < 0.5 else LGREY)
     # ground
     for c in range(40):
         put_code(s, 14, c, 0x20, WHITE, WHITE) if False else put_code(s, 14, c, 0x63, WHITE)
