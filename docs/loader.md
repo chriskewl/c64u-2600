@@ -416,8 +416,11 @@ favorites) and, as CONFIG's RANDOM GAME says:
 
 ## F8 QUIT (game list only)
 
-The status bar asks QUIT? Y/N (SIDAmp's ALERT, yellow; docs/mockups/
-loader-quit.png). If the loader config has unsaved changes it asks SAVE
-CONFIG BEFORE QUIT? Y/N first, as SIDAmp does. Y quits: turbo back to what it
-was, sound off, and the C64 resets to BASIC (the Ultimate menu and file
-browser are a button press away). N, ← or any other key cancels.
+sidamp-cbm's pop-up (its build_xplus.py QUIT TO BASIC box): a 32-wide box
+over the list, title reversed in the top line, YOU SURE YOU WISH TO QUIT?,
+then NO and YES; left/right moves the reversed cursor (it starts on NO),
+RETURN picks, ← is NO (docs/mockups/loader-quit.png). With unsaved loader
+config it asks SAVE THE CONFIG FIRST? with CANCEL / NO / YES
+(loader-quit-save.png). Quitting: turbo back to what it was, sound off,
+the C64 resets to BASIC. Other yes/no questions (DELETE a screenshot) can
+use the same box.
