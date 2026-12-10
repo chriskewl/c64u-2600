@@ -1,13 +1,34 @@
-C64U 2600 V0.1 - FIRST RUN TEST
+C64U 2600 V0.1 - HOLIDAY PREVIEW
+Atari 2600 games on the C64 Ultimate and Ultimate 64
 by Chris Kewl - chriskewl.com
 
-Copy the whole c64u-2600 folder to the SD card or a USB stick (anywhere
-up to 3 folders deep). On the C64 Ultimate, open the folder in the
-file browser and run c64u-2600.prg. c64u-2600.cfg next to it turns on the
-REU (16 MB), the command interface and the turbo registers while it runs.
+SETTING UP
+Copy the whole c64u-2600 folder to the SD card or a USB stick (anywhere up
+to 3 folders deep). On the C64 Ultimate, open the folder in the file
+browser and run c64u-2600.prg. c64u-2600.cfg next to it turns on the REU
+(16 MB), the command interface and the turbo registers while it runs.
 
-The first run only lists the games in games/ and starts one:
-  CRSR up/down or joystick 2: choose     RETURN or fire: start
+THE LOADER
+  CRSR up/down, joystick 2   choose a game
+  RETURN, F1, fire           the game's page
+  F3                         a random game
+  F5                         help
+  F6                         about
+  F2                         read the disk again
+  F8                         quit
+On a game's page: F1 or RETURN plays, F3 shows how to play, <- goes back.
 
-Inside a game the keys are as before (F1 reset, F3 select, F5 keyboard,
-F7 diagnostics, <- quits to BASIC).
+IN A GAME
+  Joystick 2                 player 1 (joystick 1: player 2)
+  F1                         game reset (the 2600's switch)
+  F3                         game select (the 2600's switch)
+  F5                         keyboard on/off: player 1 W A S D + SPACE,
+                             player 2 O K L ; + RIGHT SHIFT
+  F8 or <-                   back to the loader
+
+THE GAME
+Strike Zone Xmas (2023) by Edward Smith and Kevin Mosley, shared with
+their permission. The original:
+https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
+
+Happy holidays!
