@@ -424,12 +424,13 @@ def quad_chars(fontpath):
     return _QUAD[fontpath]
 
 
-def big_text(s, fontpath, row, text, colors):
+def big_text(s, fontpath, row, text, colors, col0=None):
     """text at twice the C64's size: each letter's 8x8 pixels become 4x4
     cells of quarter-block characters (the C64 font itself, so no new art).
     colors: one per cell row (4)"""
     q = quad_chars(fontpath)
-    col0 = (40 - 4 * len(text)) // 2
+    if col0 is None:
+        col0 = (40 - 4 * len(text)) // 2
     for i, ch in enumerate(text):
         b = glyph_bits(fontpath, screen_code(ch))
         for cy in range(4):
@@ -467,6 +468,29 @@ def title_card(g, fontpath):
         s.put(r + 4, c + len(k) + 1, v, LGREY)
         c += len(k) + len(v) + 4
     s.center(23, 'LOADING', YELLOW)
+    return s
+
+
+def about(fontpath):
+    """F6 on the list (and the game page): the loader's name big, who made it,
+    and thanks"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('ABOUT', 'TITLE')])
+    big_text(s, fontpath, 3, 'C64U', (WHITE,) * 4, 2)
+    big_text(s, fontpath, 3, '2600', (YELLOW,) * 4, 22)   # as the top line: C64U white, 2600 yellow
+    s.center(8, 'V0.1 BY CHRIS KEWL', WHITE)
+    s.center(9, 'CHRISKEWL.COM', LGREY)
+    s.center(11, 'ATARI 2600 HOMEBREW GAMES ON THE', LGREY)
+    s.center(12, 'C64 ULTIMATE, RACING THE BEAM', LGREY)
+    s.put(15, 2, 'THANKS', WHITE)
+    rows = [('GAMES', 'THEIR AUTHORS'), ('.FPI', 'RUN STOP RESTORED'),
+            ('LOOK', 'SIDAMP'), ('ULTIMATE', 'GIDEON ZWEIJTZER')]
+    for i, (k, v) in enumerate(rows):
+        s.put(17 + i, 2, k, MGREY)
+        s.put(17 + i, 12, v, LGREY)
+    s.put(24, 32, '←', BLACK, CYAN)
+    s.put(24, 34, 'BACK', LGREY)
     return s
 
 
@@ -565,6 +589,7 @@ if __name__ == '__main__':
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
     loader_config(1, True).render(font, os.path.join(out, 'loader-config.png'))
+    about(font.path).render(font, os.path.join(out, 'loader-about.png'))
     title_card(SZ, font.path).render(font, os.path.join(out, 'loader-card-sz.png'))
     title_card(QB, font.path).render(font, os.path.join(out, 'loader-card-qb.png'))
     here = os.path.dirname(os.path.abspath(__file__))

@@ -425,3 +425,10 @@ config it asks SAVE THE CONFIG FIRST? with CANCEL / NO / YES
 (loader-quit-save.png). Quitting: turbo back to what it was, sound off,
 the C64 resets to BASIC. Other yes/no questions (DELETE a screenshot) can
 use the same box.
+
+## ABOUT (F6)
+
+docs/mockups/loader-about.png: C64U 2600 in big letters (C64U white, 2600
+yellow, as the top line), V0.1 BY CHRIS KEWL, CHRISKEWL.COM, one line on
+what it is, then THANKS: the games' authors, Run Stop Restored (.fpi),
+SIDAmp (the look), Gideon Zweijtzer (the Ultimate). ← or F8 goes back.
