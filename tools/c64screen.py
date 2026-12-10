@@ -220,7 +220,7 @@ def needs(c64u=False, reu=False, cmd=False):
         s.put(11 + i, 33 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
     s.center(18, 'TURN ON IN THE ULTIMATE MENU (F2):', LGREY)
     s.center(19, 'C64 AND CARTRIDGE SETTINGS', WHITE)
-    s.center(22, 'OR USE THE LOADER.CFG THAT CAME WITH IT', DGREY)
+    s.center(22, 'OR USE C64U-2600.CFG FROM THE ZIP', DGREY)
     sbar(s, 24, [('PRESS ANY KEY TO RESET', 'INFO')])
     return s
 

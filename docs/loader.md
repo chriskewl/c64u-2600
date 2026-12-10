@@ -10,10 +10,10 @@ and its metadata. Examples: `games/qb/game.txt`, `games/sz/game.txt`.
 C64U only: the games need its turbo (Ultimate-II+ cartridges and other
 Ultimates don't have it). Main setup: a folder on the SD card or USB stick:
 
-    (any folder)/
-        loader.prg
-        loader.cfg      turbo registers, REU (16 MB), command interface
-        loader.ini      the loader's own CONFIG (KEY=VALUE text, like SIDAMP.CFG)
+    c64u-2600/          (the folder in the zip; it can go anywhere on the card)
+        c64u-2600.prg
+        c64u-2600.cfg      turbo registers, REU (16 MB), command interface
+        c64u-2600.ini      the loader's own CONFIG (KEY=VALUE text, like SIDAMP.CFG)
         games/          the .c26 files and GAMES.IDX
         screenscreenshots/    the player's F7 screenshots (.fpi)
 
@@ -26,8 +26,8 @@ drive's serial bus would be far slower and need separate code.
 
 | File | What it is |
 |---|---|
-| `loader.prg` | the menu and the engine (the one you run) |
-| `loader.cfg` | C64U settings applied when it starts |
+| `c64u-2600.prg` | the menu and the engine (the one you run) |
+| `c64u-2600.cfg` | C64U settings applied when it starts |
 | `games/GAMES.IDX` | written by the loader: one entry per game (file name, size and date; title, author, year, region, players, genre; the favorite heart; its saved config). Read at start-up so the list doesn't open every game; new or changed .c26 files are read and added, missing ones dropped (also on F2 DISK). Deleted, it's rebuilt from the games, losing only hearts and configs |
 | `games/QB.C26`, ... | one file per game |
 
@@ -336,7 +336,7 @@ Same look as a game's config (docs/mockups/loader-config.png), in groups:
 - PLAYING: TITLE CARD (ON / OFF): the game's name for a second before it
   starts. RANDOM GAME (SHOW PAGE / PLAY NOW): what F3 RANDOM does.
 
-F1 SAVE (to loader.ini next to the loader, with DOS_CMD_SAVE_REU),
+F1 SAVE (to c64u-2600.ini next to the loader, with DOS_CMD_SAVE_REU),
 F3 DEFAULTS, F8 or ← BACK; NOT SAVED YET in the status bar until saved.
 
 ## Title card (TITLE CARD ON)
@@ -487,15 +487,15 @@ entries at its end, never moving or removing one.
 - Converter: stays the scripts in this repo for now; more games of different
   kinds get converted first to widen compatibility.
 - No .d81 version.
-- Folders next to loader.prg: games/ and screenshots/.
+- Folders next to c64u-2600.prg: games/ and screenshots/.
 - One .cfg for the C64U and the Ultimate 64 (same firmware). Check on the
   U64 that its turbo setting takes the same value.
 - First release packages Strike Zone Xmas only.
 
-Settings files: the program's name with .ini (loader.prg -> loader.ini)
+Settings files: the program's name with .ini (c64u-2600.prg -> c64u-2600.ini)
 holds the loader's CONFIG as KEY=VALUE text
 (readable on a PC, like SIDAmp's SIDAMP.CFG). It doesn't end in .cfg: the
 C64U treats .cfg files as firmware settings (one named like the .prg is
 applied when it starts, and its file browser offers any .cfg as settings),
-so the only .cfg in the folder is loader.cfg, the C64U's own. Same name,
-two endings: loader.cfg for the machine, loader.ini for the program.
+so the only .cfg in the folder is c64u-2600.cfg, the C64U's own. Same name,
+two endings: c64u-2600.cfg for the machine, c64u-2600.ini for the program.
