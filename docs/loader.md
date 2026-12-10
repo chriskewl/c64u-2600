@@ -312,3 +312,17 @@ offset), next to C= + F7 (diagnostics). Neither they nor C= + F7 are on the HOW 
 the diagnostics screen and the README list them. None of them can be made by
 keyboard ghosting from the two players' keys (checked with tools/kbghost.py).
 Engine work: require C= (row 7, bit 5) for these.
+
+## Loader config (F7 on the main list)
+
+Same look as a game's config (docs/mockups/loader-config.png), in groups:
+
+- LIST: START ON (ALL GAMES / FAVORITES / LAST PLAYED), SORT BY (TITLE /
+  YEAR / AUTHOR / GENRE), SHOW (ALL REGIONS / PAL / NTSC).
+- NEW GAMES START WITH: PLAYER 1 (PORT 2 / PORT 1), SPEED (FULL /
+  ORIGINAL). A game's own config starts from these until it's saved.
+- PLAYING: TITLE CARD (ON / OFF): the game's name for a second before it
+  starts.
+
+F1 SAVE (to a SETTINGS file next to the loader, with DOS_CMD_SAVE_REU),
+F3 DEFAULTS, F8 or ← BACK; NOT SAVED YET in the status bar until saved.

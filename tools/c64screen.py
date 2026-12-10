@@ -269,7 +269,8 @@ def game_config(g, unsaved=False):
         if i == 1:
             s.put(5 + i * 2, 5, line, BLACK, WHITE)          # SIDAmp cursor
         else:
-            s.put(5 + i * 2, 5, line, LGREY)
+            s.put(5 + i * 2, 5, line[:18], MGREY)            # setting: medium grey
+            s.put(5 + i * 2, 23, line[18:], LGREY)           # value: light grey
     s.center(18, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
     s.center(19, 'SAVED FOR THIS GAME ONLY', DGREY)
     if unsaved:
@@ -288,6 +289,37 @@ def shot_view(pic, items):
     src = Image.open(pic)
     s.pic = (src.resize((320, 192), Image.NEAREST), 0, 0)
     sbar(s, 24, items)
+    return s
+
+
+def loader_config(sel=0, unsaved=False):
+    """F7 on the main list: settings for the whole loader (same look as a
+    game's config). Per-game config starts from the DEFAULT ones."""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('CONFIG', 'TITLE')])
+    groups = [('LIST', [('START ON', 'ALL GAMES'), ('SORT BY', 'TITLE'), ('SHOW', 'ALL REGIONS')]),
+              ('NEW GAMES START WITH', [('PLAYER 1', 'PORT 2'), ('SPEED', 'FULL')]),
+              ('PLAYING', [('TITLE CARD', 'ON')])]
+    r, i = 3, 0
+    for head, items in groups:
+        s.put(r, 3, head, WHITE)
+        r += 1
+        for k, v in items:
+            line = ' ' + (k + ' ' * 16)[:16] + '< ' + v + ' >'
+            line = (line + ' ' * 34)[:34]
+            if i == sel:
+                s.put(r, 3, line, BLACK, WHITE)              # SIDAmp cursor
+            else:
+                s.put(r, 3, line[:17], MGREY)                # setting: medium grey
+                s.put(r, 20, line[17:], LGREY)               # value: light grey
+            r += 1
+            i += 1
+        r += 1
+    s.center(19, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
+    sbar(s, 22, [('NOT SAVED YET', 'WARN')] if unsaved else [('SAVED', 'INFO')])
+    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('F8', 'BACK')],
+             [('', ''), ('', ''), ('', ''), ('', '')])
     return s
 
 
@@ -366,6 +398,7 @@ if __name__ == '__main__':
     game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
+    loader_config(1, True).render(font, os.path.join(out, 'loader-config.png'))
     here = os.path.dirname(os.path.abspath(__file__))
     for g, name in ((QB, 'qb'), (SZ, 'sz')):
         pages = how_to_pages(os.path.join(here, '..', 'games', name, 'game.txt'))
