@@ -155,7 +155,7 @@ at most 16 characters before the .FPI (the length C64 file lists show):
 
 - The name is cut to fit and the number always stays at the end:
   QB.C26 -> QB01.FPI; STRIKEZONEXMAS.C26 -> STRIKEZONEXMAS01.FPI (14 + 2);
-  ATARIHOMEBREWGAME.C26 -> ATARIHOMEBREWG01.FPI.
+  SUPERLONGGAMENAME.C26 -> SUPERLONGGAMEN01.FPI.
 - The number is one more than the highest already in shots/ for that game
   (read with OPEN_DIR/READ_DIR once, when the game starts), so a picture is
   never written over, even after deleting some.
@@ -438,5 +438,6 @@ Two pages, like sidamp-cbm's About and Greetz (+ / - to turn, ← back):
 2. docs/mockups/loader-thanks.png: THANKS, a name in its own color and what
    they did under it: the games' authors, Gideon Zweijtzer, Run Stop
    Restored, SIDAmp, AtariAge (the Atari 2600 community); ...AND YOU, FOR
-   PLAYING! The loader isn't described as homebrew-only anywhere: people
-   will put their own private games on it, and licensed games may come.
+   PLAYING! The loader is for any 2600 game: people's own private
+   ones, released ones and, one day, licensed ones. A game's own PUBLISHER
+   field says what it is.
