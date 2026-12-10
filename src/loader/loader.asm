@@ -133,6 +133,7 @@ start2  lda UCMD                 ; command interface there?
         bcc +
         jmp nofolder
 +       jsr readheads
+        jsr idxread              ; the saved configs
         lda #0
         sta cur
         sta top
@@ -818,6 +819,7 @@ rhnext  lda ig
         jsr readhdr
         bcs rhbad
         jsr parsehdr
+        jsr cfgdef               ; its config: the game's defaults
 rhbad   inc ig
         jmp rhnext
 
@@ -1396,6 +1398,11 @@ fbank   !byte FILBANK
 ; starts it (this program is gone after the copy)
 launch  lda #$ff                 ; (the instructions' buffer is gone)
         sta ilgame
+        ldx cur                  ; this game's config, for the game
+        lda cfg_swb,x
+        sta flagc26+3
+        lda cfg_sw,x
+        sta flagc26+4
         ldx #13                   ; this program -> REU LDRREU, "C26" -> LDRFLAG:
 -       lda keepregs,x           ; a game's <- comes back here
         sta $df02 - 7,x          ; (x 13..7: the first transfer's registers)
@@ -1426,9 +1433,10 @@ launch  lda #$ff                 ; (the instructions' buffer is gone)
         jmp $0200
 LDRREU  = $d80800                ; (as in main.asm)
 LDRFLAG = $d80000
-keepregs !byte <flagc26, >flagc26, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0
+keepregs !byte <flagc26, >flagc26, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 5, 0
         !byte <$0800, >$0800, <LDRREU, >LDRREU, ^LDRREU, <($d000 - $0800), >($d000 - $0800)
-flagc26 !text "C26"
+flagc26 !text "C26"             ; then the game's config: SWCHB, port swap
+        !byte $0b, 0
 stub    lda #<$0801
         sta $df02
         lda #>$0801
@@ -1501,5 +1509,10 @@ junk    = WORK + $1a0            ; 260 (answers not needed)
 hdr     = WORK + $2b0            ; 512: a game's first 512 bytes
 startp  = WORK + $4b0            ; 64: GET_PATH at the start
 pstack  = WORK + $500            ; MAXD x 32: the path being searched
+cfg_swb = WORK + $600            ; 64: each game's SWCHB (TV, difficulties)
+cfg_sw  = WORK + $640            ; 64: 1: players' ports swapped
+cfg_st  = WORK + $680            ; 64: bit 0 saved in GAMES.IDX, bit 1 changed
+idxbuf  = WORK + $800            ; 2K: GAMES.IDX read (lists: only at the start)
+idxkeep = WORK + $1000           ; 1K: its lines for games not here, kept
 lists   = WORK + $800            ; MAXD x $400: folder names a level
         !if lists + MAXD * $400 > GAMES { !error "buffers overlap the game table" }

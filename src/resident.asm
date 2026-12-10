@@ -457,13 +457,23 @@ qstub   sta $df01
 qrti    rti
 qstubend
 qregs   !byte <$0800, >$0800, <LDRREU, >LDRREU, ^LDRREU, <($d000 - $0800), >($d000 - $0800)
-fromldr !byte 0, 0, 0            ; "C26": the loader started this game
+fromldr !byte 0, 0, 0, 0, 0      ; "C26": the loader started this game; then
+                                 ; its CONFIG: SWCHB (TV, difficulties), ports swapped
 
 ; ldrflag (start-up): REU LDRFLAG -> fromldr, then clear it there (no REU:
 ; nothing happens, fromldr stays 0)
 ldrflag ldx #0
         jsr lfdma
-        ldx #7
+        lda fromldr              ; from the loader: its CONFIG
+        cmp #"C"
+        bne +
+        lda fromldr+3
+        ora #$03                 ; (RESET and SELECT up)
+        sta swbase
+        lda fromldr+4
+        and #1
+        sta pswap
++       ldx #7
 lfdma   ldy #0
 -       lda lft,x
         sta $df02,y
@@ -476,9 +486,9 @@ lfdma   ldy #0
         lda lft,x
         sta $df01
         rts
-lft     !byte <fromldr, >fromldr, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0, $91
-        !byte <lfzero, >lfzero, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0, $90
-lfzero  !byte 0, 0, 0
+lft     !byte <fromldr, >fromldr, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 5, 0, $91
+        !byte <lfzero, >lfzero, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 5, 0, $90
+lfzero  !byte 0, 0, 0, 0, 0
 dkey    lda #$fe                 ; Z set while F7 is down
         sta $dc00
         lda $dc01

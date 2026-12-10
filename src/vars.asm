@@ -63,3 +63,5 @@ ex19    !byte 0
 lastpc  !word 0
 tlines  !byte 0
 joy     !byte 0
+swbase  !byte $0b                ; the 2600's switches: color, difficulties B (CONFIG)
+pswap   !byte 0                  ; 1: player 1 on port 1, player 2 on port 2 (CONFIG)

@@ -251,7 +251,17 @@ SIDAmp config style: cursor up/down picks, left/right changes.
 - SPEED: FULL / ORIGINAL
 
 F1 SAVE, F3 DEFAULTS (the game's own defaults from its metadata), F8 or ←
-BACK. Unsaved changes show NOT SAVED YET in the status bar (SIDAmp's WARN).
+BACK. (v0.1: TV, the difficulties and the two joysticks; SPEED later.)
+
+GAMES.IDX (v0.1) is plain text, a line for each game with a saved config,
+so lines can be copied between copies of the loader:
+
+    STRIKEZONEXMAS.C26 TV=COLOR LEFT=B RIGHT=B PORTS=2+1
+
+PORTS=1+2: player 1 on port 1, player 2 on port 2. Lines for games that
+aren't in the folder are kept when the loader writes the file again.
+The loader passes the config to the game with the "C26" tag in the REU
+(two more bytes: SWCHB and the port swap). Unsaved changes show NOT SAVED YET in the status bar (SIDAmp's WARN).
 
 ## Two players
 

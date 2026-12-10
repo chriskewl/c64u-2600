@@ -13,6 +13,7 @@ DGREY   = 11
 MGREY   = 12
 LBLUE   = 14
 LGREY   = 15
+WARN    = 10                     ; (light red: SIDAmp's WARN)
 
 K_DOWN  = 1                      ; getkey's answers
 K_UP    = 2
@@ -623,6 +624,7 @@ reread  lda #<sc_list            ; F2: the games folder again
         jsr sbar
         jsr listgames
         jsr readheads
+        jsr idxread
         lda #0
         sta cur
         sta top
@@ -1101,33 +1103,43 @@ gamepage
         ldy #>k_lic
         ldx #13
         jsr fprint
-        lda #MGREY               ; config box: TV, joysticks; difficulty, speed
-        ldx #18
+        lda #MGREY               ; config box: TV, difficulty; joysticks, speed
+        ldx #18                  ; (this game's settings: CONFIG)
         ldy #2
         jsr text
         !scr "tv", 0
-        lda #12
-        sta fcol
-        lda #<k_tv
-        ldy #>k_tv
-        ldx #18
-        jsr fprint
-        lda #<k_diff             ; B B -> B/B
-        ldy #>k_diff
-        jsr field
-        lda fbuf+1
-        cmp #32
-        bne +
-        lda #$2f
-        sta fbuf+1
-+       lda #<fbuf
+        lda #0
+        sta ci
+        jsr cfval
         sta sp
-        lda #>fbuf
+        sty sp+1
+        ldx #18
+        ldy #12
+        lda #LGREY
+        jsr print
+        jsr lbstart              ; B/B
+        lda #1
+        sta ci
+        jsr cfval
+        jsr catstr
+        lda #<t_slash
+        ldy #>t_slash
+        jsr catstr
+        lda #2
+        sta ci
+        jsr cfval
+        jsr catstr
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
         sta sp+1
         ldx #18
         ldy #33
         lda #LGREY
         jsr print
+        ldx cur
+        lda cfg_sw,x
+        sta tt
         lda hdr+6                ; two joysticks?
         and #4
         beq +
@@ -1136,22 +1148,36 @@ gamepage
         ldy #2
         jsr text
         !scr "joysticks", 0
+        lda tt
+        bne gpj12
         lda #LGREY
         ldx #19
         ldy #12
         jsr text
         !scr "port 2+1", 0
         jmp ++
+gpj12   lda #LGREY
+        ldx #19
+        ldy #12
+        jsr text
+        !scr "port 1+2", 0
+        jmp ++
 +       lda #MGREY
         ldx #19
         ldy #2
         jsr text
         !scr "joystick", 0
-        lda #LGREY
+        lda #0
+        sta ci
+        lda #3
+        sta ci
+        jsr cfval
+        sta sp
+        sty sp+1
         ldx #19
         ldy #12
-        jsr text
-        !scr "port 2", 0
+        lda #LGREY
+        jsr print
 ++      lda #LGREY
         ldx #19
         ldy #33
@@ -1237,6 +1263,9 @@ gploop  jsr getkey
         cmp #K_F3
         bne +
         jmp howto
++       cmp #K_F7
+        bne +
+        jmp cfgpage
 +       cmp #K_BACK
         beq gpback
         cmp #K_F8
@@ -1648,6 +1677,716 @@ qtog    lda qsel
         jmp qshow
 qsel    !byte 0
 
+; ------------------------------------------------------------------ CONFIG
+; Each game's settings: cfg_swb (the 2600's switches: bit 3 color, bit 6
+; left difficulty A, bit 7 right A; bits 0-1 set: RESET and SELECT up),
+; cfg_sw (1: player 1 on port 1, player 2 on port 2). The game gets them
+; with the "C26" tag; GAMES.IDX keeps the saved ones as text, a line a game:
+;   STRIKEZONEXMAS.C26 TV=COLOR LEFT=B RIGHT=B PORTS=2+1
+
+; cfgdef: game ig's defaults, from its header (TV=, DIFFICULTY=)
+cfgdef  lda #$0b
+        sta cdsw
+        lda #<k_tv
+        ldy #>k_tv
+        jsr field
+        bcs +
+        lda fbuf
+        cmp #2                   ; B(&W): no color
+        bne +
+        lda #$03
+        sta cdsw
++       lda #<k_diff
+        ldy #>k_diff
+        jsr field
+        bcs ++
+        lda fbuf
+        cmp #1                   ; A
+        bne +
+        lda cdsw
+        ora #$40
+        sta cdsw
++       lda fbuf+2
+        cmp #1
+        bne ++
+        lda cdsw
+        ora #$80
+        sta cdsw
+++      ldx ig
+        lda cdsw
+        sta cfg_swb,x
+        lda #0
+        sta cfg_sw,x
+        sta cfg_st,x
+        rts
+cdsw    !byte 0
+
+; the config screen: rows of settings, CRSR up/down picks, left/right
+; changes; F1 SAVE, F3 DEFAULTS, <- BACK
+cfgpage lda #0
+        sta csel
+cfshow  lda #<sc_config
+        ldy #>sc_config
+        jsr scrn
+        jsr lbstart              ; TITLE CONFIG
+        lda cur
+        jsr gameptr
+        lda tp
+        clc
+        adc #32
+        sta sp
+        lda tp+1
+        adc #0
+        sta sp+1
+        jsr cat
+        lda #<t_config
+        ldy #>t_config
+        jsr catstr
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #1
+        lda #WHITE
+        jsr sbar
+        lda #4                   ; settings: 4, or 5 with the right joystick
+        sta cnum
+        ldy #60
+        lda (tp),y
+        and #4
+        beq +
+        inc cnum
++
+cfredraw
+        lda #0
+        sta ci
+-       jsr cfrow
+        inc ci
+        lda ci
+        cmp cnum
+        bne -
+        jsr lbstart              ; SAVED / NOT SAVED YET
+        ldx cur
+        lda cfg_st,x
+        and #2
+        beq +
+        lda #<t_notsaved
+        ldy #>t_notsaved
+        jsr catstr
+        lda #WARN
+        bne ++
++       lda cfg_st,x
+        and #1
+        beq +
+        lda #<t_saved
+        ldy #>t_saved
+        jsr catstr
+        lda #LBLUE
+        bne ++
++       lda #<t_defaults
+        ldy #>t_defaults
+        jsr catstr
+        lda #LBLUE
+++      pha
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        pla
+        ldx #22
+        jsr sbar
+cfkey   jsr getkey
+        cmp #K_DOWN
+        bne +
+        lda csel
+        clc
+        adc #1
+        cmp cnum
+        bcs cfkey
+        sta csel
+        jmp cfredraw
++       cmp #K_UP
+        bne +
+        lda csel
+        beq cfkey
+        dec csel
+        jmp cfredraw
++       cmp #K_LEFT
+        beq cfchg
+        cmp #K_RIGHT
+        beq cfchg
+        cmp #K_RET
+        beq cfchg
+        cmp #K_F1
+        bne +
+        ldx cur                  ; save
+        lda #1
+        sta cfg_st,x
+        jsr idxwrite
+        bcs cfail2
+        jmp cfredraw
+cfail2  jmp cfail
++       cmp #K_F3
+        bne +
+        lda cur                  ; the game's own defaults (header)
+        sta ig
+        jsr gameptr
+        jsr readhdr
+        ldx cur
+        lda cfg_st,x
+        pha
+        jsr cfgdef
+        pla
+        ora #2
+        ldx cur
+        sta cfg_st,x
+        jmp cfredraw
++       cmp #K_BACK
+        beq +
+        cmp #K_F8
+        bne cfkey
++       jmp gamepage
+cfchg   ldx cur                  ; the setting picked: to its other value
+        lda csel
+        bne +
+        lda cfg_swb,x
+        eor #$08                 ; TV
+        sta cfg_swb,x
+        jmp cfmark
++       cmp #1
+        bne +
+        lda cfg_swb,x
+        eor #$40                 ; left difficulty
+        sta cfg_swb,x
+        jmp cfmark
++       cmp #2
+        bne +
+        lda cfg_swb,x
+        eor #$80                 ; right difficulty
+        sta cfg_swb,x
+        jmp cfmark
++       lda cfg_sw,x             ; either joystick: the ports swap
+        eor #1
+        sta cfg_sw,x
+cfmark  lda cfg_st,x
+        ora #2
+        sta cfg_st,x
+        jmp cfredraw
+cfail   jsr lbstart
+        lda #<t_nosave
+        ldy #>t_nosave
+        jsr catstr
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #22
+        lda #YELLOW
+        jsr sbar
+        jmp cfkey
+
+; cfrow: setting ci on row 5 + 2 * ci; the picked one reversed (SIDAmp)
+cfrow   jsr lbstart
+        lda #<t_1sp
+        ldy #>t_1sp
+        jsr catstr
+        lda ci                   ; its name
+        asl
+        tax
+        lda cnames,x
+        ldy cnames+1,x
+        jsr catstr
+-       lda lbn                  ; to column 18 of the 30
+        cmp #18
+        bcs +
+        lda #<t_1sp
+        ldy #>t_1sp
+        jsr catstr
+        jmp -
++       lda #<t_lt
+        ldy #>t_lt
+        jsr catstr
+        jsr cfval
+        jsr catstr
+        lda #<t_gt
+        ldy #>t_gt
+        jsr catstr
+-       lda lbn
+        cmp #30
+        bcs +
+        lda #<t_1sp
+        ldy #>t_1sp
+        jsr catstr
+        jmp -
++       lda ci
+        asl
+        clc
+        adc #5
+        sta crow
+        lda ci
+        cmp csel
+        bne +
+        lda #$80                 ; picked: black on white
+        sta prev
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx crow
+        ldy #5
+        lda #WHITE
+        jsr print
+        lda #0
+        sta prev
+        rts
++       lda #<lbuf               ; value light grey, name medium grey
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx crow
+        ldy #5
+        lda #LGREY
+        jsr print
+        ldx crow
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        clc
+        adc #$d4
+        sta dp+1
+        lda #MGREY
+        ldy #22
+-       sta (dp),y
+        dey
+        cpy #5
+        bcs -
+        rts
+cnames  !word t_tv, t_ldiff, t_rdiff, t_ljoy, t_rjoy
+; cfval: A/Y = the value of setting ci for this game
+cfval   ldx cur
+        lda ci
+        bne +
+        lda cfg_swb,x
+        and #$08
+        bne cvcolor
+        lda #<t_bw
+        ldy #>t_bw
+        rts
+cvcolor lda #<t_color
+        ldy #>t_color
+        rts
++       cmp #3
+        bcs cvjoy
+        tay
+        lda cfg_swb,x
+        and cvbit-1,y
+        bne +
+        lda #<t_b
+        ldy #>t_b
+        rts
++       lda #<t_a
+        ldy #>t_a
+        rts
+cvjoy   sec                      ; left: port 2, right: port 1 (swapped: the
+        sbc #3                   ; other way round)
+        eor cfg_sw,x
+        bne +
+        lda #<t_port2
+        ldy #>t_port2
+        rts
++       lda #<t_port1
+        ldy #>t_port1
+        rts
+cvbit   !byte $40, $80
+csel    !byte 0
+cnum    !byte 4
+ci      !byte 0
+crow    !byte 0
+
+; ------------------------------------------------------------------ GAMES.IDX
+; idxread: GAMES.IDX (if there) -> the saved configs; lines for games not
+; here are kept for writing it back
+idxread lda #0
+        sta idxkeep
+        sta kpn
+        sta kpn+1
+        lda #$02                 ; OPEN_FILE, read
+        jsr cmd2
+        lda #$01
+        jsr addch
+        lda #<n_idx
+        sta sp
+        lda #>n_idx
+        sta sp+1
+        jsr addstr
+        lda #<junk
+        sta dp
+        lda #>junk
+        sta dp+1
+        jsr udo
+        jsr uok
+        bcc +
+        rts
++       lda #$04                 ; READ_DATA, up to 2K
+        jsr cmd2
+        lda #0
+        jsr addch
+        lda #8
+        jsr addch
+        lda #<idxbuf
+        sta dp
+        lda #>idxbuf
+        sta dp+1
+        lda #0
+        sta cnt
+        sta cnt+1
+        jsr udo
+        jsr fclose
+        lda cnt                  ; the end: a 0
+        clc
+        adc #<idxbuf
+        sta dp
+        lda cnt+1
+        adc #>idxbuf
+        sta dp+1
+        ldy #0
+        tya
+        sta (dp),y
+        lda #<idxbuf
+        sta ip
+        lda #>idxbuf
+        sta ip+1
+irline  ldy #0                   ; a line: skip blanks and line ends
+        lda (ip),y
+        bne +
+        rts
++       cmp #33
+        bcs +
+        jsr ipinc
+        jmp irline
++       lda ip                   ; (its start, to keep it)
+        sta lstart
+        lda ip+1
+        sta lstart+1
+        lda #0                   ; the file name: which game?
+        sta ig
+irgame  lda ig
+        cmp ngames
+        bcs irnone
+        jsr gameptr
+        ldy #0
+-       lda (tp),y
+        beq ++
+        jsr upcase
+        sta tt
+        lda (ip),y
+        jsr upcase
+        cmp tt
+        bne +
+        iny
+        bne -
++       inc ig
+        jmp irgame
+++      lda (ip),y               ; all of the name: then a space
+        cmp #32
+        bne +
+        jmp irfound
++       inc ig
+        jmp irgame
+irnone  ldy #0                   ; not here: keep the line
+        ldx kpn
+-       lda (ip),y
+        beq +
+        cmp #$0a
+        beq +
+        cmp #$0d
+        beq +
+        cpx #250                 ; (255 bytes kept at most)
+        bcs ++
+        sta idxkeep,x
+        inx
+++      iny
+        bne -
++       lda #$0a
+        sta idxkeep,x
+        inx
+        lda #0
+        sta idxkeep,x
+        stx kpn
+        jmp irnext
+irfound tya                      ; the values: TV= LEFT= RIGHT= PORTS=
+        jsr ipadd
+        ldx ig
+        lda #$03
+        sta cfg_swb,x
+        lda #0
+        sta cfg_sw,x
+        lda #1
+        sta cfg_st,x
+-       ldy #0
+        lda (ip),y
+        beq irdone
+        cmp #$0a
+        beq irdone
+        cmp #$0d
+        beq irdone
+        jsr irkey
+        jsr ipinc
+        jmp -
+irdone  jmp irline
+irnext  ldy #0                   ; to the line's end
+-       lda (ip),y
+        beq +
+        cmp #$0a
+        beq +
+        jsr ipinc
+        jmp -
++       jmp irline
+; irkey: at ip a KEY=VALUE? (TV=C... color, LEFT=A, RIGHT=A, PORTS=1...)
+irkey   lda #<k_itv
+        ldy #>k_itv
+        jsr ipkey
+        bne +
+        cmp #"C"
+        bne ikx
+        ldx ig
+        lda cfg_swb,x
+        ora #$08
+        sta cfg_swb,x
+        rts
++       lda #<k_ileft
+        ldy #>k_ileft
+        jsr ipkey
+        bne +
+        cmp #"A"
+        bne ikx
+        ldx ig
+        lda cfg_swb,x
+        ora #$40
+        sta cfg_swb,x
+        rts
++       lda #<k_iright
+        ldy #>k_iright
+        jsr ipkey
+        bne +
+        cmp #"A"
+        bne ikx
+        ldx ig
+        lda cfg_swb,x
+        ora #$80
+        sta cfg_swb,x
+        rts
++       lda #<k_iports
+        ldy #>k_iports
+        jsr ipkey
+        bne ikx
+        cmp #"1"
+        bne ikx
+        ldx ig
+        lda #1
+        sta cfg_sw,x
+ikx     rts
+; ipkey: does the text at ip start with key A/Y (ASCII, ends "=")? Z set if
+; so, with A = the first letter of the value (upper case)
+ipkey   sta zm
+        sty zm+1
+        ldy #0
+-       lda (zm),y
+        sta tt
+        lda (ip),y
+        jsr upcase
+        cmp tt
+        bne +
+        iny
+        lda tt
+        cmp #"="
+        bne -
+        lda (ip),y
+        jsr upcase
+        ldx #0                   ; (Z set)
+        rts
++       ldx #1                   ; (Z clear)
+        rts
+upcase  cmp #"a"                 ; (ASCII)
+        bcc +
+        cmp #$7b
+        bcs +
+        and #$df
++       rts
+ipinc   lda #1
+ipadd   clc
+        adc ip
+        sta ip
+        bcc +
+        inc ip+1
++       rts
+ip      = zs                     ; (zero page, free outside unpacking)
+lstart  !word 0
+kpn     !word 0
+
+; idxwrite: GAMES.IDX again: a line for each saved game, then the kept
+; lines; carry set if it couldn't be written
+idxwrite
+        lda #$02                 ; OPEN_FILE: write, create, overwrite
+        jsr cmd2
+        lda #$0e
+        jsr addch
+        lda #<n_idx
+        sta sp
+        lda #>n_idx
+        sta sp+1
+        jsr addstr
+        lda #<junk
+        sta dp
+        lda #>junk
+        sta dp+1
+        jsr udo
+        jsr uok
+        bcc +
+        rts
++       lda #0
+        sta ig
+iwgame  lda ig
+        cmp ngames
+        bcc +
+        jmp iwkeep
++       tax
+        lda cfg_st,x
+        and #1
+        bne +
+        jmp iwnext
++
+        lda #$05                 ; WRITE_DATA: 2 bytes, then the line
+        jsr cmd2
+        lda #0
+        jsr addch
+        jsr addch
+        lda ig
+        jsr gameptr
+        jsr addnam
+        ldx ig
+        lda #<i_tvc               ; TV=COLOR / TV=B&W
+        ldy #>i_tvc
+        lda cfg_swb,x
+        and #$08
+        bne +
+        lda #<i_tvb
+        ldy #>i_tvb
+        jmp ++
++       lda #<i_tvc
+        ldy #>i_tvc
+++      jsr iwstr
+        ldx ig
+        lda #<i_la
+        ldy #>i_la
+        lda cfg_swb,x
+        and #$40
+        bne +
+        lda #<i_lb
+        ldy #>i_lb
+        jmp ++
++       lda #<i_la
+        ldy #>i_la
+++      jsr iwstr
+        ldx ig
+        lda cfg_swb,x
+        and #$80
+        bne +
+        lda #<i_rb
+        ldy #>i_rb
+        jmp ++
++       lda #<i_ra
+        ldy #>i_ra
+++      jsr iwstr
+        ldx ig
+        lda cfg_sw,x
+        bne +
+        lda #<i_p21
+        ldy #>i_p21
+        jmp ++
++       lda #<i_p12
+        ldy #>i_p12
+++      jsr iwstr
+        lda #$0a
+        jsr addch
+        jsr iwsend
+        bcs iwerr
+iwnext  inc ig
+        jmp iwgame
+iwkeep  lda #0                   ; the kept lines, up to 60 bytes a command
+        sta kx
+iwk1    ldx kx
+        lda idxkeep,x
+        beq iwkend
+        lda #$05
+        jsr cmd2
+        lda #0
+        jsr addch
+        jsr addch
+-       ldx kx
+        lda idxkeep,x
+        beq +
+        jsr addch
+        inc kx
+        lda cmdlen
+        cmp #64
+        bcc -
++       jsr iwsend
+        bcs iwerr
+        jmp iwk1
+iwkend  jsr fclose
+        clc
+        rts
+kx      !byte 0
+iwerr   jsr fclose
+        sec
+        rts
+iwstr   sta sp                   ; append the ASCII string A/Y
+        sty sp+1
+        jmp addstr
+iwsend  lda #<junk               ; send the command; carry set if not "00"
+        sta dp
+        lda #>junk
+        sta dp+1
+        jsr udo
+        lda stat                 ; (no status at all is fine too)
+        beq +
+        jmp uok
++       clc
+        rts
+
+n_idx   !text "GAMES.IDX", 0
+k_itv   !text "TV="
+k_ileft !text "LEFT="
+k_iright !text "RIGHT="
+k_iports !text "PORTS="
+i_tvc   !text " TV=COLOR", 0
+i_tvb   !text " TV=B&W", 0
+i_la    !text " LEFT=A", 0
+i_lb    !text " LEFT=B", 0
+i_ra    !text " RIGHT=A", 0
+i_rb    !text " RIGHT=B", 0
+i_p21   !text " PORTS=2+1", 0
+i_p12   !text " PORTS=1+2", 0
+t_config !scr " config", 0
+t_saved !scr "saved", 0
+t_notsaved !scr "not saved yet", 0
+t_defaults !scr "the game's own settings", 0
+t_nosave !scr "couldn't save games.idx", 0
+t_tv    !scr "tv", 0
+t_ldiff !scr "left difficulty", 0
+t_rdiff !scr "right difficulty", 0
+t_ljoy  !scr "left joystick", 0
+t_rjoy  !scr "right joystick", 0
+t_color !scr "color", 0
+t_bw    !scr "b&w", 0
+t_a     !scr "a", 0
+t_b     !scr "b", 0
+t_port1 !scr "port 1", 0
+t_port2 !scr "port 2", 0
+t_lt    !scr "< ", 0
+t_gt    !scr " >", 0
+
 ; ------------------------------------------------------------------ title card
 ; titlecard: the game's name in big letters (10 a line, by words), BY
 ; author, its region, players and speed, which port is whose, LOADING
@@ -1840,9 +2579,16 @@ tcline  ldx tli                  ; each line: centered, 4 columns a letter
         jmp ++
 +       lda #12                  ; (one: 15 from column 12)
 ++      sta tcol
+        ldx cur                  ; (ports swapped in CONFIG: 1 and 2)
+        lda cfg_sw,x
+        sta tt
         lda #<t_p1
         ldy #>t_p1
-        jsr tcport
+        ldx tt
+        beq +
+        lda #<t_p1s
+        ldy #>t_p1s
++       jsr tcport
         lda hdr+6
         and #4
         beq +
@@ -1852,7 +2598,11 @@ tcline  ldx tli                  ; each line: centered, 4 columns a letter
         sta tcol
         lda #<t_p2
         ldy #>t_p2
-        jsr tcport
+        ldx tt
+        beq ++
+        lda #<t_p2s
+        ldy #>t_p2s
+++      jsr tcport
 +       jsr lbstart
         lda #<t_load2
         ldy #>t_load2
@@ -1984,6 +2734,8 @@ t_1sp   !scr " ", 0
 t_full  !scr "full speed", 0
 t_p1    !scr "player 1", 0, "port 2", 0
 t_p2    !scr "player 2", 0, "port 1", 0
+t_p1s   !scr "player 1", 0, "port 1", 0
+t_p2s   !scr "player 2", 0, "port 2", 0
 t_load2 !scr "loading", 0
 
 ; ------------------------------------------------------------------ text

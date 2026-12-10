@@ -110,8 +110,14 @@ def main():
         clear(s, r, 12, 21)
         clear(s, r, 33, 38)
     C.fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'SHOTS'), ('F7', 'CONFIG')],
-            [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')], off=('F5', 'F7', '*'))
+            [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')], off=('F5', '*'))
     total += emit(f, 'sc_game', s)
+
+    # a game's CONFIG: its title bar, the settings and the status for the loader
+    s = C.game_config(g)
+    for r in [1, 22] + list(range(4, 17)):
+        clear(s, r)
+    total += emit(f, 'sc_config', s)
 
     # HOW TO: page 1 (keys) and the frame of the game's own pages
     kp = keys_page()

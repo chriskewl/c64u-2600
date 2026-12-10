@@ -125,6 +125,17 @@ class UCIMem(c64sim.C64Mem):
             return self.answer([bytes([a]) + n.encode('latin-1') for a, n in ents], '00,OK')
         if op == 0x02:                                   # OPEN_FILE
             p = self.host(self.cwd + [arg[1:].decode('latin-1')])
+            if arg[0] & 0x02:                            # for writing ($04/$08: create, overwrite)
+                if p is None and self.host(self.cwd):
+                    p0 = os.path.join(self.host(self.cwd), arg[1:].decode('latin-1'))
+                    if not arg[0] & 0x0c:
+                        return self.answer([], '62,FILE NOT FOUND')
+                    p = p0
+                if p is None or (os.path.exists(p) and not arg[0] & 0x08) or (not os.path.exists(p) and not arg[0] & 0x0c):
+                    return self.answer([], '63,FILE EXISTS' if p and os.path.exists(p) else '62,FILE NOT FOUND')
+                self.wfile = open(p, 'wb')
+                self.file = b''
+                return self.answer([], '00,OK')
             if p and os.path.isfile(p):
                 self.file = open(p, 'rb').read()
                 self.fpos = 0
@@ -137,9 +148,17 @@ class UCIMem(c64sim.C64Mem):
             d = self.file[self.fpos:self.fpos + n]
             self.fpos += len(d)
             return self.answer([d[i:i + 512] for i in range(0, len(d), 512)], '')
+        if op == 0x05:                                   # WRITE_DATA: 2 dummy bytes, then the data
+            if getattr(self, 'wfile', None) is None:
+                return self.answer([], '85,NO FILE OPEN')
+            self.wfile.write(arg[2:])
+            return self.answer([], '00,OK')
         if op == 0x03:                                   # CLOSE_FILE
             had = self.file is not None
             self.file = None
+            if getattr(self, 'wfile', None) is not None:
+                self.wfile.close()
+                self.wfile = None
             return self.answer([], '00,OK' if had else '84,NO FILE TO CLOSE')
         return self.answer([], '99,FUNCTION NOT IMPLEMENTED')
 

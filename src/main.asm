@@ -650,6 +650,11 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
 +       lda #$ff
         sta $dc00
         lda $dc00
+        ldx pswap                ; CONFIG: the joysticks the other way round
+        beq ++
+        ldx joy1
+        sta joy1
+        txa
 ++      sta joy
         and #$0f                 ; up/down/left/right -> SWCHA bits 4-7
         asl
@@ -682,7 +687,7 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         jsr f7key                ; C= F7 diagnostics, F8 back (no return)
         ldx #$ff
 +
-        lda #$0b
+        lda swbase               ; (CONFIG: TV, difficulties)
         cpx #$ff
         beq ++
         pha

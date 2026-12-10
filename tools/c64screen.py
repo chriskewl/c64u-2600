@@ -341,7 +341,7 @@ def holiday():
     for c in (sx - 1, sx, sx + 1):
         put_code(s, 13, c, 0x20, WHITE, WHITE)
     put_code(s, 13, sx, 0x51, BLACK, WHITE)
-    put_code(s, 12, sx - 2, 0x4D, BROWN); put_code(s, 12, sx + 2, 0x4E, BROWN)   # arms
+    put_code(s, 11, sx - 2, 0x4D, BROWN); put_code(s, 11, sx + 2, 0x4E, BROWN)   # arms
     # reindeer, facing the tree
     def p(r, c, code, fg, bg=None): put_code(s, r, c - 2, code, fg, bg)
     p(9, 9, 0x4D, MGREY); p(9, 10, 0x4E, MGREY)              # antlers: two beams from the
