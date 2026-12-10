@@ -522,7 +522,7 @@ def thanks():
     e = [('THE GAMES\' AUTHORS', 14, ['EVERY GAME IS THEIRS: SEE ITS PAGE']),
          ('GIDEON ZWEIJTZER', 3, ['THE ULTIMATE 64, THE C64U AND THE', 'COMMAND INTERFACE']),
          ('RUN STOP RESTORED', 13, ['THE .FPI PICTURE FORMAT']),
-         ('SIDAMP', 10, ['THE LOOK AND THE KEYS']),
+         ('SIDAMP', 10, ['THE LOOK AND FEEL OF THE MENUS']),
          ('ATARIAGE', 7, ['THE ATARI 2600 COMMUNITY'])]
     r = 3
     for name, c, lines in e:
