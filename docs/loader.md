@@ -227,7 +227,8 @@ Choosing a game (RETURN or F1 in the list) opens its page
 - Metadata: PUBLISHER, RELEASED, VERSION, GENRE, PLAYERS, CONTROLS, REGION,
   LICENSE; labels medium grey, values light grey, ---- when not known.
 - CONFIG box: this game's settings at a glance (they're changed with F7).
-- Status bar: how many screenshots there are.
+- Status bar: how many pictures the viewer has, game pictures and the
+  player's screenshots together (3 PICTURES), or NO PICTURES.
 - F1 PLAY (or RETURN), F3 HOW TO (the game's instructions; its first page
   lists the in-game keys: F1 RESET, F3 SELECT, F5 KEYBOARD, F7 SCREENSHOT,
   F8/← MENU; not C= F7 or the tuning keys), F5 SHOTS (view the screenshots full screen), F7 CONFIG (this game's own
