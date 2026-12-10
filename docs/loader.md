@@ -389,7 +389,8 @@ Game list:
 
 Game page:
 - F1 or RETURN: play; F3 HOW TO; F5 SHOTS; F7 CONFIG
-- *: favorite on/off (saves the game's config with it)
+- *: favorite on/off (saves the game's config with it); F4 does the same,
+  as a backup, but isn't shown
 - ← (or F8): back to the list
 
 In a game:
