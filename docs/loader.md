@@ -345,8 +345,9 @@ rasterizing at 8 pt, which put some block characters a row off.)
 
 ## Favorites
 
-On a game's page, * (or F4 FAV) makes it a favorite; pressing it again takes
-it off. A favorite shows a heart (PETSCII $53, light red) in the title bar
+* is the quick toggle everywhere: on a game's page (same as F4 FAV) and on
+the game list, where it marks or unmarks the game under the cursor without
+opening it. Pressing it again takes the heart off. A favorite shows a heart (PETSCII $53, light red) in the title bar
 on its page and in column 0 of the game list, reversed with the cursor bar.
 F4 FAVS on the list shows only the favorites; CONFIG's START ON can open
 on them. Kept in games/FAVORITES (one file name a line).
