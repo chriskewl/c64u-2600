@@ -227,12 +227,15 @@ def game_page(g):
     for i, (k, key) in enumerate(rows):
         s.put(6 + i, 4, k, MGREY)
         s.put(6 + i, 15, g.get(key, '----'), LGREY)
-    box(s, 15, 4, 4, 32)                                   # this game's config, at a glance
-    s.put(15, 6, ' CONFIG ', MGREY)
-    s.put(16, 6, 'TV COLOR', LGREY)
-    s.put(16, 18, 'DIFFICULTY B/B', LGREY)
-    s.put(17, 6, 'PORTS 2+1' if g['TWO'] else 'PORT 2', LGREY)
-    s.put(17, 23, 'FULL SPEED', LGREY)
+    box(s, 16, 0, 5, 40)                                   # as on the list: blank row, then the bar
+    s.put(16, 2, ' CONFIG ', MGREY)
+    for r, (k1, v1, k2, v2) in enumerate((
+            ('TV', 'COLOR', 'DIFFICULTY', 'B/B'),
+            ('JOYSTICKS' if g['TWO'] else 'JOYSTICK', 'PORT 2+1' if g['TWO'] else 'PORT 2', 'SPEED', 'FULL'))):
+        s.put(17 + r, 2, k1, MGREY)                         # setting: medium grey
+        s.put(17 + r, 12, v1, LGREY)                        # its value: light grey
+        s.put(17 + r, 22, k2, MGREY)
+        s.put(17 + r, 33, v2, LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'CONFIG')],
              [('F2', 'SHOTS'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')])
