@@ -3,10 +3,12 @@
 ; Text is shown on the C64 in 38 columns; ---- starts a new page.
 
 TITLE: Strike Zone Xmas
-VERSION: TODO
-AUTHOR: Edward Smith, Kevin Mosley (TODO: confirm for the Xmas edition)
-PUBLISHER: TODO
-RELEASED: TODO
+VERSION: Xmas (December 2023)
+AUTHOR: Edward Smith, Kevin Mosley
+; Xmas edition made by Kevin Mosley; posted by Edward Smith (easmith) on AtariAge:
+; https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
+PUBLISHER: Homebrew (AtariAge forums)
+RELEASED: 2023-12-08
 GENRE: Sports
 PLAYERS: 1-2
 REGION: PAL60
