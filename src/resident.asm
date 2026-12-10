@@ -539,3 +539,5 @@ f7t     !byte <OVL, >OVL, <OVLREU, >OVLREU, ^OVLREU, <(OVLEND - OVL), >(OVLEND -
         !byte <OVL, >OVL, <OVLREU, >OVLREU, ^OVLREU, <(OVLEND - OVL), >(OVLEND - OVL), $91
         !byte <f7img, >f7img, <F7REU, >F7REU, ^F7REU, <(f7end - f7img), >(f7end - f7img), $90
 }
+
+        !source "clock.asm"      ; rebase (render.asm's nextline)

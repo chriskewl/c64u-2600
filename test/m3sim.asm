@@ -14,6 +14,7 @@ OVLEND  = $3000
         * = $3000
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
+        !source "../../src/clock.asm"
         !source "../../src/interp.asm"
         !source "interp_tab.asm"
         !source "game.asm"

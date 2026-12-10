@@ -9,6 +9,7 @@ COLSTEP = 208
         * = $3000
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
+        !source "../../src/clock.asm"
         !source "game.asm"
 snd_write rts                    ; (no SID in the test image)
 frame_hook

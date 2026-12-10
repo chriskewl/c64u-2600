@@ -13,7 +13,9 @@ VSYNC, VBLANK, WSYNC, RSYNC, NUSIZ0, NUSIZ1, COLUP0, COLUP1, COLUPF, COLUBK, \
     HMP0, HMP1, HMM0, HMM1, HMBL, VDELP0, VDELP1, VDELBL, RESMP0, RESMP1, \
     HMOVE, HMCLR, CXCLR = range(45)
 
-DELAY = {PF0: 4, PF1: 4, PF2: 4, GRP0: 1, GRP1: 1, ENAM0: 1, ENAM1: 1,
+# GRP0/GRP1: 4 (as Stella: with 1, Strike Zone's missile hit a pin it
+# doesn't on a 2600, test/stellacmp.py seed 3)
+DELAY = {PF0: 4, PF1: 4, PF2: 4, GRP0: 4, GRP1: 4, ENAM0: 1, ENAM1: 1,
          ENABL: 1}
 COPIES = {0: [0], 1: [0, 16], 2: [0, 32], 3: [0, 16, 32], 4: [0, 64],
           5: [0], 6: [0, 32, 64], 7: [0]}
@@ -25,6 +27,7 @@ RESM_OFF = 4
 RESBL_OFF = 4
 HBLANK_POS_P = 3
 HBLANK_POS_MB = 2
+WIDE_LATE = 1           # a double/quad width player starts this much later
 
 
 class TIA:
@@ -59,8 +62,9 @@ class TIA:
             return False
         nus = r[NUSIZ0 + n] & 7
         w = PWIDTH.get(nus, 1)
+        late = WIDE_LATE if w > 1 else 0         # double/quad width: a pixel later
         for c in COPIES[nus]:
-            d = (x - self.posP[n] - c) % 160
+            d = (x - self.posP[n] - c - late) % 160
             if d < 8 * w:
                 bit = d // w
                 if r[REFP0 + n] & 8:

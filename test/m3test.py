@@ -10,6 +10,11 @@ import ref2600, tia, palette, scripts
 
 NF = int(sys.argv[1]); SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 script = scripts.make(SEED) if SEED else None
+if os.environ.get('SCRIPTJSON'):
+    import json
+    _plan = json.load(open(os.environ['SCRIPTJSON']))
+    script = lambda f: tuple(_plan[f]) if f < len(_plan) else tuple(_plan[-1])
+RAMDUMP = open(os.environ['RAMDUMP'], 'wb') if os.environ.get('RAMDUMP') else None
 L = {}
 for line in open(os.environ.get('M3LBL', 'm3.lbl')):
     m = re.match(r'\s*\.?(\w+)\s*=\s*\$([0-9a-fA-F]+)', line)
@@ -97,6 +102,8 @@ while j < NF:
             mem.ram[0x0b:0x0f] = tt.to_bytes(4, 'little')
             mem.ram[8] = v & 255; mem.ram[9] = v >> 8 & 255; mem.ram[10] = v >> 16 & 255
         j += 1
+        if RAMDUMP:                                   # the 2600's RAM at each frame start
+            RAMDUMP.write(bytes(mem.ram[0x80:0x100])); RAMDUMP.flush()
         if fstart is not None: cyc.append(cpu.processorCycles - fstart)
         fstart = cpu.processorCycles
         drawn = mem.ram[L['rskip']] == 0x80 or not os.environ.get('SKIPTEST')

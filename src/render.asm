@@ -220,22 +220,7 @@ nextline
         inc line+1
         bne +
         inc line+2
-        ; Keep the clock (line * 76 + pos, 32-bit) a straight count: at
-        ; 4M lines take 2M off the line counter and the timer start alike.
-        ; (Before, the 24-bit line counter ran over after 64035 frames,
-        ; about 18 minutes; a timer running across it then read as 2^32
-        ; cycles late and the game stopped drawing.)
-        lda line+2
-        cmp #$40
-        bcc +
-        sbc #$20                 ; (C = 1)
-        sta line+2
-        lda t0+2                 ; t0 -= $200000 * 76 = $09800000
-        sbc #$80
-        sta t0+2
-        lda t0+3
-        sbc #$09
-        sta t0+3
+        jsr rebase               ; (the clock: resident.asm)
 +       ldx nxs
         ldy nys
         rts
@@ -1262,6 +1247,11 @@ draw_p  stx nsav
         sta ccnt
         lda times3,y
         sta cidx
+        lda cw                   ; (a double or quad player: 1)
+        cmp #2
+        lda #0
+        rol
+        sta wadd
         lda RREG+REFP0_,x
         and #8
         sta kk2
@@ -1270,6 +1260,8 @@ dp_copy ldx nsav                 ; start = pos + copy offset
         ldy cidx
         clc
         adc copyoff,y
+        clc
+        adc wadd                 ; (a double or quad player: a pixel later)
         jsr mod160
         sta cpos
         lda #0
@@ -1403,6 +1395,9 @@ ncopies !byte 1, 2, 2, 3, 2, 1, 3, 1
 mcopies !byte 1, 2, 2, 3, 2, 1, 3, 1
 times3  !byte 0, 3, 6, 9, 12, 15, 18, 21
 widths  !byte 1, 2, 4, 8
+; The TIA starts a double- or quad-width player (NUSIZ 5, 7) one pixel
+; later than a normal one (as Stella; Strike Zone's pins depend on it).
+wadd    !byte 0
 bitl    !byte $80, $40, $20, $10, $08, $04, $02, $01
 bitr    !byte $01, $02, $04, $08, $10, $20, $40, $80
 copyoff !byte 0, 0, 0
@@ -1571,7 +1566,7 @@ mul3
         !byte (.i * 3) & 255
 }
 delay   !byte 0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4       ; PF0-PF2: 4
-        !byte 0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1       ; GRP0 GRP1 ENAM0 ENAM1 ENABL: 1
+        !byte 0,0,0,0,0,0,0,0,0,0,0,4,4,1,1,1       ; GRP0 GRP1: 4 (as Stella); ENAM0 ENAM1 ENABL: 1
         !fill 32, 0
 
 zon     !byte 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
