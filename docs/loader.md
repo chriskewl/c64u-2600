@@ -322,7 +322,7 @@ Same look as a game's config (docs/mockups/loader-config.png), in groups:
 - NEW GAMES START WITH: PLAYER 1 (PORT 2 / PORT 1), SPEED (FULL /
   ORIGINAL). A game's own config starts from these until it's saved.
 - PLAYING: TITLE CARD (ON / OFF): the game's name for a second before it
-  starts.
+  starts. RANDOM GAME (SHOW PAGE / PLAY NOW): what F3 RANDOM does.
 
 F1 SAVE (to a SETTINGS file next to the loader, with DOS_CMD_SAVE_REU),
 F3 DEFAULTS, F8 or ← BACK; NOT SAVED YET in the status bar until saved.
@@ -405,3 +405,11 @@ text takes room in C64 memory while a game or the list runs.
 Pages: 0 game list keys, 1 game page keys, 2 in-game keys (also every HOW
 TO's page 1), 3 setup check text. A game's own INSTRUCTIONS stay in its .c26.
 Keys are right-justified against the words, as in sidamp-cbm's help.
+
+## F3 RANDOM
+
+Picks a game at random (from the list being shown: all games, or only the
+favorites) and, as CONFIG's RANDOM GAME says:
+- SHOW PAGE (default): opens that game's page, ready for F1 PLAY; F3 again
+  there is still HOW TO, ← goes back to the list with the cursor on it.
+- PLAY NOW: goes straight to its title card and starts it.

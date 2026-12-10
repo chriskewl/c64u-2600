@@ -347,7 +347,7 @@ def loader_config(sel=0, unsaved=False):
     sbar(s, 1, [('CONFIG', 'TITLE')])
     groups = [('LIST', [('START ON', 'ALL GAMES'), ('SORT BY', 'TITLE'), ('SHOW', 'ALL REGIONS')]),
               ('NEW GAMES START WITH', [('PLAYER 1', 'PORT 2'), ('SPEED', 'FULL')]),
-              ('PLAYING', [('TITLE CARD', 'ON')])]
+              ('PLAYING', [('TITLE CARD', 'ON'), ('RANDOM GAME', 'SHOW PAGE')])]
     r, i = 3, 0
     for head, items in groups:
         s.put(r, 3, head, WHITE)
@@ -363,7 +363,7 @@ def loader_config(sel=0, unsaved=False):
             r += 1
             i += 1
         r += 1
-    s.center(19, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
+    s.center(20, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
     sbar(s, 22, [('NOT SAVED YET', 'WARN')] if unsaved else [('SAVED', 'INFO')])
     fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('F8', 'BACK')],
              [('', ''), ('', ''), ('', ''), ('', '')])
