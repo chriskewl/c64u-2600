@@ -17,12 +17,24 @@ LICENSE: TODO (who allows its use, and how)
 SCREENSHOT: TODO (2600 frame numbers to capture, e.g. 20 400)
 
 INSTRUCTIONS:
-Slide the blocks in the left field to
-match the pattern in the right field.
-Jump from block to block, as long as
-they're next to each other.
+#GOAL
+Slide the blocks in the left field
+until they match the pattern in the
+right field.
 
-Fruit on a block gives extra points,
-but watch out for the monsters.
+#MOVING
+Jump from block to block with the
+joystick. You can only land on a block
+next to the one you're standing on,
+and only that block can be slid.
 ----
-TODO: the rest of the instructions.
+#FRUIT AND MONSTERS
+Land on a block with fruit for extra
+points.
+
+Monsters chase you and push blocks
+around to undo your work.
+
+Fire throws away a block that's about
+to hit you. You only get a few of
+these, and your score earns them.

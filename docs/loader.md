@@ -272,3 +272,15 @@ SIDAmp bar on the last row names it and counts (2 OF 4).
   word dark grey, as SIDAmp does) and does nothing.
 
 Mockup pictures come from the 2600 reference model (tools/mockshot.py).
+
+## HOW TO (F3 on the game page)
+
+Laid out like SIDAmp's help pages (docs/mockups/loader-howto-*.png): title
+bar HOW TO: GAME, text in light grey with white headings (# lines in
+game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, ← BACK.
+
+- Page 1 is the loader's own: the in-game keys (F keys reversed cyan, other
+  keys yellow, as SIDAmp).
+- Then the game's INSTRUCTIONS from game.txt, written in our own words from
+  the game's manual; ---- starts a page; at most 16 lines of 38 columns.
+- No INSTRUCTIONS: F3 HOW TO still shows the keys page.

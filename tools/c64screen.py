@@ -129,7 +129,7 @@ def box(s, top, left, height, width, color=MGREY):
         put_code(s, r, right, 0x5D, color)
 
 
-ROLE = {'TITLE': WHITE, 'ALERT': YELLOW, 'INFO': 14, 'WARN': 10}
+ROLE = {'TITLE': WHITE, 'ALERT': YELLOW, 'INFO': 14, 'WARN': 10, 'PLAIN': LGREY}
 
 
 def sbar(s, row, items):
@@ -291,6 +291,51 @@ def shot_view(pic, items):
     return s
 
 
+KEYS_PAGE = [('#IN-GAME KEYS', None), ('F1', 'GAME RESET'), ('F3', 'GAME SELECT'),
+             ('F5', 'JOYSTICK / KEYBOARD'), ('W A S D', 'MOVE (KEYBOARD)'), ('SPACE', 'FIRE (KEYBOARD)'),
+             None, ('F7', 'SAVE A SCREENSHOT'), ('C= F7', 'DIAGNOSTICS'), ('←', 'BACK TO THE MENU')]
+
+
+def how_to_pages(path):
+    """the INSTRUCTIONS pages of a game.txt, after the loader's own keys page"""
+    t = open(path).read()
+    t = t[t.index('INSTRUCTIONS:') + len('INSTRUCTIONS:'):].strip('\n')
+    return [KEYS_PAGE] + [p.strip('\n').split('\n') for p in t.split('----')]
+
+
+def how_to(g, pages, n):
+    """F3 on the game page, laid out like SIDAmp's help pages: F keys reversed
+    cyan, other keys yellow, words light grey, headings white"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('HOW TO: ' + g['TITLE'], 'TITLE')])
+    for i, line in enumerate(pages[n]):
+        r = 3 + i
+        if line is None:
+            continue
+        if isinstance(line, tuple):                       # keys page
+            k, v = line
+            if v is None:
+                s.put(r, 1, k[1:], WHITE)
+            elif k.startswith('F') and len(k) <= 3:
+                s.put(r, 2, k, BLACK, CYAN)
+            elif k == '←':
+                s.put(r, 2, '←', BLACK, CYAN)
+            else:
+                s.put(r, 2, k, YELLOW)
+            if v:
+                s.put(r, 13, v, LGREY)
+        elif line.startswith('#'):
+            s.put(r, 1, line[1:], WHITE)
+        else:
+            s.put(r, 1, line, LGREY)
+    sbar(s, 22, [(f'PAGE {n + 1}/{len(pages)}', 'PLAIN')])
+    s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
+    s.put(24, 15, '-', BLACK, CYAN); s.put(24, 17, 'PREV PAGE', LGREY)
+    s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
+    return s
+
+
 QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
       'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK',
       'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False, 'SHOTS': 3}
@@ -312,6 +357,11 @@ if __name__ == '__main__':
     game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
+    here = os.path.dirname(os.path.abspath(__file__))
+    for g, name in ((QB, 'qb'), (SZ, 'sz')):
+        pages = how_to_pages(os.path.join(here, '..', 'games', name, 'game.txt'))
+        for n in range(len(pages)):
+            how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
         shots = sys.argv[3].split(',')
         shot_view(shots[0], [('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')]).render(
