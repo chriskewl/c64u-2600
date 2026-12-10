@@ -306,10 +306,13 @@ def game_page(g):
         s.put(17 + r, 12, v1, LGREY)                        # its value: light grey
         s.put(17 + r, 22, k2, MGREY)
         s.put(17 + r, 33, v2, LGREY)
-    sbar(s, 22, [(g['STATUS'], 'INFO')])
+    needs = g.get('NEEDS')                          # made for a newer loader: can't start
+    sbar(s, 22, [(f'REQUIRES C64U 2600 V{needs} OR ABOVE', 'ALERT')] if needs else [(g['STATUS'], 'INFO')])
+    off = [] if g['SHOTS'] else ['F5']
+    if needs:
+        off += ['F1', 'F7']
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'SHOTS'), ('F7', 'CONFIG')],
-             [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')],
-          off=() if g['SHOTS'] else ('F5',))
+             [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')], off=tuple(off))
     return s
 
 
@@ -660,6 +663,7 @@ if __name__ == '__main__':
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
     game_page(QB).render(font, os.path.join(out, 'loader-game-qb.png'))
     game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
+    game_page(dict(QB, NEEDS='8.0')).render(font, os.path.join(out, 'loader-game-newer.png'))
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
     loader_config(1, True).render(font, os.path.join(out, 'loader-config.png'))

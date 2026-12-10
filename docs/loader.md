@@ -13,7 +13,7 @@ Ultimates don't have it). Main setup: a folder on the SD card or USB stick:
     (any folder)/
         loader.prg
         loader.cfg      turbo registers, REU (16 MB), command interface
-        games/          the .c26 files, GAMES.IDX, FAVORITES, GAMESET
+        games/          the .c26 files and GAMES.IDX
         shots/          screenshots (.fpi)
 
 Files are read and written through the C64U's command interface ("Ultimate
@@ -27,9 +27,7 @@ images; it would use the ordinary (slower) disk routines.
 |---|---|
 | `loader.prg` | the menu and the engine (the one you run) |
 | `loader.cfg` | C64U settings applied when it starts |
-| `games/GAMES.IDX` | the game list for the menu: file name, title, author, year, region, players, genre. Written by the converter, so the menu doesn't open every game file to build its list |
-| `games/FAVORITES` | favorite games, written by the menu |
-| `games/GAMESET` | per-game saved settings (Configure Game) |
+| `games/GAMES.IDX` | written by the loader: one entry per game (file name, size and date; title, author, year, region, players, genre; the favorite heart; its saved config). Read at start-up so the list doesn't open every game; new or changed .c26 files are read and added, missing ones dropped (also on F2 DISK). Deleted, it's rebuilt from the games, losing only hearts and configs |
 | `games/QB.C26`, ... | one file per game |
 
 `.c26` (Commodore 2600) is the game file type.
@@ -50,12 +48,14 @@ loader must unscramble a game to play it.
 
 Made by the converter from a ROM and its `games/NAME` folder:
 
-1. **Header:** file type and format version, then where each part starts.
+1. **Header:** the C26 marker, the format version, the loader version it
+   needs (see Versions), then where each part starts.
 2. **Metadata:** the `game.txt` fields, plus INSTRUCTIONS as C64 screen
    codes, already wrapped to 38 columns and split into pages.
-3. **Screenshots:** .fpi pictures (see Screenshots below), packed. Either
-   taken on the C64U with F7 while playing, or captured by the converter at
-   the frame numbers listed in SCREENSHOT.
+3. **Game pictures:** stored at the 2600's size (160 x 192 colors, packed,
+   far smaller than a 48 KB .fpi), captured by the converter at the frames
+   listed in SCREENSHOT. The player's F7 screenshots are full .fpi files in
+   shots/, never in the .c26.
 4. **The game:** converted code assembled against the engine's fixed
    addresses, the ROM image, packed bank data for the REU, and settings
    (top line, frame rate, palette).
@@ -123,7 +123,7 @@ CONFIGURE GAME, INSTRUCTIONS, SCREENSHOTS. ← goes back.
 - TV (color/BW);
 - picture position.
 
-Ends with SAVE or BACK. Saved settings go to `GAMESET`.
+Ends with SAVE or BACK. Saved settings go to the game's entry in `GAMES.IDX`.
 
 **In a game:**
 - ← pauses and asks EXIT TO MENU? Y/N.
@@ -369,9 +369,8 @@ START ON can open on it.
 
 Making a game a favorite also saves its config (the game's current
 settings, even if never saved with F1), so a favorite always starts the way
-it was set up when it was hearted. Each line of games/FAVORITES is the game's
-file name and its settings; taking the heart off removes the line but keeps
-any config saved with F1.
+it was set up when it was hearted. Hearts and configs are kept in each
+game's GAMES.IDX entry; taking the heart off keeps any config saved with F1.
 
 Details box: when title + BY + author won't fit on one line, the author
 moves to line 2 and year, region, players and genre share line 3.
@@ -467,3 +466,17 @@ Back is always shown as ← BACK (the back arrow left of the 1, as SIDAmp);
 F8 still works as back on those screens but isn't printed there.
 
 The game page has no F6 ABOUT: ABOUT, HELP and QUIT are on the main list only.
+
+## Versions
+
+Each .c26 says which loader version it needs: the loader version it was
+converted for (e.g. 2.0). A loader runs every game that needs its own
+version or older. A game that needs a newer one shows on its page as
+REQUIRES C64U 2600 V8.0 OR ABOVE (ALERT, docs/mockups/loader-game-newer.png),
+with F1 PLAY and F7 CONFIG greyed out; HOW TO, the pictures and favorites
+still work.
+
+How old games keep working on new loaders: the games reach the engine only
+through a table of entry points at a fixed address (like the KERNAL's $FFD2).
+A new loader version may change anything behind the table, and only adds
+entries at its end, never moving or removing one.
