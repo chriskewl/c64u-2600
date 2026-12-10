@@ -4,11 +4,11 @@
         !to "m3.bin", plain
         !initmem 0
 IMG     = $8000
-COLSTEP = 208
+COLSTEP = 256
 BANKED  = 1
 REUTMP  = 0
-OVL     = $c100              ; converted screen bank (as in main.asm)
-OVLEND  = $d000
+OVL     = $2100              ; converted screen bank (as in main.asm)
+OVLEND  = $3000
         * = $1000
         !binary "bank0.rom"
         * = $3000
