@@ -392,3 +392,16 @@ In a game:
 Same layout as HOW TO (docs/mockups/loader-help-*.png), titled HELP:
 page 1 the game list's keys (with * for favorites), page 2 the game page's,
 page 3 the in-game keys page that every HOW TO starts with.
+
+## One help object (as sidamp-cbm)
+
+All help text lives in one HELP.OBJ, built by a tools/build_help.py like
+sidamp-cbm's: each page is a title, then items (row, column, color, length,
+screen codes), ending with 255, plus an index of page addresses. At start-up
+it goes into the REU; a screen that needs help (F5 HELP, page 1 of every
+HOW TO, the setup check) copies just its page in and draws it, so no help
+text takes room in C64 memory while a game or the list runs.
+
+Pages: 0 game list keys, 1 game page keys, 2 in-game keys (also every HOW
+TO's page 1), 3 setup check text. A game's own INSTRUCTIONS stay in its .c26.
+Keys are right-justified against the words, as in sidamp-cbm's help.

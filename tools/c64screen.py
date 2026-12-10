@@ -471,8 +471,8 @@ def how_to(g, pages, n, title=None):
                 for j, part in enumerate((v[:13].strip(), v[13:].strip())):
                     s.put(r, 13 + 13 * j, part, MGREY if not k else YELLOW)
                 continue
-            else:                                         # keys: F keys and ← reversed cyan, others yellow
-                c = 2
+            else:                                         # keys: F keys and ← reversed cyan, others yellow,
+                c = 12 - len(k)                           # right-justified against the words (as SIDAmp)
                 for tok in k.split(' '):
                     if (tok.startswith('F') and len(tok) == 2) or tok == '←':
                         s.put(r, c, tok, BLACK, CYAN)
