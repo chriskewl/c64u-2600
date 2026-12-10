@@ -231,7 +231,7 @@ def game_page(g):
     s.put(15, 6, ' CONFIG ', MGREY)
     s.put(16, 6, 'TV COLOR', LGREY)
     s.put(16, 18, 'DIFFICULTY B/B', LGREY)
-    s.put(17, 6, 'JOYSTICK PORT 2', LGREY)
+    s.put(17, 6, 'PORTS 2+1' if g['TWO'] else 'PORT 2', LGREY)
     s.put(17, 23, 'FULL SPEED', LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'CONFIG')],
@@ -245,7 +245,10 @@ def game_config(g, unsaved=False):
     header(s)
     sbar(s, 1, [(g['TITLE'] + ' CONFIG', 'TITLE')])
     items = [('TV', 'COLOR'), ('LEFT DIFFICULTY', 'B'), ('RIGHT DIFFICULTY', 'B'),
-             ('JOYSTICK PORT', '2'), ('CONTROLLER', 'JOYSTICK'), ('SPEED', 'FULL')]
+             ('LEFT JOYSTICK', 'PORT 2')]
+    if g['TWO']:                                           # 2600's right controller
+        items.append(('RIGHT JOYSTICK', 'PORT 1'))
+    items.append(('SPEED', 'FULL'))
     for i, (k, v) in enumerate(items):
         line = ' ' + (k + ' ' * 17)[:17] + '< ' + v + ' >'
         line = (line + ' ' * 30)[:30]
@@ -258,18 +261,18 @@ def game_config(g, unsaved=False):
     if unsaved:
         sbar(s, 22, [('NOT SAVED YET', 'WARN')])
     else:
-        sbar(s, 22, [])
+        sbar(s, 22, [('SAVED', 'INFO')])
     fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('', '')],
              [('', ''), ('', ''), ('', ''), ('F8', 'BACK')])
     return s
 
 
 QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
-      'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK PORT 2',
-      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS'}
+      'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK',
+      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False}
 SZ = {'TITLE': 'STRIKE ZONE XMAS', 'AUTHOR': 'AUTHOR TBD', 'PUBLISHER': '----', 'RELEASED': '----',
-      'VERSION': '----', 'GENRE': 'SPORTS / BOWLING', 'PLAYERS': '1-4', 'CONTROLS': 'JOYSTICK PORT 2',
-      'REGION': 'PAL60', 'LICENSE': 'FREE TO SHARE', 'TV': 'COLOR', 'STATUS': 'NO SCREENSHOTS YET'}
+      'VERSION': '----', 'GENRE': 'SPORTS / BOWLING', 'PLAYERS': '1-4', 'CONTROLS': '2 JOYSTICKS',
+      'REGION': 'PAL60', 'LICENSE': 'FREE TO SHARE', 'TV': 'COLOR', 'STATUS': 'NO SCREENSHOTS YET', 'TWO': True}
 
 
 if __name__ == '__main__':
@@ -284,6 +287,7 @@ if __name__ == '__main__':
     game_page(QB).render(font, os.path.join(out, 'loader-game-qb.png'))
     game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
+    game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
     needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)
