@@ -308,7 +308,7 @@ def game_page(g):
         s.put(17 + r, 33, v2, LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'SHOTS'), ('F7', 'CONFIG')],
-             [('', ''), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')],
+             [('', ''), ('F4', 'FAV'), ('F6', 'ABOUT'), ('←', 'BACK')],
           off=() if g['SHOTS'] else ('F5',))
     return s
 
@@ -337,7 +337,7 @@ def game_config(g, unsaved=False):
         sbar(s, 22, [('NOT SAVED YET', 'WARN')])
     else:
         sbar(s, 22, [('SAVED', 'INFO')])
-    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('F8', 'BACK')],   # one row: only 3 keys
+    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('←', 'BACK')],   # one row: only 3 keys
              [('', ''), ('', ''), ('', ''), ('', '')])
     return s
 
@@ -394,7 +394,7 @@ def loader_config(sel=0, unsaved=False):
         r += 1
     s.center(20, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
     sbar(s, 22, [('NOT SAVED YET', 'WARN')] if unsaved else [('SAVED', 'INFO')])
-    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('F8', 'BACK')],
+    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('←', 'BACK')],
              [('', ''), ('', ''), ('', ''), ('', '')])
     return s
 

@@ -458,3 +458,6 @@ about two seconds (docs/mockups/loader-ingame-*.png): the file name in
 yellow when saved (STRIKEZONEXMAS1.FPI); NOT SAVED: CARD FULL or CARD
 WRITE-PROTECTED (or the Ultimate's own reason, cut to 20) in light red.
 The game pauses only for the save itself.
+
+Back is always shown as ← BACK (the back arrow left of the 1, as SIDAmp);
+F8 still works as back on those screens but isn't printed there.
