@@ -226,7 +226,8 @@ Choosing a game (RETURN or F1 in the list) opens its page
 - CONFIG box: this game's settings at a glance (they're changed with F7).
 - Status bar: how many screenshots there are.
 - F1 PLAY (or RETURN), F3 HOW TO (the game's instructions; its first page
-  lists the in-game keys: F1 RESET, F3 SELECT, F7 SCREENSHOT, ← MENU), F5 SHOTS (view the screenshots full screen), F7 CONFIG (this game's own
+  lists the in-game keys: F1 RESET, F3 SELECT, F5 KEYBOARD, F7 SCREENSHOT,
+  F8/← MENU; not C= F7 or the tuning keys), F5 SHOTS (view the screenshots full screen), F7 CONFIG (this game's own
   settings, saved per game); F4 FAV, F6 ABOUT, F8 BACK (or ←). F2 is
   unused. HELP and QUIT are on the main list only.
 
@@ -307,7 +308,7 @@ In a game, F8 or ← goes back to the menu (both listed on the keys page).
 
 The engine's tuning keys move behind the Commodore key so they can't be hit
 by accident: C= + 1 / C= + 2 (display mode), C= + + / C= + - (timing
-offset), next to C= + F7 (diagnostics). They aren't on the HOW TO keys page;
+offset), next to C= + F7 (diagnostics). Neither they nor C= + F7 are on the HOW TO keys page;
 the diagnostics screen and the README list them. None of them can be made by
 keyboard ghosting from the two players' keys (checked with tools/kbghost.py).
 Engine work: require C= (row 7, bit 5) for these.

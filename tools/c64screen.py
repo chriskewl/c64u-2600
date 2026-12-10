@@ -292,7 +292,7 @@ def shot_view(pic, items):
 
 
 KEYS_PAGE = [('#IN-GAME KEYS', None), ('F1', 'GAME RESET'), ('F3', 'GAME SELECT'),
-             ('F5', 'JOYSTICKS / KEYBOARD'), ('F7', 'SAVE A SCREENSHOT'), ('C= F7', 'DIAGNOSTICS'),
+             ('F5', 'JOYSTICKS / KEYBOARD'), ('F7', 'SAVE A SCREENSHOT'),
              ('F8 ←', 'BACK TO THE MENU'), None,
              ('#KEYBOARD (TOGGLE WITH F5)', None), ('', 'PLAYER 1     PLAYER 2'),
              ('MOVE', 'W A S D      O K L ;'), ('FIRE', 'SPACE        RIGHT SHIFT')]
