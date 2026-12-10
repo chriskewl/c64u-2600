@@ -223,10 +223,22 @@ Choosing a game (RETURN or F1 in the list) opens its page
 - Title bar: the game's title. Under it, BY AUTHOR in white.
 - Metadata: PUBLISHER, RELEASED, VERSION, GENRE, PLAYERS, CONTROLS, REGION,
   LICENSE; labels medium grey, values light grey, ---- when not known.
-- CONSOLE SWITCHES box: TV (COLOR / B&W), LEFT DIFFICULTY and RIGHT
-  DIFFICULTY (A / B). Cursor up/down picks one, left/right changes it; the
-  game starts with these, and they're remembered per game.
+- CONFIG box: this game's settings at a glance (they're changed with F7).
 - Status bar: how many screenshots there are.
 - F1 PLAY (or RETURN), F3 HOW TO (instructions), F5 HELP, F7 CONFIG (this
   game's own settings, saved per game); F2 SHOTS (view the screenshots full
   screen), F4 FAV, F6 ABOUT, F8 BACK (or ←). Only the main list has QUIT.
+
+## Game config (F7 on the game page)
+
+Per-game settings, saved per game (docs/mockups/loader-game-config.png),
+SIDAmp config style: cursor up/down picks, left/right changes.
+
+- TV: COLOR / B&W (the 2600 switch)
+- LEFT DIFFICULTY, RIGHT DIFFICULTY: A / B
+- JOYSTICK PORT: 1 / 2
+- CONTROLLER: JOYSTICK / PADDLES (only for games that use paddles)
+- SPEED: FULL / ORIGINAL
+
+F1 SAVE, F3 DEFAULTS (the game's own defaults from its metadata), F8 or ←
+BACK. Unsaved changes show NOT SAVED YET in the status bar (SIDAmp's WARN).

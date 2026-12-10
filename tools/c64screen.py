@@ -225,21 +225,42 @@ def game_page(g):
             ('GENRE', 'GENRE'), ('PLAYERS', 'PLAYERS'), ('CONTROLS', 'CONTROLS'),
             ('REGION', 'REGION'), ('LICENSE', 'LICENSE')]
     for i, (k, key) in enumerate(rows):
-        s.put(5 + i, 4, k, MGREY)
-        s.put(5 + i, 15, g.get(key, '----'), LGREY)
-    box(s, 14, 4, 5, 32)
-    s.put(14, 6, ' CONSOLE SWITCHES ', MGREY)
-    sw = [('TV', g['TV']), ('LEFT DIFFICULTY', 'B'), ('RIGHT DIFFICULTY', 'B')]
-    for i, (k, v) in enumerate(sw):
-        line = ' ' + k + ' ' * (25 - len(k) - len(v)) + '< ' + v + ' > '
-        if i == 0:
-            s.put(15 + i, 5, line[:30], BLACK, WHITE)      # SIDAmp cursor
-        else:
-            s.put(15 + i, 5, line[:30], LGREY)
-    s.center(19, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
+        s.put(6 + i, 4, k, MGREY)
+        s.put(6 + i, 15, g.get(key, '----'), LGREY)
+    box(s, 15, 4, 4, 32)                                   # this game's config, at a glance
+    s.put(15, 6, ' CONFIG ', MGREY)
+    s.put(16, 6, 'TV COLOR', LGREY)
+    s.put(16, 18, 'DIFFICULTY B/B', LGREY)
+    s.put(17, 6, 'JOYSTICK PORT 2', LGREY)
+    s.put(17, 23, 'FULL SPEED', LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'CONFIG')],
              [('F2', 'SHOTS'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')])
+    return s
+
+
+def game_config(g, unsaved=False):
+    """F7 on the game page: this game's own settings (SIDAmp config style)"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [(g['TITLE'] + ' CONFIG', 'TITLE')])
+    items = [('TV', 'COLOR'), ('LEFT DIFFICULTY', 'B'), ('RIGHT DIFFICULTY', 'B'),
+             ('JOYSTICK PORT', '2'), ('CONTROLLER', 'JOYSTICK'), ('SPEED', 'FULL')]
+    for i, (k, v) in enumerate(items):
+        line = ' ' + (k + ' ' * 17)[:17] + '< ' + v + ' >'
+        line = (line + ' ' * 30)[:30]
+        if i == 1:
+            s.put(5 + i * 2, 5, line, BLACK, WHITE)          # SIDAmp cursor
+        else:
+            s.put(5 + i * 2, 5, line, LGREY)
+    s.center(18, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
+    s.center(19, 'SAVED FOR THIS GAME ONLY', DGREY)
+    if unsaved:
+        sbar(s, 22, [('NOT SAVED YET', 'WARN')])
+    else:
+        sbar(s, 22, [])
+    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('', '')],
+             [('', ''), ('', ''), ('', ''), ('F8', 'BACK')])
     return s
 
 
@@ -262,6 +283,7 @@ if __name__ == '__main__':
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
     game_page(QB).render(font, os.path.join(out, 'loader-game-qb.png'))
     game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
+    game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
     needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)
