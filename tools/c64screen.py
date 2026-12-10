@@ -264,13 +264,13 @@ def game_config(g, unsaved=False):
         items.append(('RIGHT JOYSTICK', 'PORT 1'))
     items.append(('SPEED', 'FULL'))
     for i, (k, v) in enumerate(items):
-        line = ' ' + (k + ':' + ' ' * 18)[:18] + '< ' + v + ' >'
-        line = (line + ' ' * 31)[:31]
+        line = ' ' + (k + ' ' * 17)[:17] + '< ' + v + ' >'
+        line = (line + ' ' * 30)[:30]
         if i == 1:
             s.put(5 + i * 2, 5, line, BLACK, WHITE)          # SIDAmp cursor
         else:
-            s.put(5 + i * 2, 5, line[:19], MGREY)            # setting: medium grey
-            s.put(5 + i * 2, 24, line[19:], LGREY)           # value: light grey
+            s.put(5 + i * 2, 5, line[:18], MGREY)            # setting: medium grey
+            s.put(5 + i * 2, 23, line[18:], LGREY)           # value: light grey
     s.center(18, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
     s.center(19, 'SAVED FOR THIS GAME ONLY', DGREY)
     if unsaved:
@@ -306,7 +306,7 @@ def loader_config(sel=0, unsaved=False):
         s.put(r, 3, head, WHITE)
         r += 1
         for k, v in items:
-            line = ' ' + (k + ':' + ' ' * 16)[:16] + '< ' + v + ' >'
+            line = ' ' + (k + ' ' * 16)[:16] + '< ' + v + ' >'
             line = (line + ' ' * 34)[:34]
             if i == sel:
                 s.put(r, 3, line, BLACK, WHITE)              # SIDAmp cursor
