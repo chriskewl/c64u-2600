@@ -492,6 +492,9 @@ entries at its end, never moving or removing one.
   U64 that its turbo setting takes the same value.
 - First release packages Strike Zone Xmas only, as v0.1 (the holiday
   preview).
+- The game list rows show the title only for v0.1 (the year and region are
+  in the details box under the list). For the full release, revisit what
+  goes at the right end of each row.
 - Releases ship the loader only. The standalone game .prg files (build.sh's
   out/NAME.prg) are for testing and are never in a public zip.
 

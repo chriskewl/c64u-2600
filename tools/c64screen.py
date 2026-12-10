@@ -298,7 +298,6 @@ def holiday():
     # the one game, as the list shows it (cursor on it)
     s.put(3, 0, ' ' * 39, BLACK, WHITE)
     s.put(3, 1, 'STRIKE ZONE XMAS', BLACK, WHITE)
-    s.put(3, 28, '2023  PAL60', BLACK, WHITE)
     # snow falling
     rnd = random.Random(26)
     for r in range(5, 14):
