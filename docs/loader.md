@@ -284,3 +284,19 @@ game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, ← BACK.
 - Then the game's INSTRUCTIONS from game.txt, written in our own words from
   the game's manual; ---- starts a page; at most 16 lines of 38 columns.
 - No INSTRUCTIONS: F3 HOW TO still shows the keys page.
+
+## Keyboard for two players
+
+F5 in a game switches both controllers between the joysticks and the
+keyboard (the keyboard can't be read while a joystick is moving: they share
+wires). Keyboard keys:
+
+- Player 1: W A S D move, SPACE fires (as now).
+- Player 2: O K L ; move (O up, K left, L down, ; right), RIGHT SHIFT fires.
+
+The C64 keyboard has no diodes, so three keys held in a rectangle of the
+key matrix make a fourth look pressed (ghosting). These keys were picked by
+checking every one-or-two-direction-plus-fire combination of both players
+against the matrix: none makes a phantom player key, F key, ← or RUN/STOP.
+(I J K L was the obvious choice but ghosts with W A S D, e.g. W + K + RETURN
+makes S and F3.) Engine work: read the player 2 keys in kbdjoy.

@@ -292,8 +292,10 @@ def shot_view(pic, items):
 
 
 KEYS_PAGE = [('#IN-GAME KEYS', None), ('F1', 'GAME RESET'), ('F3', 'GAME SELECT'),
-             ('F5', 'JOYSTICK / KEYBOARD'), ('W A S D', 'MOVE (KEYBOARD)'), ('SPACE', 'FIRE (KEYBOARD)'),
-             None, ('F7', 'SAVE A SCREENSHOT'), ('C= F7', 'DIAGNOSTICS'), ('←', 'BACK TO THE MENU')]
+             ('F5', 'JOYSTICKS / KEYBOARD'), ('F7', 'SAVE A SCREENSHOT'), ('C= F7', 'DIAGNOSTICS'),
+             ('←', 'BACK TO THE MENU'), None,
+             ('#KEYBOARD (AFTER F5)', None), ('', 'PLAYER 1     PLAYER 2'),
+             ('MOVE', 'W A S D      O K L ;'), ('FIRE', 'SPACE        RIGHT SHIFT')]
 
 
 def how_to_pages(path):
@@ -317,6 +319,12 @@ def how_to(g, pages, n):
             k, v = line
             if v is None:
                 s.put(r, 1, k[1:], WHITE)
+            elif k in ('', 'MOVE', 'FIRE'):                  # keyboard table
+                if k:
+                    s.put(r, 2, k, MGREY)
+                for j, part in enumerate((v[:13].strip(), v[13:].strip())):
+                    s.put(r, 13 + 13 * j, part, MGREY if not k else YELLOW)
+                continue
             elif k.startswith('F') and len(k) <= 3:
                 s.put(r, 2, k, BLACK, CYAN)
             elif k == '←':
