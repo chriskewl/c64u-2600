@@ -302,3 +302,12 @@ against the matrix: none makes a phantom player key, F key, ← or RUN/STOP.
 makes S and F3.) Engine work: read the player 2 keys in kbdjoy.
 
 In a game, F8 or ← goes back to the menu (both listed on the keys page).
+
+## Tuning keys (hidden)
+
+The engine's tuning keys move behind the Commodore key so they can't be hit
+by accident: C= + 1 / C= + 2 (display mode), C= + + / C= + - (timing
+offset), next to C= + F7 (diagnostics). They aren't on the HOW TO keys page;
+the diagnostics screen and the README list them. None of them can be made by
+keyboard ghosting from the two players' keys (checked with tools/kbghost.py).
+Engine work: require C= (row 7, bit 5) for these.
