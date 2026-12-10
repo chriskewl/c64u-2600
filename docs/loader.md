@@ -416,7 +416,8 @@ favorites) and, as CONFIG's RANDOM GAME says:
 
 ## F8 QUIT (game list only)
 
-sidamp-cbm's pop-up (its build_xplus.py QUIT TO BASIC box): a 32-wide box
+sidamp-cbm's pop-up (its build_xplus.py QUIT TO BASIC box): a 32-wide box,
+with one black character of space all round it so it stands out,
 over the list, title reversed in the top line, YOU SURE YOU WISH TO QUIT?,
 then NO and YES; left/right moves the reversed cursor (it starts on NO),
 RETURN picks, ← is NO (docs/mockups/loader-quit.png). With unsaved loader

@@ -375,6 +375,8 @@ def dialog(s, title, text, choices, sel=0, top=9):
     box, the title reversed in the top line, a message, then the choices;
     left/right moves the reversed cursor, RETURN picks"""
     left, w = 4, 30
+    for r in range(top - 1, top + 7):                     # a black margin all round, so it stands out
+        s.put(r, left - 1, ' ' * (w + 4), LGREY)
     put_code(s, top, left, 0x70, LGREY)
     put_code(s, top, left + w + 1, 0x6E, LGREY)
     put_code(s, top + 5, left, 0x6D, LGREY)
