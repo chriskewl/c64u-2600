@@ -231,7 +231,7 @@ Choosing a game (RETURN or F1 in the list) opens its page
 - F1 PLAY (or RETURN), F3 HOW TO (the game's instructions; its first page
   lists the in-game keys: F1 RESET, F3 SELECT, F5 KEYBOARD, F7 SCREENSHOT,
   F8/← MENU; not C= F7 or the tuning keys), F5 SHOTS (view the screenshots full screen), F7 CONFIG (this game's own
-  settings, saved per game); F4 FAV, F6 ABOUT, F8 BACK (or ←). F2 is
+  settings, saved per game); F4 FAV, ← BACK (F8 too). F2 is
   unused. HELP and QUIT are on the main list only.
 
 ## Game config (F7 on the game page)
@@ -388,7 +388,7 @@ Game list:
 Game page:
 - F1 or RETURN: play; F3 HOW TO; F5 SHOTS; F7 CONFIG
 - * or F4: favorite on/off (saves the game's config with it)
-- F6 ABOUT; F8 or ←: back to the list
+- ← (or F8): back to the list
 
 In a game:
 - F1 GAME RESET, F3 GAME SELECT, F5 joysticks / keyboard, F7 screenshot,
@@ -461,3 +461,5 @@ The game pauses only for the save itself.
 
 Back is always shown as ← BACK (the back arrow left of the 1, as SIDAmp);
 F8 still works as back on those screens but isn't printed there.
+
+The game page has no F6 ABOUT: ABOUT, HELP and QUIT are on the main list only.
