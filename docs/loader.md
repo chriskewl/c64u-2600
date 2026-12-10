@@ -150,17 +150,20 @@ Saving: the game pauses for a moment, the picture is built in the REU and
 written to `shots/` with DOS_CMD_SAVE_REU, a status line says SAVED and the
 file name, and the game goes on.
 
-File names: the game's file name, then a two-digit number, then .FPI, with
-at most 16 characters before the .FPI (the length C64 file lists show):
+File names: the game's file name, then the screenshot's number (no
+padding: 1, 2, ... 10, 11), then .FPI, with at most 16 characters before
+the .FPI (the length C64 file lists show):
 
 - The name is cut to fit and the number always stays at the end:
-  QB.C26 -> QB01.FPI; STRIKEZONEXMAS.C26 -> STRIKEZONEXMAS01.FPI (14 + 2);
-  SUPERLONGGAMENAME.C26 -> SUPERLONGGAMEN01.FPI.
+  QB.C26 -> QB1.FPI; STRIKEZONEXMAS.C26 -> STRIKEZONEXMAS1.FPI;
+  SUPERLONGGAMENAME.C26 -> SUPERLONGGAMENA1.FPI (15 + 1). A longer number
+  takes another character off the name when it needs it.
+- The loader reads the number as everything after the game's (cut) name,
+  so a game whose name ends in a digit still works, and it sorts by the
+  number itself (2 before 10), whatever order a file browser shows.
 - The number is one more than the highest already in shots/ for that game
   (read with OPEN_DIR/READ_DIR once, when the game starts), so a picture is
   never written over, even after deleting some.
-- After 99 the number gets a third digit and the name gives up one more
-  character: STRIKEZONEXMA100.FPI.
 The same pictures, packed, are the menu's screenshots.
 
 ## Memory plan
@@ -270,11 +273,11 @@ DELETE, ← BACK; DEL greyed out on game pictures) (docs/mockups/loader-shots-*.
 2600's 160 pixels, so its own text stays double-wide.)
 
 - GAME PICTURE: the game's own pictures, packed in its .c26 (what the game
-  looks like; can't be deleted). SCREENSHOT nn: the player's own F7 shots
-  from shots/ (STRIKEZONEXMAS01.FPI is SCREENSHOT 01), oldest first, after
+  looks like; can't be deleted). SCREENSHOT n: the player's own F7 shots
+  from shots/ (STRIKEZONEXMAS1.FPI is SCREENSHOT 1), oldest first, after
   the game pictures; the count runs over both (2 OF 4).
 - Cursor left/right: previous / next. F8 or ←: back to the game page.
-- DEL on a player's shot: the top bar reads DELETE STRIKEZONEXMAS01.FPI?
+- DEL on a player's shot: the top bar reads DELETE STRIKEZONEXMAS1.FPI?
   NO YES; left/right picks, RETURN does it. Game pictures can't be deleted.
 - No pictures at all: F5 SHOTS is greyed out on the game page.
 - Ultimate 64 at 48 MHz: one write per pixel may not fit (6 cycles); there
@@ -452,6 +455,6 @@ Two pages, like sidamp-cbm's About and Greetz (+ / - to turn, ← back):
 
 The engine's own double-wide text under the picture, 20 characters, for
 about two seconds (docs/mockups/loader-ingame-*.png): the file name in
-yellow when saved (STRIKEZONEXMAS01.FPI); NOT SAVED: CARD FULL or CARD
+yellow when saved (STRIKEZONEXMAS1.FPI); NOT SAVED: CARD FULL or CARD
 WRITE-PROTECTED (or the Ultimate's own reason, cut to 20) in light red.
 The game pauses only for the save itself.

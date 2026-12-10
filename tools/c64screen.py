@@ -679,14 +679,14 @@ if __name__ == '__main__':
         shots = sys.argv[3].split(',')
         shot_view(shots[0], items=[('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')], can_delete=False).render(
             font, os.path.join(out, 'loader-shots-game.png'))
-        shot_view(shots[1], items=[('SCREENSHOT 01', 'TITLE'), ('2 OF 4', 'INFO')]).render(
+        shot_view(shots[1], items=[('SCREENSHOT 1', 'TITLE'), ('2 OF 4', 'INFO')]).render(
             font, os.path.join(out, 'loader-shots-view.png'))
         d = shot_view(shots[1])
-        d.put(-1, 0, 'DELETE STRIKEZONEXMAS01.FPI?', YELLOW)
+        d.put(-1, 0, 'DELETE STRIKEZONEXMAS1.FPI?', YELLOW)
         d.put(-1, 30, ' NO ', BLACK, WHITE)
         d.put(-1, 36, 'YES', LGREY)
         d.render(font, os.path.join(out, 'loader-shots-delete.png'))
-        for name, parts in (('saved', [('STRIKEZONEXMAS01.FPI', YELLOW)]),
+        for name, parts in (('saved', [('STRIKEZONEXMAS1.FPI', YELLOW)]),
                             ('full', [('NOT SAVED: CARD FULL', 10)]),
                             ('locked', [('CARD WRITE-PROTECTED', 10)])):
             shot_view(shots[1], parts).render(font, os.path.join(out, f'loader-ingame-{name}.png'))
