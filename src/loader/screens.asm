@@ -29,7 +29,7 @@ orn_xh  !byte 0, 0, 0, 0, 0, 0
 orn_y   !byte 115, 123, 131, 139, 139, 147
 orn_c   !byte 2, 7, 3, 4, 2, 7
 NDOT = 1
-dot_x   !byte 91
+dot_x   !byte 86
 dot_y   !byte 132
 dot_c   !byte 0
 dot_s   !byte 192, 2

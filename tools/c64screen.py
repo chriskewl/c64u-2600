@@ -353,7 +353,7 @@ def holiday():
     p(7, 6, 0x63, ORANGE); p(7, 12, 0x63, ORANGE)              # and one out to the side
     p(9, 9, 0x5F, ORANGE); p(9, 10, 0x69, ORANGE)
     p(10, 9, 0x20, ORANGE, ORANGE); p(10, 10, 0x20, ORANGE, ORANGE)  # head
-    s.dots.append(((10 - 2) * 8 + 3, 10 * 8 + 2, 2, 2, BLACK))   # eye (a sprite)
+    s.dots.append(((9 - 2) * 8 + 6, 10 * 8 + 2, 2, 2, BLACK))    # eye (a sprite), above the snout
     p(10, 11, 0x51, RED)                                     # nose
     p(11, 8, 0x5F, ORANGE)                                    # neck
     for c in range(4, 9):
