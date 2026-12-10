@@ -370,6 +370,37 @@ def loader_config(sel=0, unsaved=False):
     return s
 
 
+def dialog(s, title, text, choices, sel=0, top=9):
+    """sidamp-cbm's pop-up (build_xplus.py QUIT TO BASIC): a 32-wide square
+    box, the title reversed in the top line, a message, then the choices;
+    left/right moves the reversed cursor, RETURN picks"""
+    left, w = 4, 30
+    put_code(s, top, left, 0x70, LGREY)
+    put_code(s, top, left + w + 1, 0x6E, LGREY)
+    put_code(s, top + 5, left, 0x6D, LGREY)
+    put_code(s, top + 5, left + w + 1, 0x7D, LGREY)
+    for c in range(1, w + 1):
+        put_code(s, top, left + c, 0x40, LGREY)
+        put_code(s, top + 5, left + c, 0x40, LGREY)
+    for r in range(1, 5):
+        put_code(s, top + r, left, 0x5D, LGREY)
+        put_code(s, top + r, left + w + 1, 0x5D, LGREY)
+        s.put(top + r, left + 1, ' ' * w, LGREY)          # the box hides what's under it
+    t = ' ' + title + ' '
+    s.put(top, left + 1 + (w - len(t)) // 2, t, BLACK, WHITE)
+    s.put(top + 2, left + 1 + (w - len(text)) // 2, text, WHITE)
+    if len(choices) == 2:                                 # sidamp-cbm: NO at 8, YES at 18
+        slots = [left + 1 + 9, left + 1 + 19]
+    else:
+        slots = [left + 1 + 5 + 10 * i for i in range(len(choices))]
+    for i, (ch, x) in enumerate(zip(choices, slots)):
+        lab = ' ' + ch + ' '
+        if i == sel:
+            s.put(top + 4, x - len(lab) // 2, lab, BLACK, WHITE)
+        else:
+            s.put(top + 4, x - len(lab) // 2, lab, LGREY)
+
+
 _QUAD = {}
 
 
@@ -517,9 +548,12 @@ if __name__ == '__main__':
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_list(38, 0, 1, favs=True).render(font, os.path.join(out, 'loader-favorites.png'))
     game_list(38, 0, 1).render(font, os.path.join(out, 'loader-main-40.png'))
-    game_list(38, 0, 1, bar=[('QUIT? Y/N', 'ALERT')]).render(font, os.path.join(out, 'loader-quit.png'))
-    game_list(38, 0, 1, bar=[('SAVE CONFIG BEFORE QUIT? Y/N', 'ALERT')]).render(
-        font, os.path.join(out, 'loader-quit-save.png'))
+    q = game_list(38, 0, 1)
+    dialog(q, 'QUIT TO BASIC', 'YOU SURE YOU WISH TO QUIT?', ['NO', 'YES'])
+    q.render(font, os.path.join(out, 'loader-quit.png'))
+    q = game_list(38, 0, 1)
+    dialog(q, 'QUIT TO BASIC', 'SAVE THE CONFIG FIRST?', ['CANCEL', 'NO', 'YES'], 2)
+    q.render(font, os.path.join(out, 'loader-quit-save.png'))
     game_list(38, 0, 0, hearts=set()).render(font, os.path.join(out, 'loader-main-nofavs.png'))
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
