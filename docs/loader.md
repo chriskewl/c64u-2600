@@ -13,7 +13,7 @@ Ultimates don't have it). Main setup: a folder on the SD card or USB stick:
     (any folder)/
         loader.prg
         loader.cfg      turbo registers, REU (16 MB), command interface
-        SETTINGS.INI    the loader's own CONFIG (KEY=VALUE text, like SIDAMP.CFG)
+        loader.ini      the loader's own CONFIG (KEY=VALUE text, like SIDAMP.CFG)
         games/          the .c26 files and GAMES.IDX
         screenscreenshots/    the player's F7 screenshots (.fpi)
 
@@ -336,7 +336,7 @@ Same look as a game's config (docs/mockups/loader-config.png), in groups:
 - PLAYING: TITLE CARD (ON / OFF): the game's name for a second before it
   starts. RANDOM GAME (SHOW PAGE / PLAY NOW): what F3 RANDOM does.
 
-F1 SAVE (to SETTINGS.INI next to the loader, with DOS_CMD_SAVE_REU),
+F1 SAVE (to loader.ini next to the loader, with DOS_CMD_SAVE_REU),
 F3 DEFAULTS, F8 or ← BACK; NOT SAVED YET in the status bar until saved.
 
 ## Title card (TITLE CARD ON)
@@ -492,8 +492,10 @@ entries at its end, never moving or removing one.
   U64 that its turbo setting takes the same value.
 - First release packages Strike Zone Xmas only.
 
-Settings files: SETTINGS.INI holds the loader's CONFIG as KEY=VALUE text
+Settings files: the program's name with .ini (loader.prg -> loader.ini)
+holds the loader's CONFIG as KEY=VALUE text
 (readable on a PC, like SIDAmp's SIDAMP.CFG). It doesn't end in .cfg: the
 C64U treats .cfg files as firmware settings (one named like the .prg is
 applied when it starts, and its file browser offers any .cfg as settings),
-so the only .cfg in the folder is loader.cfg, the C64U's own.
+so the only .cfg in the folder is loader.cfg, the C64U's own. Same name,
+two endings: loader.cfg for the machine, loader.ini for the program.
