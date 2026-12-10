@@ -215,7 +215,7 @@ def needs(c64u=False, reu=False, cmd=False):
 FAVS = {'QB', 'STRIKE ZONE XMAS', 'EXAMPLE GAME 05', 'EXAMPLE GAME 21'}
 
 
-def game_list(extra=22, first=0, sel=0, favs=False, hearts=None):
+def game_list(extra=22, first=0, sel=0, favs=False, hearts=None, bar=None):
     """one line per game, scroll bar in column 39 (only when the list is longer
     than a page), details of the chosen game in a rounded box below the list"""
     s = Screen()
@@ -264,7 +264,7 @@ def game_list(extra=22, first=0, sel=0, favs=False, hearts=None):
         s.put(18, 5, g[3], LGREY)
         s.put(19, 2, '  '.join(x for x in (g[1], g[2], g[5], g[6]) if x), LGREY)
     what = 'FAVORITES' if favs else 'GAMES'
-    sbar(s, 22, [(f'{first + 1}-{min(first + page, n)} OF {n} {what}', 'INFO')])
+    sbar(s, 22, bar or [(f'{first + 1}-{min(first + page, n)} OF {n} {what}', 'INFO')])
     fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
              [('F2', 'DISK'), ('F4', 'ALL' if favs else 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')],
           off=() if hearts else ('F4',))                 # no favorites yet: FAVS greyed out
@@ -517,6 +517,9 @@ if __name__ == '__main__':
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_list(38, 0, 1, favs=True).render(font, os.path.join(out, 'loader-favorites.png'))
     game_list(38, 0, 1).render(font, os.path.join(out, 'loader-main-40.png'))
+    game_list(38, 0, 1, bar=[('QUIT? Y/N', 'ALERT')]).render(font, os.path.join(out, 'loader-quit.png'))
+    game_list(38, 0, 1, bar=[('SAVE CONFIG BEFORE QUIT? Y/N', 'ALERT')]).render(
+        font, os.path.join(out, 'loader-quit-save.png'))
     game_list(38, 0, 0, hearts=set()).render(font, os.path.join(out, 'loader-main-nofavs.png'))
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))

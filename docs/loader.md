@@ -413,3 +413,11 @@ favorites) and, as CONFIG's RANDOM GAME says:
 - SHOW PAGE (default): opens that game's page, ready for F1 PLAY; F3 again
   there is still HOW TO, ← goes back to the list with the cursor on it.
 - PLAY NOW: goes straight to its title card and starts it.
+
+## F8 QUIT (game list only)
+
+The status bar asks QUIT? Y/N (SIDAmp's ALERT, yellow; docs/mockups/
+loader-quit.png). If the loader config has unsaved changes it asks SAVE
+CONFIG BEFORE QUIT? Y/N first, as SIDAmp does. Y quits: turbo back to what it
+was, sound off, and the C64 resets to BASIC (the Ultimate menu and file
+browser are a button press away). N, ← or any other key cancels.
