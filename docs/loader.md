@@ -367,3 +367,22 @@ moves to line 2 and year, region, players and genre share line 3.
 No favorites yet: F4 FAVS is greyed out (dark grey, does nothing), and
 START ON FAVORITES opens the full list instead. Taking the last heart off
 while in FAVORITES goes back to the full list.
+
+## Keys at a glance (for the manual and the F5 HELP page)
+
+Game list:
+- Cursor up/down (or joystick): move; RETURN or F1: open the game's page
+- * : favorite on/off for the game under the cursor (heart shows)
+- F3 RANDOM, F4 FAVS (ALL in the favorites list), F5 HELP, F6 ABOUT,
+  F7 CONFIG, F2 DISK, F8 QUIT
+
+Game page:
+- F1 or RETURN: play; F3 HOW TO; F5 SHOTS; F7 CONFIG
+- * or F4: favorite on/off (saves the game's config with it)
+- F6 ABOUT; F8 or ←: back to the list
+
+In a game:
+- F1 GAME RESET, F3 GAME SELECT, F5 joysticks / keyboard, F7 screenshot,
+  F8 or ←: back to the menu
+- Keyboard players: W A S D + SPACE, and O K L ; + RIGHT SHIFT
+- Hidden (README only): C= + F7 diagnostics; C= + 1 / 2 / + / - tuning
