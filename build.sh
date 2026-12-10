@@ -70,7 +70,7 @@ PYEOF
 else
   python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
   (cd "$B" && acme $DEFS -l game.lbl main.asm)
-  cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"
+  cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"   # F7 keeps the screen area in the REU
 fi
 python3 "$HERE/tools/timingcheck.py" "$B"     # no page-crossing branch in the line timing
 cp "$B/game.prg" "$HERE/out/$NAME.prg"

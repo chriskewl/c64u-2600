@@ -16,7 +16,16 @@
         !cpu 6502
         !to "game.prg", cbm
 IMG     = $8000          ; picture: 80 columns, COLSTEP bytes apart
+; Columns a whole page apart where there's room: the line code reads each
+; column with LDA abs,Y, which takes a cycle more when the read crosses a
+; page. With columns 208 apart some columns cross from some row on, so lower
+; lines take longer and the picture's right edge slants. Bank-switched games
+; still need the 3.8K above the picture for their screen banks (OVL) for now.
+!ifdef BANKED {
 COLSTEP = 208            ; rows 0-191 picture, up to 207 status text
+} else {
+COLSTEP = 256            ; no page crossing: every line takes the same time
+}
 IMGEND  = IMG + 80 * COLSTEP
 DRAW    = $e000
 WAITK   = $2f00          ; per line: which check saw the raster change (phase)          ; built at start; runs with the KERNAL switched out
@@ -453,11 +462,13 @@ start   sei
         ldx eptr+1
         cpx #>IMGEND
         bne -
+!if <IMGEND != 0 {
         ldy #<IMGEND - 1         ; the last part page
 -       sta (eptr),y
         dey
         cpy #$ff
         bne -
+}
 
         lda #$7f                 ; CIA interrupts off
         sta $dc0d
@@ -1752,12 +1763,10 @@ dkey    lda #$fe                 ; Z set while F7 is down
         and #$08
         rts
 ; dscr: A = $90 save $0400-$07ff, $91 restore (REU when the game has one,
-; else RAM above the picture)
-dscr
-!ifdef BANKED {
-        ldx #0
-        stx $df02
-        stx $df04
+; (the REU at $070000)
+dscr    ldx #0                   ; (single-bank games too: the picture now
+        stx $df02                ; fills $8000-$cfff; without an REU, F7's
+        stx $df04                ; way back can't restore the screen area)
         stx $df05
         stx $df07
         stx $df0a
@@ -1768,28 +1777,6 @@ dscr
         stx $df06
         sta $df01
         rts
-} else {
-        ldx #0
-        cmp #$90
-        bne dsr
--
-!for .p, 0, 3 {
-        lda $0400 + .p * 256, x
-        sta DSBUF + .p * 256, x
-}
-        inx
-        bne -
-        rts
-dsr
-!for .p, 0, 3 {
-        lda DSBUF + .p * 256, x
-        sta $0400 + .p * 256, x
-}
-        inx
-        bne dsr
-        rts
-DSBUF   = $c400                  ; free above the picture (no screen banks here)
-}
 dsv     !fill 4, 0
 
 ; dump: F7 - stop, screen on, print the game's state
