@@ -78,7 +78,7 @@ def put_code(s, row, col, code, fg, bg=None):
 
 class Screen:
     def __init__(self, border=BLACK, bg=BLACK):
-        self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(25)]
+        self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(26)]   # row 25: lower border
         self.border, self.bg = border, bg
         self.pic = None                          # (PIL 'L' image of C64 color numbers, x, y)
         self.wide = []                           # engine text: (y, [(text, color)]), y in pixels
@@ -119,7 +119,7 @@ class Screen:
                                 for dx in (0, 1):
                                     im.putpixel((x0 + 2 * gx + dx, BORDER + y0 + gy), PAL[colr])
                     x0 += 16
-        for r in range(25):
+        for r in range(26):
             for c in range(40):
                 code, fg, bg = self.cells[r][c]
                 x, y = BORDER + c * 8, BORDER + r * 8
@@ -351,7 +351,7 @@ def shot_view(pic, parts=None, items=None):
     s = Screen()
     s.pic = (Image.open(pic).resize((320, 192), Image.NEAREST), 0, 0)
     if items:
-        sbar(s, 24, items)
+        sbar(s, 25, items)                          # a row clear of the picture (drawn in the border)
     if parts:
         s.wide.append((200, parts))                 # as in a game: 8 blank rows, then the text (MSGPAL)
     return s
@@ -671,9 +671,9 @@ if __name__ == '__main__':
         shot_view(shots[1], items=[('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
             font, os.path.join(out, 'loader-shots-view.png'))
         d = shot_view(shots[1])
-        d.put(24, 0, 'DELETE STRIKEZONEXMAS01.FPI?', YELLOW)
-        d.put(24, 30, ' NO ', BLACK, WHITE)
-        d.put(24, 36, 'YES', LGREY)
+        d.put(25, 0, 'DELETE STRIKEZONEXMAS01.FPI?', YELLOW)
+        d.put(25, 30, ' NO ', BLACK, WHITE)
+        d.put(25, 36, 'YES', LGREY)
         d.render(font, os.path.join(out, 'loader-shots-delete.png'))
         for name, parts in (('saved', [('STRIKEZONEXMAS01.FPI', YELLOW)]),
                             ('full', [('NOT SAVED: CARD FULL', 10)]),

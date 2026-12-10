@@ -262,8 +262,9 @@ Games where players take turns on one joystick work as they are.
 A still picture can be shown pixel by pixel on the C64U: Run Stop Restored's
 Christmas demo does it (its .fpi pictures have single-pixel detail, and its
 code is unrolled color-register writes, one per pixel, which 64 MHz has time
-for). The viewer does the same, so its text is normal size: a SIDAmp bar in
-the row under the picture, never over it (docs/mockups/loader-shots-*.png).
+for). The viewer does the same, so its text is normal size: a SIDAmp bar
+one blank row under the picture (lines 200-207, drawn in the border the
+same way), never over it (docs/mockups/loader-shots-*.png).
 (A running game is different: the engine works the picture out live, at the
 2600's 160 pixels, so its own text stays double-wide.)
 
