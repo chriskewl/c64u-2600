@@ -156,6 +156,187 @@ tdlyend
         !if >tdly2 != >tlow { !error "speed-test loop crosses a page" }
         !if >touter != >(tlow + 2) { !error "speed-test loop crosses a page" }
 
+; ---- the raster-mode line code: in one page (see tools/timingcheck.py)
+tpage
+lineB   lda mode                 ; 4  (mode 1 = follow raster, 2 = count cycles)
+        bne lineC                ; 3 taken in mode 2
+        lda lcur                 ; mode 1: wait for the next raster line,
+pl      cmp $d012                ; checking every 6 cycles (unrolled)
+        bne pe0
+        cmp $d012
+        bne pe1
+        cmp $d012
+        bne pe2
+        cmp $d012
+        bne pe3
+        cmp $d012
+        bne pe4
+        cmp $d012
+        bne pe5
+        cmp $d012
+        bne pe6
+        cmp $d012
+        beq pl                   ; 7 cycles back to the top
+        lda #7                   ; changed on the last check (1 cycle quicker)
+        jmp pc
+pe0     lda #0                   ; every exit takes the same time
+        jmp pc
+pe1     lda #1
+        jmp pc
+pe2     lda #2
+        jmp pc
+pe3     lda #3
+        jmp pc
+pe4     lda #4
+        jmp pc
+pe5     lda #5
+        jmp pc
+pe6     lda #6
+        jmp pc
+pc      sta WAITK,y              ; which check saw the change (phase)
+        inc lcur
+        jmp (fvec)               ; fine delay 0-5 cycles, tuned each frame
+lineC   ldx offset               ; 4 + 8*offset - 1
+-       bit $02
+        dex
+        bne -
+        jsr DRAW                 ; 6 + pixels + 8 + padding + 6
+        ldx tailv                ; 4 + 8*tail - 1  (tailv = 1 in mode 1)
+-       bit $02
+        dex
+        bne -
+        iny                      ; 7
+        cpy nlines
+        beq lnendj
+        jmp lineB
+lnendj  jmp lnend              ; (after the last line)
+tpage1
+        !if >tpage != >(tpage1 - 1) { !error "raster-mode line code crosses a page" }
+
+; ---- timer mode: frame start and line code, in the next page (fixed)
+        !align 255, 0
+tpage2
+; ---- timer mode: the game runs between picture lines --------------------
+; frm_t (frame interrupt, line TOP-4): frame work, then start CIA 1 timer A
+; in step with the raster: it underflows once per line (63 cycles at
+; 1 MHz, the video chip's own clock), just before the picture's left edge.
+frm_t   lda trapc                 ; border black (no diagnostic band)
+        sta $d020
+        ldx #0                   ; sound clock: frame start
+        jsr sqtick
+        jsr input
+        jsr tune
+        lda #<lineT              ; fine delays return to lineT
+        sta fret
+        lda #>lineT
+        sta fret+1
+        ldx cpl                  ; latch: one underflow per raster line
+        dex                      ; (63 cycles PAL, 65 NTSC, 64 old NTSC)
+        stx $dc04
+        lda #0
+        sta $dc05
+        lda offset               ; sub-microsecond part, per line
+        and #7
+        clc
+        adc #1
+        sta offlo
+        lda offset               ; whole microseconds, once per frame:
+        and #$f8                 ; the timer starts 6 us (48 units) early
+        sec                      ; (LTV), plus half a microsecond of margin
+        sbc #44                  ; so the start never straddles a clock edge
+        bcs +
+        lda #1
++       bne +
+        lda #1
++       tax
+        lda #TOP-1               ; catch the line before the picture
+-       cmp $d012
+        bne -
+-       bit $02                  ; coarse offset
+        dex
+        bne -
+        lda #$11                 ; start (force load), continuous
+        sta $dc0e
+        lda $dc0d                ; clear anything pending
+        lda #$81                 ; interrupt on underflow
+        sta $dc0d
+        lda #0
+        sta cline
+        jmp irq_x
+
+frm_te
+
+; irq_t (timer interrupt): catch the timer's tick exactly, draw one line
+LTV     = 58                     ; tick to catch: 4 us after the underflow
+irq_t   ldy cline
+-       lda $dc04                ; coarse: wait for the tick value
+        cmp #LTV
+        beq +
+        bcs -                    ; still early (it counts down)
+        lda #9                   ; late: draw now rather than wait a whole
+        sta WAITK,y              ; line (phase 9 marks it in the dump)
+        jmp lineT
++
+        lda #LTV                  ; precise: checks every 6 cycles (unrolled)
+tpl      cmp $dc04
+        bne te0
+        cmp $dc04
+        bne te1
+        cmp $dc04
+        bne te2
+        cmp $dc04
+        bne te3
+        cmp $dc04
+        bne te4
+        cmp $dc04
+        bne te5
+        cmp $dc04
+        bne te6
+        cmp $dc04
+        beq tpl
+        lda #7
+        jmp tcp
+te0     lda #0
+        jmp tcp
+te1     lda #1
+        jmp tcp
+te2     lda #2
+        jmp tcp
+te3     lda #3
+        jmp tcp
+te4     lda #4
+        jmp tcp
+te5     lda #5
+        jmp tcp
+te6     lda #6
+        jmp tcp
+tcp      sta WAITK,y              ; catch phase (for the tuner)
+        jmp (fvec)               ; fine delay 0-5 cycles -> lineT
+lineT   ldx offlo                ; sub-microsecond offset
+-       bit $02
+        dex
+        bne -
+        jsr DRAW
+        iny
+        sty cline
+        cpy nlines
+        bne +
+        ldx #1                   ; sound clock: end of the picture
+        jsr sqtick
+        lda #$01                 ; last line: stop the timer, and drop any
+        sta $dc0d                ; request it already raised (a late line can
+        lda #0                   ; run past the next underflow; the request
+        sta $dc0e                ; would fire again with the timer stopped)
+        lda $dc0d
++       pla
+        tay
+        pla
+        tax
+        pla
+        rti
+tpend
+        !if >tpage2 != >(tpend - 1) { !error "timer-mode code crosses a page" }
+
 ; ------------------------------------------------------------------
 start   sei
         cld
@@ -344,44 +525,6 @@ brkcatch                         ; save the stack page at $0e00, SP at $0f80, ha
         bne -
 -       jmp -
 
-; ctext: X = row, A/Y = address of a 0-terminated !scr string, centered
-ctext   sta dsp
-        sty dsp+1
-        ldy #0
--       lda (dsp),y
-        beq +
-        iny
-        bne -
-+       sty dcol
-        lda #40
-        sec
-        sbc dcol
-        lsr
-        clc
-        adc rowlo,x
-        sta dsc
-        lda rowhi,x
-        adc #0
-        sta dsc+1
-        ldy #0
--       lda (dsp),y
-        beq +
-        sta (dsc),y
-        iny
-        bne -
-+       lda dsc+1                ; color RAM: white (the screen clear may
-        clc                      ; fill it with the background color)
-        adc #$d4
-        sta dsc+1
-        lda #1
--       dey
-        bmi +
-        sta (dsc),y
-        jmp -
-+       rts
-t_load  !scr "loading", 0
-
-        !source "title.asm"      ; t_game: name and region (from build.sh)
 ramtest_lo !byte $00, $ff, $00, $00, $ff
 ramtest_hi !byte $80, $9f, $a0, $c0, $cf
 ramfail inc $d020                ; DIAG: flashing border = not RAM at (eptr)
@@ -632,87 +775,6 @@ quit    sei
         jmp ($fffc)              ; reset the C64
 
 ; ------------------------------------------------------------------
-; calib: period = turbo cycles per raster line (from render test 3)
-calib   lda #30
-        sta tgt
-        jsr search
-        lda lo
-        sta na
-        lda lo+1
-        sta na+1
-        lda #130
-        sta tgt
-        jsr search
-        lda lo
-        sec
-        sbc na
-        sta a0
-        lda lo+1
-        sbc na+1
-        sta a1
-        lda #0
-        sta a2
-        asl a0
-        rol a1
-        rol a2
-        lda a0
-        clc
-        adc #12
-        sta a0
-        bcc +
-        inc a1
-        bne +
-        inc a2
-+       lda #25
-        sta d0
-        lda #0
-        sta d1
-        jsr divide
-        lda a0
-        sta period
-        lda a1
-        sta period+1
-        rts
-
-search  lda #1
-        sta lo
-        lda #0
-        sta lo+1
-        lda #<65000
-        sta hi
-        lda #>65000
-        sta hi+1
-sloop   lda lo
-        cmp hi
-        lda lo+1
-        sbc hi+1
-        bcs sdone
-        clc
-        lda lo
-        adc hi
-        sta mid
-        lda lo+1
-        adc hi+1
-        ror
-        sta mid+1
-        ror mid
-        jsr test
-        cmp tgt
-        bcc +
-        lda mid
-        sta hi
-        lda mid+1
-        sta hi+1
-        jmp sloop
-+       lda mid
-        clc
-        adc #1
-        sta lo
-        lda mid+1
-        adc #0
-        sta lo+1
-        jmp sloop
-sdone   rts
 
 
 
@@ -905,6 +967,7 @@ emit    sty ysave
         inc eptr+1
 +       ldy ysave
         rts
+
 
 mainend
         !if mainend > $1000 { !error "main program too big" }
@@ -1233,55 +1296,6 @@ gadd    !byte 6                  ; per C64 frame: 6 on PAL (50 Hz), 5 on NTSC
 nskip   !byte 0
 pics    !word 0
 
-; ---- timer mode: the game runs between picture lines --------------------
-; frm_t (frame interrupt, line TOP-4): frame work, then start CIA 1 timer A
-; in step with the raster: it underflows once per line (63 cycles at
-; 1 MHz, the video chip's own clock), just before the picture's left edge.
-frm_t   lda trapc                 ; border black (no diagnostic band)
-        sta $d020
-        ldx #0                   ; sound clock: frame start
-        jsr sqtick
-        jsr input
-        jsr tune
-        lda #<lineT              ; fine delays return to lineT
-        sta fret
-        lda #>lineT
-        sta fret+1
-        ldx cpl                  ; latch: one underflow per raster line
-        dex                      ; (63 cycles PAL, 65 NTSC, 64 old NTSC)
-        stx $dc04
-        lda #0
-        sta $dc05
-        lda offset               ; sub-microsecond part, per line
-        and #7
-        clc
-        adc #1
-        sta offlo
-        lda offset               ; whole microseconds, once per frame:
-        and #$f8                 ; the timer starts 6 us (48 units) early
-        sec                      ; (LTV), plus half a microsecond of margin
-        sbc #44                  ; so the start never straddles a clock edge
-        bcs +
-        lda #1
-+       bne +
-        lda #1
-+       tax
-        lda #TOP-1               ; catch the line before the picture
--       cmp $d012
-        bne -
--       bit $02                  ; coarse offset
-        dex
-        bne -
-        lda #$11                 ; start (force load), continuous
-        sta $dc0e
-        lda $dc0d                ; clear anything pending
-        lda #$81                 ; interrupt on underflow
-        sta $dc0d
-        lda #0
-        sta cline
-        jmp irq_x
-
-frm_te
 
 
 
@@ -2035,140 +2049,129 @@ curb    !byte 0
 mres    !byte 0
 
 hexsc   !byte $30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$01,$02,$03,$04,$05,$06
-; ---- the cycle-counted line code, in one page: a branch that crosses a
-; page takes a cycle more, which throws the line timing off (the picture's
-; right edge slants). tools/timingcheck.py checks this after every build.
-        !align 255, 0
-tpage
-lineB   lda mode                 ; 4  (mode 1 = follow raster, 2 = count cycles)
-        bne lineC                ; 3 taken in mode 2
-        lda lcur                 ; mode 1: wait for the next raster line,
-pl      cmp $d012                ; checking every 6 cycles (unrolled)
-        bne pe0
-        cmp $d012
-        bne pe1
-        cmp $d012
-        bne pe2
-        cmp $d012
-        bne pe3
-        cmp $d012
-        bne pe4
-        cmp $d012
-        bne pe5
-        cmp $d012
-        bne pe6
-        cmp $d012
-        beq pl                   ; 7 cycles back to the top
-        lda #7                   ; changed on the last check (1 cycle quicker)
-        jmp pc
-pe0     lda #0                   ; every exit takes the same time
-        jmp pc
-pe1     lda #1
-        jmp pc
-pe2     lda #2
-        jmp pc
-pe3     lda #3
-        jmp pc
-pe4     lda #4
-        jmp pc
-pe5     lda #5
-        jmp pc
-pe6     lda #6
-        jmp pc
-pc      sta WAITK,y              ; which check saw the change (phase)
-        inc lcur
-        jmp (fvec)               ; fine delay 0-5 cycles, tuned each frame
-lineC   ldx offset               ; 4 + 8*offset - 1
--       bit $02
-        dex
-        bne -
-        jsr DRAW                 ; 6 + pixels + 8 + padding + 6
-        ldx tailv                ; 4 + 8*tail - 1  (tailv = 1 in mode 1)
--       bit $02
-        dex
-        bne -
-        iny                      ; 7
-        cpy nlines
-        beq lnendj
-        jmp lineB
-lnendj  jmp lnend              ; (after the last line)
-tpage1
-        !if >tpage != >(tpage1 - 1) { !error "raster-mode line code crosses a page" }
-        !align 255, 0
-tpage2
-
-; irq_t (timer interrupt): catch the timer's tick exactly, draw one line
-LTV     = 58                     ; tick to catch: 4 us after the underflow
-irq_t   ldy cline
--       lda $dc04                ; coarse: wait for the tick value
-        cmp #LTV
-        beq +
-        bcs -                    ; still early (it counts down)
-        lda #9                   ; late: draw now rather than wait a whole
-        sta WAITK,y              ; line (phase 9 marks it in the dump)
-        jmp lineT
-+
-        lda #LTV                  ; precise: checks every 6 cycles (unrolled)
-tpl      cmp $dc04
-        bne te0
-        cmp $dc04
-        bne te1
-        cmp $dc04
-        bne te2
-        cmp $dc04
-        bne te3
-        cmp $dc04
-        bne te4
-        cmp $dc04
-        bne te5
-        cmp $dc04
-        bne te6
-        cmp $dc04
-        beq tpl
-        lda #7
-        jmp tcp
-te0     lda #0
-        jmp tcp
-te1     lda #1
-        jmp tcp
-te2     lda #2
-        jmp tcp
-te3     lda #3
-        jmp tcp
-te4     lda #4
-        jmp tcp
-te5     lda #5
-        jmp tcp
-te6     lda #6
-        jmp tcp
-tcp      sta WAITK,y              ; catch phase (for the tuner)
-        jmp (fvec)               ; fine delay 0-5 cycles -> lineT
-lineT   ldx offlo                ; sub-microsecond offset
--       bit $02
-        dex
-        bne -
-        jsr DRAW
-        iny
-        sty cline
-        cpy nlines
+; calib: period = turbo cycles per raster line (from render test 3)
+calib   lda #30
+        sta tgt
+        jsr search
+        lda lo
+        sta na
+        lda lo+1
+        sta na+1
+        lda #130
+        sta tgt
+        jsr search
+        lda lo
+        sec
+        sbc na
+        sta a0
+        lda lo+1
+        sbc na+1
+        sta a1
+        lda #0
+        sta a2
+        asl a0
+        rol a1
+        rol a2
+        lda a0
+        clc
+        adc #12
+        sta a0
+        bcc +
+        inc a1
         bne +
-        ldx #1                   ; sound clock: end of the picture
-        jsr sqtick
-        lda #$01                 ; last line: stop the timer, and drop any
-        sta $dc0d                ; request it already raised (a late line can
-        lda #0                   ; run past the next underflow; the request
-        sta $dc0e                ; would fire again with the timer stopped)
-        lda $dc0d
-+       pla
-        tay
-        pla
-        tax
-        pla
-        rti
-tpend
-        !if >tpage2 != >(tpend - 1) { !error "timer-mode line code crosses a page" }
+        inc a2
++       lda #25
+        sta d0
+        lda #0
+        sta d1
+        jsr divide
+        lda a0
+        sta period
+        lda a1
+        sta period+1
+        rts
+
+search  lda #1
+        sta lo
+        lda #0
+        sta lo+1
+        lda #<65000
+        sta hi
+        lda #>65000
+        sta hi+1
+sloop   lda lo
+        cmp hi
+        lda lo+1
+        sbc hi+1
+        bcs sdone
+        clc
+        lda lo
+        adc hi
+        sta mid
+        lda lo+1
+        adc hi+1
+        ror
+        sta mid+1
+        ror mid
+        jsr test
+        cmp tgt
+        bcc +
+        lda mid
+        sta hi
+        lda mid+1
+        sta hi+1
+        jmp sloop
++       lda mid
+        clc
+        adc #1
+        sta lo
+        lda mid+1
+        adc #0
+        sta lo+1
+        jmp sloop
+sdone   rts
+
+; ctext: X = row, A/Y = address of a 0-terminated !scr string, centered
+ctext   sta dsp
+        sty dsp+1
+        ldy #0
+-       lda (dsp),y
+        beq +
+        iny
+        bne -
++       sty dcol
+        lda #40
+        sec
+        sbc dcol
+        lsr
+        clc
+        adc rowlo,x
+        sta dsc
+        lda rowhi,x
+        adc #0
+        sta dsc+1
+        ldy #0
+-       lda (dsp),y
+        beq +
+        sta (dsc),y
+        iny
+        bne -
++       lda dsc+1                ; color RAM: white (the screen clear may
+        clc                      ; fill it with the background color)
+        adc #$d4
+        sta dsc+1
+        lda #1
+-       dey
+        bmi +
+        sta (dsc),y
+        jmp -
++       rts
+t_load  !scr "loading", 0
+
+        !source "title.asm"      ; t_game: name and region (from build.sh)
+
 diagend
-        !if diagend > $3000 { !error "diag too big" }
+        !if diagend > WAITK { !error "diag code runs into WAITK (the per-line phase table)" }
         !if cpl > $2100 { !error "vars moved" }
 
 ; ------------------------------------------------------------------

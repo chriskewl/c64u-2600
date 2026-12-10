@@ -5,7 +5,7 @@ by Chris Kewl"""
 import re
 import sys
 
-RANGES = [('test', 'tdlyend'), ('tpage', 'tpend'), ('frm_t', 'frm_te')]
+RANGES = [('test', 'tdlyend'), ('tpage', 'tpage1'), ('tpage2', 'tpend')]
 
 
 def oplen(op):
