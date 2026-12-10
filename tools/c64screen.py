@@ -507,9 +507,6 @@ def about(fontpath):
     s.put(15, 19, 'ON THE C64 ULTIMATE', LGREY)
     s.put(2 + size, 19, 'INFO AND UPDATES:', LGREY)
     s.put(3 + size, 19, 'CHRISKEWL.COM', CYAN)
-    mid = 1 + size // 2                               # centered under the QR code
-    s.put(3 + size, mid - 4, 'SCAN WITH', DGREY)
-    s.put(4 + size, mid - 5, 'YOUR PHONE', DGREY)
     sbar(s, 22, [('PAGE 1/2', 'PLAIN')])
     s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
     s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
