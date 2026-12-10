@@ -12,6 +12,32 @@ import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
+from fontTools.pens.pointInsidePen import PointInsidePen
+
+_GLYPHS = {}
+
+
+def glyph_bits(fontpath, code):
+    """8x8 bitmap of a screen code, read from the font's outlines (100 units
+    a pixel, rows from y=700 down to -100): exact, unlike rasterizing at 8 pt"""
+    key = (fontpath, code)
+    if key not in _GLYPHS:
+        if fontpath not in _GLYPHS:
+            t = TTFont(fontpath)
+            _GLYPHS[fontpath] = (t.getGlyphSet(), t.getBestCmap())
+        gs, cmap = _GLYPHS[fontpath]
+        gl = gs[cmap[0xE000 + code]]
+        rows = []
+        for r in range(8):
+            row = []
+            for x in range(8):
+                pen = PointInsidePen(gs, (50 + 100 * x, 650 - 100 * r))
+                gl.draw(pen)
+                row.append(pen.getResult())
+            rows.append(row)
+        _GLYPHS[key] = rows
+    return _GLYPHS[key]
 
 # C64 palette (Pepto)
 PAL = [(0, 0, 0), (255, 255, 255), (104, 55, 43), (112, 164, 178), (111, 61, 134), (88, 141, 67),
@@ -85,7 +111,11 @@ class Screen:
                 if bg is not None:
                     d.rectangle([x, y, x + 7, y + 7], fill=PAL[bg])
                 if code != 32:
-                    d.text((x, y + 7), chr(0xE000 + code), font=font, fill=PAL[fg], anchor='ls')
+                    bits = glyph_bits(font.path, code)
+                    for gy in range(8):
+                        for gx in range(8):
+                            if bits[gy][gx]:
+                                im.putpixel((x + gx, y + gy), PAL[fg])
         im.resize((w * SCALE, h * SCALE), Image.NEAREST).save(path)
 
 
@@ -323,6 +353,73 @@ def loader_config(sel=0, unsaved=False):
     return s
 
 
+_QUAD = {}
+
+
+def quad_chars(fontpath):
+    """2x2-pixel patterns -> screen code, from the font itself (codes 0-255,
+    so the reversed ones count too)"""
+    if fontpath not in _QUAD:
+        m = {}
+        for code in range(256):
+            b = glyph_bits(fontpath, code)
+            q = []
+            for qy in (0, 4):
+                for qx in (0, 4):
+                    v = {b[y][x] for y in range(qy, qy + 4) for x in range(qx, qx + 4)}
+                    q.append(v.pop() if len(v) == 1 else None)
+            if None not in q:
+                m.setdefault(tuple(int(x) for x in q), code)
+        _QUAD[fontpath] = m
+    return _QUAD[fontpath]
+
+
+def big_text(s, fontpath, row, text, colors):
+    """text at twice the C64's size: each letter's 8x8 pixels become 4x4
+    cells of quarter-block characters (the C64 font itself, so no new art).
+    colors: one per cell row (4)"""
+    q = quad_chars(fontpath)
+    col0 = (40 - 4 * len(text)) // 2
+    for i, ch in enumerate(text):
+        b = glyph_bits(fontpath, screen_code(ch))
+        for cy in range(4):
+            for cx in range(4):
+                pat = (b[2 * cy][2 * cx], b[2 * cy][2 * cx + 1], b[2 * cy + 1][2 * cx], b[2 * cy + 1][2 * cx + 1])
+                code = q[tuple(int(x) for x in pat)]
+                if code != 32:
+                    put_code(s, row + cy, col0 + 4 * i + cx, code, colors[cy])
+
+
+def title_card(g, fontpath):
+    """shown while a game loads (TITLE CARD ON): its name in big letters,
+    then who made it and how it's set up"""
+    s = Screen()
+    words, lines = g['TITLE'].split(), ['']
+    for w in words:                                   # 10 big letters a line
+        if lines[-1] and len(lines[-1]) + 1 + len(w) > 10:
+            lines.append(w)
+        else:
+            lines[-1] = (lines[-1] + ' ' + w).strip()
+    top = max(1, (16 - 4 * len(lines)) // 2)
+    for i, line in enumerate(lines):
+        big_text(s, fontpath, top + 4 * i, line, (WHITE, WHITE, LGREY, MGREY))
+    r = top + 4 * len(lines) + 1
+    s.center(r, 'BY ' + g['AUTHOR'], WHITE)
+    info = [('', g['REGION']), ('', g['PLAYERS'] + (' PLAYERS' if g['PLAYERS'] != '1' else ' PLAYER')),
+            ('', 'FULL SPEED')]
+    line = '   '.join(v for _, v in info)
+    s.center(r + 2, line, LGREY)
+    ports = [('PLAYER 1', 'PORT 2')] + ([('PLAYER 2', 'PORT 1')] if g['TWO'] else [])
+    text = '   '.join(f'{k} {v}' for k, v in ports)
+    c = (40 - len(text)) // 2
+    for k, v in ports:
+        s.put(r + 4, c, k, MGREY)
+        s.put(r + 4, c + len(k) + 1, v, LGREY)
+        c += len(k) + len(v) + 4
+    s.center(23, 'LOADING', YELLOW)
+    return s
+
+
 KEYS_PAGE = [('#IN-GAME KEYS', None), None, ('F1', 'GAME RESET'), ('F3', 'GAME SELECT'),
              ('F5', 'JOYSTICKS / KEYBOARD'), ('F7', 'SAVE A SCREENSHOT'),
              ('F8 ←', 'BACK TO THE MENU'), None,
@@ -399,6 +496,8 @@ if __name__ == '__main__':
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
     loader_config(1, True).render(font, os.path.join(out, 'loader-config.png'))
+    title_card(SZ, font.path).render(font, os.path.join(out, 'loader-card-sz.png'))
+    title_card(QB, font.path).render(font, os.path.join(out, 'loader-card-qb.png'))
     here = os.path.dirname(os.path.abspath(__file__))
     for g, name in ((QB, 'qb'), (SZ, 'sz')):
         pages = how_to_pages(os.path.join(here, '..', 'games', name, 'game.txt'))

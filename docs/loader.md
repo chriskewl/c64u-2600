@@ -326,3 +326,19 @@ Same look as a game's config (docs/mockups/loader-config.png), in groups:
 
 F1 SAVE (to a SETTINGS file next to the loader, with DOS_CMD_SAVE_REU),
 F3 DEFAULTS, F8 or ← BACK; NOT SAVED YET in the status bar until saved.
+
+## Title card (TITLE CARD ON)
+
+Shown while a game loads (docs/mockups/loader-card-*.png): the title in big
+letters, then BY AUTHOR (white), REGION / PLAYERS / SPEED and the joystick
+ports (setting medium grey, value light grey), LOADING in yellow at the
+bottom.
+
+Big letters: each letter of the C64's own font drawn twice the size, its
+8x8 pixels as 4x4 cells of quarter-block characters, so they need no new
+character set and match the rest of the screens. Up to 10 letters a line,
+wrapped at spaces; the four cell rows shade white, white, light grey,
+medium grey.
+
+(The mockup renderer now reads glyphs from the font's outlines instead of
+rasterizing at 8 pt, which put some block characters a row off.)
