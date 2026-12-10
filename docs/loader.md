@@ -14,14 +14,14 @@ Ultimates don't have it). Main setup: a folder on the SD card or USB stick:
         loader.prg
         loader.cfg      turbo registers, REU (16 MB), command interface
         games/          the .c26 files and GAMES.IDX
-        shots/          screenshots (.fpi)
+        screenscreenshots/    the player's F7 screenshots (.fpi)
 
 Files are read and written through the C64U's command interface ("Ultimate
 DOS", $DF1C-$DF1F, by Gideon's Logic): a game is opened and loaded straight
 into the REU in one command (DOS_CMD_LOAD_REU), then unpacked from there;
 screenshots are built in the REU and written with DOS_CMD_SAVE_REU. No
-serial bus, no slowdown. A .d81 version may follow for people who prefer disk
-images; it would use the ordinary (slower) disk routines.
+serial bus, no slowdown. No .d81 version: loading through the emulated
+drive's serial bus would be far slower and need separate code.
 
 | File | What it is |
 |---|---|
@@ -55,7 +55,7 @@ Made by the converter from a ROM and its `games/NAME` folder:
 3. **Game pictures:** stored at the 2600's size (160 x 192 colors, packed,
    far smaller than a 48 KB .fpi), captured by the converter at the frames
    listed in SCREENSHOT. The player's F7 screenshots are full .fpi files in
-   shots/, never in the .c26.
+   screenshots/, never in the .c26.
 4. **The game:** converted code assembled against the engine's fixed
    addresses, the ROM image, packed bank data for the REU, and settings
    (top line, frame rate, palette).
@@ -147,7 +147,7 @@ format of Run Stop Restored's C64U remake of the Commodore 64 Christmas Album
   placed where it appears on the screen, with the border color around it.
 
 Saving: the game pauses for a moment, the picture is built in the REU and
-written to `shots/` with DOS_CMD_SAVE_REU, a status line says SAVED and the
+written to `screenshots/` with DOS_CMD_SAVE_REU, a status line says SAVED and the
 file name, and the game goes on.
 
 File names: the game's file name, then the screenshot's number (no
@@ -161,7 +161,7 @@ the .FPI (the length C64 file lists show):
 - The loader reads the number as everything after the game's (cut) name,
   so a game whose name ends in a digit still works, and it sorts by the
   number itself (2 before 10), whatever order a file browser shows.
-- The number is one more than the highest already in shots/ for that game
+- The number is one more than the highest already in screenshots/ for that game
   (read with OPEN_DIR/READ_DIR once, when the game starts), so a picture is
   never written over, even after deleting some.
 The same pictures, packed, are the menu's screenshots.
@@ -276,7 +276,7 @@ DELETE, ← BACK; DEL greyed out on game pictures) (docs/mockups/loader-shots-*.
 
 - GAME PICTURE: the game's own pictures, packed in its .c26 (what the game
   looks like; can't be deleted). SCREENSHOT n: the player's own F7 shots
-  from shots/ (STRIKEZONEXMAS1.FPI is SCREENSHOT 1), oldest first, after
+  from screenshots/ (STRIKEZONEXMAS1.FPI is SCREENSHOT 1), oldest first, after
   the game pictures; the count runs over both (2 OF 4).
 - Cursor left/right: previous / next. F8 or ←: back to the game page.
 - DEL on a player's shot: the top bar reads DELETE STRIKEZONEXMAS1.FPI?
@@ -480,3 +480,13 @@ How old games keep working on new loaders: the games reach the engine only
 through a table of entry points at a fixed address (like the KERNAL's $FFD2).
 A new loader version may change anything behind the table, and only adds
 entries at its end, never moving or removing one.
+
+## Decided for the first release
+
+- Converter: stays the scripts in this repo for now; more games of different
+  kinds get converted first to widen compatibility.
+- No .d81 version.
+- Folders next to loader.prg: games/ and screenshots/.
+- One .cfg for the C64U and the Ultimate 64 (same firmware). Check on the
+  U64 that its turbo setting takes the same value.
+- First release packages Strike Zone Xmas only.
