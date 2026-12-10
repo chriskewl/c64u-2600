@@ -490,7 +490,10 @@ entries at its end, never moving or removing one.
 - Folders next to c64u-2600.prg: games/ and screenshots/.
 - One .cfg for the C64U and the Ultimate 64 (same firmware). Check on the
   U64 that its turbo setting takes the same value.
-- First release packages Strike Zone Xmas only.
+- First release packages Strike Zone Xmas only, as v0.1 (the holiday
+  preview).
+- Releases ship the loader only. The standalone game .prg files (build.sh's
+  out/NAME.prg) are for testing and are never in a public zip.
 
 Settings files: the program's name with .ini (c64u-2600.prg -> c64u-2600.ini)
 holds the loader's CONFIG as KEY=VALUE text
