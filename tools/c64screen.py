@@ -385,15 +385,15 @@ def game_page(g):
     for i, (k, key) in enumerate(rows):
         s.put(6 + i, 4, k, MGREY)
         s.put(6 + i, 15, g.get(key, '----'), LGREY)
-    box(s, 16, 0, 5, 40)                                   # as on the list: blank row, then the bar
-    s.put(16, 2, ' CONFIG ', MGREY)
+    box(s, 17, 0, 4, 40)                                   # two lines, a blank row, then the bar
+    s.put(17, 2, ' CONFIG ', MGREY)
     for r, (k1, v1, k2, v2) in enumerate((
             ('TV', 'COLOR', 'DIFFICULTY', 'B/B'),
             ('JOYSTICKS' if g['TWO'] else 'JOYSTICK', 'PORT 2+1' if g['TWO'] else 'PORT 2', 'SPEED', 'FULL'))):
-        s.put(17 + r, 2, k1, MGREY)                         # setting: medium grey
-        s.put(17 + r, 12, v1, LGREY)                        # its value: light grey
-        s.put(17 + r, 22, k2, MGREY)
-        s.put(17 + r, 33, v2, LGREY)
+        s.put(18 + r, 2, k1, MGREY)                         # setting: medium grey
+        s.put(18 + r, 12, v1, LGREY)                        # its value: light grey
+        s.put(18 + r, 22, k2, MGREY)
+        s.put(18 + r, 33, v2, LGREY)
     needs = g.get('NEEDS')                          # made for a newer loader: can't start
     sbar(s, 22, [(f'REQUIRES C64U 2600 V{needs} OR ABOVE', 'ALERT')] if needs else [(g['STATUS'], 'INFO')])
     off = [] if g['SHOTS'] else ['F5']

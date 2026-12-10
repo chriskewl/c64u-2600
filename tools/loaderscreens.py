@@ -98,7 +98,7 @@ def main():
         clear(s, r)
     for r in range(6, 14):
         clear(s, r, 15, 39)
-    for r in (17, 18):
+    for r in (18, 19):
         clear(s, r, 2, 11)
         clear(s, r, 12, 21)
         clear(s, r, 33, 38)

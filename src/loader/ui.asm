@@ -1071,7 +1071,7 @@ gamepage
         ldx #13
         jsr fprint
         lda #MGREY               ; config box: TV, joysticks; difficulty, speed
-        ldx #17
+        ldx #18
         ldy #2
         jsr text
         !scr "tv", 0
@@ -1079,7 +1079,7 @@ gamepage
         sta fcol
         lda #<k_tv
         ldy #>k_tv
-        ldx #17
+        ldx #18
         jsr fprint
         lda #<k_diff             ; B B -> B/B
         ldy #>k_diff
@@ -1093,7 +1093,7 @@ gamepage
         sta sp
         lda #>fbuf
         sta sp+1
-        ldx #17
+        ldx #18
         ldy #33
         lda #LGREY
         jsr print
@@ -1101,28 +1101,28 @@ gamepage
         and #4
         beq +
         lda #MGREY
-        ldx #18
+        ldx #19
         ldy #2
         jsr text
         !scr "joysticks", 0
         lda #LGREY
-        ldx #18
+        ldx #19
         ldy #12
         jsr text
         !scr "port 2+1", 0
         jmp ++
 +       lda #MGREY
-        ldx #18
+        ldx #19
         ldy #2
         jsr text
         !scr "joystick", 0
         lda #LGREY
-        ldx #18
+        ldx #19
         ldy #12
         jsr text
         !scr "port 2", 0
 ++      lda #LGREY
-        ldx #18
+        ldx #19
         ldy #33
         jsr text
         !scr "full", 0
