@@ -38,5 +38,35 @@ ctext   sta dsp
 +       rts
 t_load  !scr "loading", 0
 
+; ldrchk: A = 1 (Z clear) when the loader started this game: its title card
+; is on the screen already. (REU LDRFLAG "C26": the loader leaves it there;
+; ldrflag clears it later.) No REU: A = 0.
+ldrchk  lda #0
+        sta $02
+        ldx #6
+-       lda lcq,x
+        sta $df02,x
+        dex
+        bpl -
+        lda #0
+        sta $df0a
+        lda #$91
+        sta $df01
+        lda #0
+        ldx $02
+        cpx #"C"
+        bne +
+        ldx $03
+        cpx #"2"
+        bne +
+        ldx $04
+        cpx #"6"
+        bne +
+        lda #1
++       sta ldrsk
+        rts
+lcq     !byte $02, $00, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0
+ldrsk   !byte 0                  ; 1: started by the loader
+
         !source "title.asm"      ; t_game: name and region (from build.sh)
 

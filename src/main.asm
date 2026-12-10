@@ -310,6 +310,8 @@ start   sei
         lda #0                   ; black screen, white text
         sta $d020
         sta $d021
+        jsr ldrchk               ; from the loader: its title card stays
+        bne +
         lda #1
         sta $0286
         lda #$93
@@ -322,10 +324,14 @@ start   sei
         lda #<t_game
         ldy #>t_game
         jsr ctext
++
 !ifdef BANKED {
         jsr reuinit              ; window banks -> REU (stops here without one)
 }
-        jsr wait1s               ; let the title be read
+        lda ldrsk                ; let the title be read (the loader's: it was)
+        bne +
+        jsr wait1s
++
 +       sei                      ; the KERNAL (JiffyDOS) printing turns IRQs back on
         lda #$7f                 ; silence CIA1 IRQs and CIA2 NMIs, acknowledge
         sta $dc0d

@@ -137,6 +137,18 @@ def main():
         s = C.Screen()
         C.dialog(s, 'QUIT TO BASIC', 'YOU SURE YOU WISH TO QUIT?', ['NO', 'YES'], sel)
         total += emit(f, f'sc_quit{sel}', s)
+    # big letters for the title card (as c64screen.big_text): screen codes
+    # 0-63, each 4x4 characters made of quarter blocks
+    q = C.quad_chars(font)
+    f.write('bigfont\n')
+    for code in range(64):
+        b = C.glyph_bits(font, code)
+        cells = []
+        for cy in range(4):
+            for cx in range(4):
+                pat = (b[2 * cy][2 * cx], b[2 * cy][2 * cx + 1], b[2 * cy + 1][2 * cx], b[2 * cy + 1][2 * cx + 1])
+                cells.append(q[tuple(int(x) for x in pat)])
+        f.write('        !byte ' + ', '.join(f'${x:02x}' for x in cells) + '\n')
     f.close()
     print(f'loader screens: {total} bytes packed')
 

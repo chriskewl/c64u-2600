@@ -40,6 +40,8 @@ SPRBLK2 = $0380                  ; the dots' (block 14)
 scrn    jsr scrbuf
         lda #0
         sta $d015
+        sta $d020                ; black (every screen sets it again)
+        sta $d021
         ldx #0
 -       lda BUFB,x
         sta $0400,x
@@ -1645,6 +1647,344 @@ qtog    lda qsel
         sta qsel
         jmp qshow
 qsel    !byte 0
+
+; ------------------------------------------------------------------ title card
+; titlecard: the game's name in big letters (10 a line, by words), BY
+; author, its region, players and speed, which port is whose, LOADING
+; (docs/mockups/loader-titlecard.png). tp = the game, hdr read.
+titlecard
+        lda #0
+        sta $d015
+        sta $d020
+        sta $d021
+        jsr cls
+        lda tp                   ; the title -> lines of up to 10
+        clc
+        adc #32
+        sta sp
+        lda tp+1
+        adc #0
+        sta sp+1
+        lda #0
+        sta tln                  ; lines
+        sta tlen                 ; this line's length
+        ldy #0
+tcword  lda (sp),y               ; skip spaces
+        bne +
+        jmp tcdone
++       cmp #32
+        bne +
+        iny
+        bne tcword
++       sty tws                  ; word: from tws, wlen long
+        ldx #0
+-       lda (sp),y
+        beq +
+        cmp #32
+        beq +
+        iny
+        inx
+        bne -
++       stx twl
+        lda tlen                 ; fits on this line (with a space)?
+        beq tcput
+        clc
+        adc #1
+        adc twl
+        cmp #11
+        bcc tcspace
+        lda tln                  ; next line (3 at most)
+        cmp #2
+        bcc +
+        jmp tcdone
++
+        inc tln
+        lda #0
+        sta tlen
+        beq tcput
+tcspace jsr tcbuf
+        lda #32
+        sta tlines,x
+        inc tlen
+tcput   ldy tws
+-       lda tlen
+        cmp #10
+        bcs +
+        jsr tcbuf
+        lda (sp),y
+        sta tlines,x
+        inc tlen
+        iny
+        dec twl
+        bne -
++       ldx tln                  ; (remember the length)
+        lda tlen
+        sta tlens,x
+        lda (sp),y
+        bne +
+        jmp tcdone
++       jmp tcword
+tcbuf   lda tln                  ; X = tln * 11 + tlen
+        asl
+        sta tt
+        asl
+        asl
+        clc
+        adc tt
+        adc tln
+        adc tlen
+        tax
+        rts
+tcdone  inc tln                  ; (lines, not the last index)
+        lda #4                   ; top = (16 - 4 * lines) / 2, at least 1
+        sec
+        sbc tln
+        asl
+        cmp #1
+        bcs +
+        lda #1
++       sta ttop
+        lda #0
+        sta tli
+tcline  ldx tli                  ; each line: centered, 4 columns a letter
+        lda tlens,x
+        asl
+        asl
+        sta tt
+        lda #40
+        sec
+        sbc tt
+        lsr
+        sta tcol
+        lda tli
+        asl
+        asl
+        adc ttop
+        sta trow
+        lda tli                  ; its letters from tlines + tli * 11
+        asl
+        sta tt
+        asl
+        asl
+        clc
+        adc tt
+        adc tli
+        sta tlx
+        ldx tli
+        lda tlens,x
+        sta tlc
+-       lda tlc
+        beq ++
+        ldx tlx
+        lda tlines,x
+        and #$3f
+        jsr bigch
+        inc tlx
+        lda tcol
+        clc
+        adc #4
+        sta tcol
+        dec tlc
+        jmp -
+++      inc tli
+        lda tli
+        cmp tln
+        bne tcline
+        lda tln                  ; r = top + 4 * lines + 1
+        asl
+        asl
+        sec
+        adc ttop
+        sta trow
+        jsr lbstart              ; BY author
+        lda #<t_by
+        ldy #>t_by
+        jsr catstr
+        lda #<k_author
+        ldy #>k_author
+        jsr field
+        jsr catfb
+        ldx trow
+        lda #WHITE
+        jsr cline
+        jsr lbstart              ; PAL60   1-2 PLAYERS   FULL SPEED
+        lda #<k_region
+        ldy #>k_region
+        jsr field
+        bcs +
+        jsr catfb
+        lda #<t_3sp
+        ldy #>t_3sp
+        jsr catstr
++       jsr catplayers
+        lda #<t_1sp              ; (catplayers ended with 2 spaces: one more)
+        ldy #>t_1sp
+        jsr catstr
+        lda #<t_full
+        ldy #>t_full
+        jsr catstr
+        lda trow
+        clc
+        adc #2
+        tax
+        lda #LGREY
+        jsr cline
+        lda trow                 ; PLAYER 1 PORT 2   PLAYER 2 PORT 1
+        clc
+        adc #4
+        sta trow
+        lda hdr+6
+        and #4
+        beq +
+        lda #3                   ; (both: 33 characters from column 3)
+        jmp ++
++       lda #12                  ; (one: 15 from column 12)
+++      sta tcol
+        lda #<t_p1
+        ldy #>t_p1
+        jsr tcport
+        lda hdr+6
+        and #4
+        beq +
+        lda tcol
+        clc
+        adc #3
+        sta tcol
+        lda #<t_p2
+        ldy #>t_p2
+        jsr tcport
++       jsr lbstart
+        lda #<t_load2
+        ldy #>t_load2
+        jsr catstr
+        ldx #23
+        lda #YELLOW
+        jmp cline
+tcport  sta sp                   ; "PLAYER n" in medium grey, "PORT m" light
+        sty sp+1
+        ldx trow
+        ldy tcol
+        lda #MGREY
+        jsr print
+        lda tcol
+        clc
+        adc #9
+        sta tcol
+        lda sp
+        clc
+        adc #9
+        sta sp
+        bcc +
+        inc sp+1
++       ldx trow
+        ldy tcol
+        lda #LGREY
+        jsr print
+        lda tcol
+        clc
+        adc #6
+        sta tcol
+        rts
+; bigch: A = screen code 0-63 at trow, tcol: 4 x 4 characters, rows white,
+; white, light grey, medium grey
+bigch   sta zm               ; * 16
+        lda #0
+        sta zm+1
+        ldx #4
+-       asl zm
+        rol zm+1
+        dex
+        bne -
+        lda zm
+        clc
+        adc #<bigfont
+        sta zm
+        lda zm+1
+        adc #>bigfont
+        sta zm+1
+        lda #0
+        sta tby
+-       lda trow
+        clc
+        adc tby
+        tax
+        lda rowlo,x
+        clc
+        adc tcol
+        sta dp
+        lda rowhi,x
+        adc #0
+        sta dp+1
+        ldx tby
+        lda bigcols,x
+        tax
+        lda tby
+        asl
+        asl
+        tay
+        lda (zm),y
+        sty tt
+        ldy #0
+        jsr bigput
+        ldy tt
+        iny
+        lda (zm),y
+        ldy #1
+        jsr bigput
+        ldy tt
+        iny
+        iny
+        lda (zm),y
+        ldy #2
+        jsr bigput
+        ldy tt
+        iny
+        iny
+        iny
+        lda (zm),y
+        ldy #3
+        jsr bigput
+        inc tby
+        lda tby
+        cmp #4
+        bne -
+        rts
+bigput  cmp #32                  ; (a space leaves the screen as it is)
+        beq +
+        jmp sbput
++       rts
+bigcols !byte WHITE, WHITE, LGREY, MGREY
+; cline: lbuf centered on row X in color A
+cline   sta pcol
+        lda #40
+        sec
+        sbc lbn
+        lsr
+        tay
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        lda pcol
+        jmp print
+tln     !byte 0
+tlen    !byte 0
+tws     !byte 0
+twl     !byte 0
+tt      !byte 0
+ttop    !byte 0
+tli     !byte 0
+tlx     !byte 0
+tlc     !byte 0
+tby     !byte 0
+tlens   !fill 3, 0
+tlines  !fill 33, 32
+t_3sp   !scr "   ", 0
+t_1sp   !scr " ", 0
+t_full  !scr "full speed", 0
+t_p1    !scr "player 1", 0, "port 2", 0
+t_p2    !scr "player 2", 0, "port 1", 0
+t_load2 !scr "loading", 0
 
 ; ------------------------------------------------------------------ text
 k_author !text "AUTHOR="

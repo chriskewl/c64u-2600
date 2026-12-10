@@ -60,7 +60,8 @@ warm    jsr setup
         bne -
         jmp mainpage
 
-start   lda #$35                 ; the engine images -> REU ENGBANK (their
+start   sei                      ; (no KERNAL interrupt with the KERNAL out)
+        lda #$35                 ; the engine images -> REU ENGBANK (their
         sta $01                  ; place here becomes the buffers)
         ldx #6
 -       lda engregs,x
@@ -1012,19 +1013,13 @@ asc2scr cmp #'@'
         !source "ui.asm"
 
 ; ------------------------------------------------------------------ running a game
-rungame lda #<t_load
-        sta sp
-        lda #>t_load
-        sta sp+1
-        ldx #22
-        lda #LBLUE
-        jsr sbar
-        lda cur
+rungame lda cur
         jsr gameptr
         jsr readhdr              ; its header again (the section table)
         bcc +
         jmp lderr
-+       jsr loadfile             ; the whole file to REU $f80000
++       jsr titlecard            ; big name, who made it, LOADING
+        jsr loadfile             ; the whole file to REU $f80000
         bcc +
         jmp lderr
 +       lda #'G'                 ; where the game section is
