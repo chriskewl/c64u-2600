@@ -29,7 +29,8 @@ for rnd in range(2):
     run(lambda: False, 40_000_000 if rnd == 0 else 20_000_000)
     print(ucisim.screen(mem).split('\n')[0:6])
     for i in range(n): tap((0, 7))
-    mem.keys.add((0, 1))
+    tap((0, 1), 8_000_000)                               # RETURN: the game page
+    mem.keys.add((0, 1))                                 # RETURN again: play
     ok = run(lambda: cpu.pc == 0x080D and mem.ram[0x0801:0x0810] == want[0:15], 900_000_000)
     mem.keys.discard((0, 1))
     print('round', rnd, 'game started:', ok, 'memory matches:', bytes(mem.ram[0x0801:0xD000]) == want, f'{time.time()-t0:.0f}s', flush=True)

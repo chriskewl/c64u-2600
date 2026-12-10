@@ -1,0 +1,1650 @@
+; C64U 2600 LOADER - the menus (docs/loader.md, docs/mockups): the game
+; list (with the holiday scene while there are one or two games), the game
+; page, HOW TO, HELP, ABOUT and the QUIT pop-up. The fixed parts of each
+; screen come from the mockups (tools/loaderscreens.py -> screens.asm); the
+; code here fills in the rest.
+; by Chris Kewl
+
+BLACK   = 0
+WHITE   = 1
+CYAN    = 3
+YELLOW  = 7
+DGREY   = 11
+MGREY   = 12
+LBLUE   = 14
+LGREY   = 15
+
+K_DOWN  = 1                      ; getkey's answers
+K_UP    = 2
+K_RET   = 3
+K_F1    = 4
+K_F2    = 5
+K_F3    = 6
+K_F4    = 7
+K_F5    = 8
+K_F6    = 9
+K_F7    = 10
+K_F8    = 11
+K_BACK  = 12                     ; <-
+K_STAR  = 13
+K_PLUS  = 14
+K_MINUS = 15
+K_LEFT  = 16
+K_RIGHT = 17
+
+SPRBLK  = $0340                  ; the ornaments' sprite shape (block 13)
+
+; ------------------------------------------------------------------ screens
+; scrn: A/Y = a packed screen (codes, then colors) -> the screen; sprites off
+scrn    jsr scrbuf
+        lda #0
+        sta $d015
+        ldx #0
+-       lda BUFB,x
+        sta $0400,x
+        lda BUFB + $100,x
+        sta $0500,x
+        lda BUFB + $200,x
+        sta $0600,x
+        lda BUFB + $2e8,x
+        sta $06e8,x
+        lda BUFB + 1000,x
+        sta $d800,x
+        lda BUFB + 1000 + $100,x
+        sta $d900,x
+        lda BUFB + 1000 + $200,x
+        sta $da00,x
+        lda BUFB + 1000 + $2e8,x
+        sta $dae8,x
+        inx
+        bne -
+        rts
+scrbuf  sta zs                   ; A/Y packed -> BUFB
+        sty zs+1
+        lda #<BUFB
+        sta zd
+        lda #>BUFB
+        sta zd+1
+        jmp lzdec
+
+; sbar: X = row, sp = label (screen codes, 0-terminated), A = its color: a
+; SIDAmp bar, the line lit near the centered label (as c64screen.py's sbar)
+sbar    sta sbcol
+        stx sbrow
+        ldy #0                   ; label width w = length + 2
+-       lda (sp),y
+        beq +
+        iny
+        bne -
++       iny
+        iny
+        sty sbw
+        lda #40                  ; p = (40 - w) / 2
+        sec
+        sbc sbw
+        lsr
+        sta sbp
+        clc
+        adc sbw
+        sta sbe                  ; first column after the label
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        lda #32
+        ldy #0
+        sta (dp),y
+        ldy #39
+        sta (dp),y
+        ldy #1
+sbloop  cpy sbp                  ; d = distance from the label
+        bcs +
+        tya
+        eor #$ff
+        sec
+        adc sbp                  ; p - c
+        jmp sbd
++       cpy sbe
+        bcc sblab
+        tya
+        sec
+        sbc sbe
+        clc
+        adc #1                   ; c - (p + w - 1)
+sbd     ldx #DGREY
+        cmp #5
+        bcs +
+        ldx #MGREY
+        cmp #3
+        bcs +
+        ldx #LGREY
++       lda #$40
+        jsr sbput
+        jmp sbnext
+sblab   tya                      ; in the label: reversed, its color
+        sec
+        sbc sbp                  ; index in " label "
+        beq sbsp
+        tax
+        inx
+        cpx sbw
+        beq sbsp
+        sty sbt
+        tax
+        dex
+        txa
+        tay
+        lda (sp),y
+        ldy sbt
+        ora #$80
+        ldx sbcol
+        jsr sbput
+        jmp sbnext
+sbsp    lda #$a0
+        ldx sbcol
+        jsr sbput
+sbnext  iny
+        cpy #39
+        bne sbloop
+        rts
+sbput   sta (dp),y               ; A at column Y, color X
+        lda dp+1
+        pha
+        clc
+        adc #$d4
+        sta dp+1
+        txa
+        sta (dp),y
+        pla
+        sta dp+1
+        rts
+sbcol   !byte 0
+sbrow   !byte 0
+sbw     !byte 0
+sbp     !byte 0
+sbe     !byte 0
+sbt     !byte 0
+
+; text: X = row, Y = column, A = color, then the string's address follows
+; the JSR (0-terminated screen codes)
+text    sta pcol
+        stx trow
+        sty tcol
+        pla
+        sta sp
+        pla
+        sta sp+1
+        inc sp
+        bne +
+        inc sp+1
++       ldy #0
+-       lda (sp),y
+        beq +
+        iny
+        bne -
++       tya                      ; return after the string
+        clc
+        adc sp
+        tax
+        lda sp+1
+        adc #0
+        pha
+        txa
+        pha
+        ldx trow
+        ldy tcol
+        lda pcol
+        jmp print
+trow    !byte 0
+tcol    !byte 0
+
+; key: X = row, Y = column: a key name in reverse cyan (SIDAmp), sp = name
+rkey    lda #$80
+        sta prev
+        lda #CYAN
+        jsr print
+        lda #0
+        sta prev
+        rts
+
+; ------------------------------------------------------------------ keys
+; getkey: waits for every key to be up, then for one of ours; A = K_...
+getkey  jsr scankey
+        bne getkey
+-       jsr scankey
+        beq -
+        sta gk1
+        ldx #0                   ; a little debounce, then look again (SHIFT
+        ldy #0                   ; may have come a moment after the key)
+--      dey
+        bne --
+        dex
+        bne --
+        jsr scankey
+        bne +
+        lda gk1
++       rts
+gk1     !byte 0
+; scankey: A = the key down now (0: none)
+scankey lda #$ff                 ; joystick in port 2 first
+        sta $dc00
+        lda $dc00
+        ldx #K_UP
+        lsr
+        bcc skhit
+        ldx #K_DOWN
+        lsr
+        bcc skhit
+        ldx #K_LEFT
+        lsr
+        bcc skhit
+        ldx #K_RIGHT
+        lsr
+        bcc skhit
+        ldx #K_RET
+        lsr
+        bcc skhit
+        lda #$fd                 ; SHIFT (left: row 1 bit 7, right: row 6 bit 4)
+        sta $dc00
+        lda $dc01
+        and #$80
+        beq +
+        lda #$bf
+        sta $dc00
+        lda $dc01
+        and #$10
+        beq +
+        lda #0
+        beq ++
++       lda #1
+++      sta shift
+        ldx #NKEYS - 1
+-       lda kcol,x
+        sta $dc00
+        lda $dc01
+        and kbit,x
+        beq +
+        dex
+        bpl -
+        lda #0
+        rts
++       lda shift
+        beq +
+        lda kshf,x
+        rts
++       lda kcod,x
+        rts
+skhit   txa
+        rts
+shift   !byte 0
+;               RET    CRSR>    F7     F1     F3     F5     CRSRv   <-      *      +      -
+kcol    !byte $fe,   $fe,     $fe,   $fe,   $fe,   $fe,   $fe,    $7f,    $bf,   $df,   $df
+kbit    !byte $02,   $04,     $08,   $10,   $20,   $40,   $80,    $02,    $02,   $01,   $08
+kcod    !byte K_RET, K_RIGHT, K_F7,  K_F1,  K_F3,  K_F5,  K_DOWN, K_BACK, K_STAR, K_PLUS, K_MINUS
+kshf    !byte K_RET, K_LEFT,  K_F8,  K_F2,  K_F4,  K_F6,  K_UP,   K_BACK, K_STAR, K_PLUS, K_MINUS
+NKEYS   = 11
+
+; ------------------------------------------------------------------ numbers
+; num: A (0-255) -> nbuf as screen codes, 0-terminated, no leading zeros
+num     ldx #0
+        ldy #100
+        jsr ndig
+        ldy #10
+        jsr ndig
+        ora #$30
+        sta nbuf,x
+        inx
+        lda #0
+        sta nbuf,x
+        rts
+ndig    sty nd
+        ldy #$2f
+-       iny
+        sec
+        sbc nd
+        bcs -
+        adc nd
+        cpy #$30
+        bne +
+        cpx #0
+        beq ++
++       pha
+        tya
+        sta nbuf,x
+        inx
+        pla
+++      rts
+nd      !byte 0
+nbuf    !fill 4, 0
+
+; cat: append the 0-terminated screen codes at sp to lbuf (at lbn)
+cat     ldy #0
+        ldx lbn
+-       lda (sp),y
+        beq +
+        sta lbuf,x
+        inx
+        iny
+        cpx #39
+        bne -
++       stx lbn
+        lda #0
+        sta lbuf,x
+        rts
+lbn     !byte 0
+lbuf    !fill 40, 0
+catnum  jsr num
+        lda #<nbuf
+        sta sp
+        lda #>nbuf
+        sta sp+1
+        jmp cat
+catstr  sta sp                   ; A/Y = string
+        sty sp+1
+        jmp cat
+lbstart lda #0
+        sta lbn
+        sta lbuf
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        rts
+
+; ------------------------------------------------------------------ metadata
+; field: A/Y = key (ASCII, with '='); the value from hdr's M section ->
+; fbuf as screen codes (at most 30); carry set and "----" if it isn't there
+field   sta fkey
+        sty fkey+1
+        lda #'M'
+        jsr secoff
+        bcs fdnone
+fdscan  ldy #0
+-       lda (fkey),y
+        cmp #'='
+        beq fdfound
+        cmp (dp),y
+        bne fdskip
+        iny
+        bne -
+fdfound cmp (dp),y
+        bne fdskip
+        iny
+        tya
+        clc
+        adc dp
+        sta dp
+        bcc +
+        inc dp+1
++       ldy #0
+-       lda (dp),y
+        cmp #$0d
+        beq +
+        cpy flen
+        beq +
+        jsr asc2scr
+        sta fbuf,y
+        iny
+        bne -
++       lda #0
+        sta fbuf,y
+        clc
+        rts
+fdskip  ldy #0                   ; the next line
+-       lda (dp),y
+        inc dp
+        bne +
+        inc dp+1
++       cmp #$0d
+        bne -
+        lda dp+1
+        cmp #>(hdr + 512)
+        bcc fdscan
+fdnone  ldy #4
+-       lda t_dash,y
+        sta fbuf,y
+        dey
+        bpl -
+        sec
+        rts
+fkey    = $fe                    ; (zero page: (fkey),y)
+fbuf    !fill 32, 0
+flen    !byte 30                 ; longest value field gives
+t_dash  !scr "----", 0
+
+; fprint: field A/Y at row X, column fcol, color fclr
+fprint  stx frow
+        pha
+        lda #40                  ; (no further than the right edge)
+        sec
+        sbc fcol
+        sta flen
+        pla
+        jsr field
+        lda #30
+        sta flen
+        lda #<fbuf
+        sta sp
+        lda #>fbuf
+        sta sp+1
+        ldx frow
+        ldy fcol
+        lda fclr
+        jmp print
+frow    !byte 0
+fcol    !byte 0
+fclr    !byte 0
+
+; released: RELEASED=YYYY-MM-DD as DEC 8, 2023 in fbuf (else as it is)
+rlx     rts
+released
+        lda #<k_rel
+        ldy #>k_rel
+        jsr field
+        bcs rlx
+        lda fbuf+4
+        cmp #'-'
+        bne rlx
+        lda fbuf+7
+        cmp #'-'
+        bne rlx
+        lda fbuf+5               ; month 1-12
+        and #$0f
+        tax
+        lda fbuf+6
+        and #$0f
+        cpx #0
+        beq +
+        clc
+        adc #10
++       cmp #1
+        bcc rlx
+        cmp #13
+        bcs rlx
+        sta rmon
+        jsr lbstart
+        lda rmon                 ; "DEC "
+        sec
+        sbc #1
+        sta rmon
+        asl
+        adc rmon
+        tax
+        ldy #0
+-       lda months,x
+        sta lbuf,y
+        inx
+        iny
+        cpy #3
+        bne -
+        lda #32
+        sta lbuf+3
+        ldy #4
+        lda fbuf+8               ; day, no leading zero
+        cmp #$30
+        beq +
+        sta lbuf,y
+        iny
++       lda fbuf+9
+        sta lbuf,y
+        iny
+        lda #$2c                 ; ", "
+        sta lbuf,y
+        iny
+        lda #32
+        sta lbuf,y
+        iny
+        ldx #0
+-       lda fbuf,x
+        sta lbuf,y
+        iny
+        inx
+        cpx #4
+        bne -
+        lda #0
+        sta lbuf,y
+-       lda lbuf,y
+        sta fbuf,y
+        dey
+        bpl -
+        rts
+rmon    !byte 0
+months  !scr "janfebmaraprmayjunjulaugsepoctnovdec"
+
+; ------------------------------------------------------------------ the list
+; mainpage: the game list (with the holiday scene for one or two games)
+mainpage
+        lda ngames
+        cmp #3
+        bcs +
+        lda #<sc_holiday
+        ldy #>sc_holiday
+        jsr scrn
+        jsr ornaments
+        lda #2
+        sta mpage
+        jmp ++
++       lda #<sc_list
+        ldy #>sc_list
+        jsr scrn
+        lda #12
+        sta mpage
+++      jsr drawlist
+mloop   jsr getkey
+        cmp #K_DOWN
+        bne +
+        lda cur
+        clc
+        adc #1
+        cmp ngames
+        bcs mmove
+        sta cur
+        sec
+        sbc top
+        cmp mpage
+        bcc mmove
+        inc top
+        jmp mmove
++       cmp #K_UP
+        bne +
+        lda cur
+        beq mmove
+        dec cur
+        lda cur
+        cmp top
+        bcs mmove
+        sta top
+        jmp mmove
++       cmp #K_RET
+        beq mopen
+        cmp #K_F1
+        beq mopen
+        cmp #K_F3                ; random game: its page
+        bne +
+        lda ngames
+        beq mmove
+        jsr random
+        sta cur
+        sec
+        sbc mpage
+        bcc mtop
+        adc #0
+        sta top
+        jmp mopen
+mtop    lda #0
+        sta top
+        jmp mopen
++       cmp #K_F5
+        bne +
+        jmp help
++       cmp #K_F6
+        bne +
+        jmp about
++       cmp #K_F2                ; read the disk again
+        bne +
+        jsr reread
+        jmp mainpage
++       cmp #K_F8
+        bne +
+        jmp quit
++       jmp mloop
+mmove   jsr drawlist
+        jmp mloop
+mopen   lda ngames
+        bne +
+        jmp mloop
++       jmp gamepage
+mpage   !byte 12
+
+random  lda $d012                ; A = a game number, 0..ngames-1
+        eor rseed
+        adc $dc04
+        sta rseed
+-       cmp ngames
+        bcc +
+        sec
+        sbc ngames
+        jmp -
++       rts
+rseed   !byte $5a
+
+reread  lda #<sc_list            ; F2: the games folder again
+        ldy #>sc_list
+        jsr scrn
+        jsr lbstart
+        lda #<t_reading
+        ldy #>t_reading
+        jsr catstr
+        ldx #22
+        lda #LBLUE
+        jsr sbar
+        jsr listgames
+        jsr readheads
+        lda #0
+        sta cur
+        sta top
+        rts
+
+; ornaments: the holiday tree's lights, as sprites
+ornaments
+        ldx #20
+-       lda sprshape,x
+        sta SPRBLK,x
+        dex
+        bpl -
+        ldx #63 - 21
+        lda #0
+-       sta SPRBLK + 21,x
+        dex
+        bpl -
+        lda #0
+        sta $d010
+        sta $d017
+        sta $d01d
+        sta $d01c
+        ldx #NORN - 1
+-       lda #SPRBLK / 64
+        sta $07f8,x
+        lda orn_c,x
+        sta $d027,x
+        txa
+        asl
+        tay
+        lda orn_x,x
+        sta $d000,y
+        lda orn_y,x
+        sta $d001,y
+        dex
+        bpl -
+        lda #(1 << NORN) - 1
+        sta $d015
+        rts
+sprshape !byte $78, 0, 0, $fc, 0, 0, $fc, 0, 0, $fc, 0, 0, $fc, 0, 0, $78, 0, 0, 0, 0, 0
+
+; drawlist: the games (rows 3 on), the chosen one's details, the status bar
+drawlist
+        ldx #3
+-       jsr clrrow
+        jsr colrow
+        inx
+        txa
+        sec
+        sbc #3
+        cmp mpage
+        bne -
+        lda ngames
+        bne +
+        lda #<t_nogames2
+        sta sp
+        lda #>t_nogames2
+        sta sp+1
+        ldx #3
+        ldy #1
+        lda #YELLOW
+        jmp print
++       lda #0
+        sta ig
+dlrow   lda ig
+        clc
+        adc top
+        cmp ngames
+        bcc +
+        jmp dlscroll
++       jsr gameptr
+        lda ig
+        clc
+        adc #3
+        sta lrow
+        lda ig
+        clc
+        adc top
+        cmp cur
+        bne dlplain
+        ldx lrow                 ; the cursor: black on white, the whole row
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #38
+-       lda #$a0
+        sta (dp),y
+        dey
+        bpl -
+        ldx lrow
+        lda #WHITE
+        jsr colrow2
+        lda #$80
+        sta prev
+        lda #WHITE
+        bne dltitle
+dlplain lda #0
+        sta prev
+        ldy #63
+        lda (tp),y
+        beq +
+        lda #DGREY               ; can't run here
+        bne dltitle
++       lda #LGREY
+dltitle sta lcol
+        lda tp                   ; the title (or the file name if none)
+        clc
+        adc #32
+        sta sp
+        lda tp+1
+        adc #0
+        sta sp+1
+        ldy #0
+        lda (sp),y
+        bne +
+        lda tp
+        sta sp
+        lda tp+1
+        sta sp+1
++       ldx lrow
+        ldy #1
+        lda prev                 ; (reversed: its color is the cursor's)
+        beq +
+        lda #WHITE
+        bne ++
++       lda lcol
+++      jsr print
+        lda #0
+        sta prev
+        inc ig
+        lda ig
+        cmp mpage
+        beq dlscroll
+        jmp dlrow
+dlscroll
+        lda ngames               ; scroll bar in column 39 (a longer list)
+        cmp mpage
+        bcc dldet
+        beq dldet
+        lda #3
+        sta srow
+-       ldx srow
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #39
+        lda #$66                 ; track
+        ldx #DGREY
+        jsr sbput
+        inc srow
+        lda srow
+        cmp #3 + 12
+        bne -
+        lda top                  ; marker: row 3 + top * 11 / (ngames - 12)
+        ldx #11
+        jsr mul8
+        lda ngames
+        sec
+        sbc #12
+        jsr div8
+        clc
+        adc #3
+        tax
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #39
+        lda #$a0
+        ldx #MGREY
+        jsr sbput
+dldet   jsr details
+        jsr lbstart              ; status bar
+        lda mpage
+        cmp #12
+        beq +
+        lda ngames               ; "1 GAME" / "2 GAMES"
+        jsr catnum
+        lda #<t_game1
+        ldy #>t_game1
+        jsr catstr
+        lda ngames
+        cmp #1
+        beq ++
+        lda #<t_s
+        ldy #>t_s
+        jsr catstr
+        jmp ++
++       lda top                  ; "1-12 OF 40 GAMES"
+        clc
+        adc #1
+        jsr catnum
+        lda #<t_dashc
+        ldy #>t_dashc
+        jsr catstr
+        lda top
+        clc
+        adc #12
+        cmp ngames
+        bcc +
+        lda ngames
++       jsr catnum
+        lda #<t_of
+        ldy #>t_of
+        jsr catstr
+        lda ngames
+        jsr catnum
+        lda #<t_games
+        ldy #>t_games
+        jsr catstr
+++      lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #22
+        lda #LBLUE
+        jmp sbar
+srow    !byte 0
+lrow    !byte 0
+lcol    !byte 0
+
+; colrow: X = row in light grey (keeps X); colrow2: in color A
+colrow  lda #LGREY
+colrow2 pha
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        clc
+        adc #$d4
+        sta dp+1
+        pla
+        ldy #39
+-       sta (dp),y
+        dey
+        bpl -
+        rts
+
+; mul8 / div8: A * X -> A (8-bit), A = mres / A
+mul8    sta mres
+        lda #0
+-       cpx #0
+        beq +
+        clc
+        adc mres
+        dex
+        jmp -
++       sta mres
+        rts
+div8    sta dv
+        ldx #0
+        lda mres
+-       cmp dv
+        bcc +
+        sbc dv
+        inx
+        jmp -
++       txa
+        rts
+mres    !byte 0
+dv      !byte 0
+
+; details: the chosen game in the box (rows 17-19): title, BY author, then
+; year, region, players and genre
+details ldx #17
+-       lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #37
+        lda #32
+--      sta (dp),y
+        dey
+        cpy #1
+        bne --
+        inx
+        cpx #20
+        bne -
+        lda cur
+        jsr gameptr
+        jsr readhdr
+        bcc +
+        rts
++       lda tp
+        clc
+        adc #32
+        sta sp
+        lda tp+1
+        adc #0
+        sta sp+1
+        ldx #17
+        ldy #2
+        lda #WHITE
+        jsr print
+        lda #MGREY
+        ldx #18
+        ldy #2
+        jsr text
+        !scr "by", 0
+        lda #5
+        sta fcol
+        lda #LGREY
+        sta fclr
+        lda #<k_author
+        ldy #>k_author
+        ldx #18
+        jsr fprint
+        jsr lbstart              ; 2023  PAL60  1-2 PLAYERS  SPORTS
+        lda #<k_rel
+        ldy #>k_rel
+        jsr field
+        bcs +
+        lda fbuf+4               ; YYYY-MM-DD: the year
+        cmp #$2d
+        bne ++
+        lda #0
+        sta fbuf+4
+++      jsr catfb
+        lda #<t_2sp
+        ldy #>t_2sp
+        jsr catstr
++
+        lda #<k_region
+        ldy #>k_region
+        jsr catfld
+        jsr catplayers
+        lda #<k_genre
+        ldy #>k_genre
+        jsr catfld
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #19
+        ldy #2
+        lda #LGREY
+        jmp print
+catfld  jsr field                ; field A/Y + "  " (nothing if it's
+        bcs +                    ; missing; carry set then)
+        jsr catfb
+        lda #<t_2sp
+        ldy #>t_2sp
+        jsr catstr
+        clc
++       rts
+catfb   lda #<fbuf
+        ldy #>fbuf
+        jmp catstr
+catplayers
+        lda #<k_players          ; "1 PLAYER" / "1-2 PLAYERS"
+        ldy #>k_players
+        jsr field
+        bcs +
+        jsr catfb
+        lda #<t_player
+        ldy #>t_player
+        jsr catstr
+        lda fbuf
+        cmp #$31
+        bne ++
+        lda fbuf+1
+        beq +++
+++      lda #<t_s
+        ldy #>t_s
+        jsr catstr
++++     lda #<t_2sp
+        ldy #>t_2sp
+        jsr catstr
++       rts
+
+; ------------------------------------------------------------------ the game page
+gamepage
+        lda #<sc_game
+        ldy #>sc_game
+        jsr scrn
+        lda cur
+        jsr gameptr
+        jsr readhdr
+        lda tp                   ; title bar
+        clc
+        adc #32
+        sta sp
+        lda tp+1
+        adc #0
+        sta sp+1
+        ldx #1
+        lda #WHITE
+        jsr sbar
+        jsr lbstart              ; BY author, centered, white
+        lda #<t_by
+        ldy #>t_by
+        jsr catstr
+        lda #<k_author
+        ldy #>k_author
+        jsr field
+        jsr catfb
+        lda #40
+        sec
+        sbc lbn
+        lsr
+        tay
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #3
+        lda #WHITE
+        jsr print
+        lda #15                  ; the values
+        sta fcol
+        lda #LGREY
+        sta fclr
+        lda #<k_pub
+        ldy #>k_pub
+        ldx #6
+        jsr fprint
+        jsr released
+        lda #<fbuf
+        sta sp
+        lda #>fbuf
+        sta sp+1
+        ldx #7
+        ldy #15
+        lda #LGREY
+        jsr print
+        lda #<k_ver
+        ldy #>k_ver
+        ldx #8
+        jsr fprint
+        lda #<k_genre
+        ldy #>k_genre
+        ldx #9
+        jsr fprint
+        lda #<k_players
+        ldy #>k_players
+        ldx #10
+        jsr fprint
+        lda #<k_ctrl
+        ldy #>k_ctrl
+        ldx #11
+        jsr fprint
+        lda #<k_region
+        ldy #>k_region
+        ldx #12
+        jsr fprint
+        lda #<k_lic
+        ldy #>k_lic
+        ldx #13
+        jsr fprint
+        lda #MGREY               ; config box: TV, joysticks; difficulty, speed
+        ldx #17
+        ldy #2
+        jsr text
+        !scr "tv", 0
+        lda #12
+        sta fcol
+        lda #<k_tv
+        ldy #>k_tv
+        ldx #17
+        jsr fprint
+        lda #<k_diff             ; B B -> B/B
+        ldy #>k_diff
+        jsr field
+        lda fbuf+1
+        cmp #32
+        bne +
+        lda #$2f
+        sta fbuf+1
++       lda #<fbuf
+        sta sp
+        lda #>fbuf
+        sta sp+1
+        ldx #17
+        ldy #33
+        lda #LGREY
+        jsr print
+        lda hdr+6                ; two joysticks?
+        and #4
+        beq +
+        lda #MGREY
+        ldx #18
+        ldy #2
+        jsr text
+        !scr "joysticks", 0
+        lda #LGREY
+        ldx #18
+        ldy #12
+        jsr text
+        !scr "port 2+1", 0
+        jmp ++
++       lda #MGREY
+        ldx #18
+        ldy #2
+        jsr text
+        !scr "joystick", 0
+        lda #LGREY
+        ldx #18
+        ldy #12
+        jsr text
+        !scr "port 2", 0
+++      lda #LGREY
+        ldx #18
+        ldy #33
+        jsr text
+        !scr "full", 0
+        lda cur                  ; status: can it run here?
+        jsr gameptr
+        ldy #63
+        lda (tp),y
+        beq gpok
+        jsr lbstart
+        ldy #63
+        lda (tp),y
+        cmp #1
+        bne +
+        lda #<t_req              ; REQUIRES C64U 2600 V8.0 OR ABOVE
+        ldy #>t_req
+        jsr catstr
+        ldy #61
+        lda (tp),y
+        jsr catnum
+        lda #<t_dot
+        ldy #>t_dot
+        jsr catstr
+        ldy #62
+        lda (tp),y
+        jsr catnum
+        lda #<t_above
+        ldy #>t_above
+        jsr catstr
+        jmp ++
++       lda #<t_kind
+        ldy #>t_kind
+        jsr catstr
+++      lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #22
+        lda #YELLOW
+        jsr sbar
+        ldx #23                  ; F1 greyed out: it can't start here
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #0
+        lda #$86                 ; reversed F1
+        ldx #DGREY
+        jsr sbput
+        iny
+        lda #$b1
+        jsr sbput
+        ldy #3
+-       lda #DGREY
+        tax
+        lda (dp),y
+        jsr sbput
+        iny
+        cpy #7
+        bne -
+        lda #1
+        sta gpbad
+        jmp gploop
+gpok    lda #0
+        sta gpbad
+        jsr lbstart
+        lda #<t_press
+        ldy #>t_press
+        jsr catstr
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #22
+        lda #LBLUE
+        jsr sbar
+gploop  jsr getkey
+        cmp #K_F1
+        beq gpplay
+        cmp #K_RET
+        beq gpplay
+        cmp #K_F3
+        bne +
+        jmp howto
++       cmp #K_BACK
+        beq gpback
+        cmp #K_F8
+        beq gpback
+        jmp gploop
+gpplay  lda gpbad
+        bne gploop
+        jmp rungame
+gpback  jmp mainpage
+gpbad   !byte 0
+
+; ------------------------------------------------------------------ HOW TO
+; howto: page 1 the in-game keys (the loader's), then the game's own pages
+; (the I section, unpacked to IBUF the first time)
+howto   lda cur
+        cmp ilgame
+        beq +
+        jsr loadinstr
++       lda #0
+        sta hpage
+htshow  lda hpage
+        bne +
+        lda #<sc_keys
+        ldy #>sc_keys
+        jsr scrn
+        jmp htbars
++       lda #<sc_howto
+        ldy #>sc_howto
+        jsr scrn
+        jsr htpage
+htbars  jsr lbstart              ; HOW TO: TITLE
+        lda #<t_howto
+        ldy #>t_howto
+        jsr catstr
+        lda cur
+        jsr gameptr
+        lda tp
+        clc
+        adc #32
+        sta sp
+        lda tp+1
+        adc #0
+        sta sp+1
+        jsr cat
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #1
+        lda #WHITE
+        jsr sbar
+        lda ipages
+        clc
+        adc #1
+        jsr pagebar
+htkey   jsr getkey
+        cmp #K_PLUS
+        beq htnext
+        cmp #K_RIGHT
+        beq htnext
+        cmp #K_DOWN
+        beq htnext
+        cmp #K_MINUS
+        beq htprev
+        cmp #K_LEFT
+        beq htprev
+        cmp #K_UP
+        beq htprev
+        cmp #K_BACK
+        beq +
+        cmp #K_F8
+        bne htkey
++       jmp gamepage
+htnext  lda hpage
+        cmp ipages
+        bcs htkey
+        inc hpage
+        jmp htshow
+htprev  lda hpage
+        beq htkey
+        dec hpage
+        jmp htshow
+hpage   !byte 0
+
+; pagebar: A = pages; "PAGE n/m" (n = hpage + 1) in the bar on row 22
+pagebar sta pgn
+        jsr lbstart
+        lda #<t_page
+        ldy #>t_page
+        jsr catstr
+        lda hpage
+        clc
+        adc #1
+        jsr catnum
+        lda #<t_slash
+        ldy #>t_slash
+        jsr catstr
+        lda pgn
+        jsr catnum
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #22
+        lda #LGREY
+        jmp sbar
+pgn     !byte 0
+
+; htpage: the game's page hpage (1 = its first) from IBUF, rows 3 on
+htpage  lda #<IBUF
+        sta tp
+        lda #>IBUF
+        sta tp+1
+        ldx hpage
+        dex
+        beq hpdraw
+-       ldy #0                   ; skip a page: to after its $ff
+        lda (tp),y
+        jsr tpinc
+        cmp #$ff
+        bne -
+        dex
+        bne -
+hpdraw  lda #3
+        sta hrow
+hpline  ldy #0
+        lda (tp),y
+        cmp #$fe
+        beq hpend
+        cmp #$ff
+        beq hpend
+        tax                      ; attribute: 1 heading (white), else light grey
+        lda #LGREY
+        cpx #1
+        bne +
+        lda #WHITE
++       sta hcol
+        jsr tpinc
+        lda tp
+        sta sp
+        lda tp+1
+        sta sp+1
+        ldx hrow
+        ldy #1
+        lda hcol
+        jsr print
+-       ldy #0                   ; past the line's 0
+        lda (tp),y
+        jsr tpinc
+        cmp #0
+        bne -
+        inc hrow
+        lda hrow
+        cmp #21
+        bne hpline
+hpend   rts
+tpinc   inc tp
+        bne +
+        inc tp+1
++       rts
+hrow    !byte 0
+hcol    !byte 0
+
+; loadinstr: the game's I section -> IBUF, ipages = its pages (0 if none)
+loadinstr
+        lda #0
+        sta ipages
+        lda #$fe
+        sta IBUF
+        lda cur
+        sta ilgame
+        jsr gameptr
+        jsr sbload
+        jsr readhdr
+        bcs liend
+        jsr loadfile
+        bcs liend
+        lda #'I'
+        jsr secfind
+        bcs liend
+        jsr descram
+        lda goff
+        sta rp
+        lda goff+1
+        sta rp+1
+        lda glen
+        ldx glen+1
+        jsr gfetchn
+        lda #<BUFA
+        sta zs
+        lda #>BUFA
+        sta zs+1
+        lda #<IBUF
+        sta zd
+        lda #>IBUF
+        sta zd+1
+        jsr lzdec
+        lda #<IBUF               ; count the pages
+        sta tp
+        lda #>IBUF
+        sta tp+1
+-       ldy #0
+        lda (tp),y
+        cmp #$fe
+        beq liend
+        cmp #$ff
+        bne +
+        inc ipages
++       jsr tpinc
+        jmp -
+liend   rts
+sbload  lda #<t_reading          ; "READING" in the status bar meanwhile
+        sta sp
+        lda #>t_reading
+        sta sp+1
+        ldx #22
+        lda #LBLUE
+        jmp sbar
+ipages  !byte 0
+ilgame  !byte $ff
+
+; secfind: A = section id -> goff, glen; carry set if the file has none
+secfind sta sid
+        lda #<(hdr + 10)
+        sta zm
+        lda #>(hdr + 10)
+        sta zm+1
+        ldx #0
+-       cpx hdr+9
+        bcs ++
+        ldy #0
+        lda (zm),y
+        cmp sid
+        beq +
+        lda zm
+        clc
+        adc #8
+        sta zm
+        bcc *+4
+        inc zm+1
+        inx
+        bne -
++       ldy #2
+-       lda (zm),y
+        sta goff-2,y
+        iny
+        cpy #8
+        bne -
+        clc
+        rts
+++      sec
+        rts
+
+; ------------------------------------------------------------------ HELP, ABOUT
+help    lda #0
+        sta hpage
+hlshow  lda hpage
+        asl
+        tax
+        lda helps,x
+        ldy helps+1,x
+        jsr scrn
+-       jsr getkey
+        cmp #K_PLUS
+        beq hlnext
+        cmp #K_RIGHT
+        beq hlnext
+        cmp #K_DOWN
+        beq hlnext
+        cmp #K_MINUS
+        beq hlprev
+        cmp #K_LEFT
+        beq hlprev
+        cmp #K_UP
+        beq hlprev
+        cmp #K_BACK
+        beq +
+        cmp #K_F8
+        bne -
++       jmp mainpage
+hlnext  lda hpage
+        cmp hlast
+        bcs -
+        inc hpage
+        jmp hlshow
+hlprev  lda hpage
+        beq -
+        dec hpage
+        jmp hlshow
+hlast   !byte NHELP - 1
+helps   !word sc_help1, sc_help2, sc_help3, sc_about, sc_thanks
+
+about   lda #3                   ; the same, over pages 4-5 (ABOUT, THANKS)
+        sta hpage
+        lda #4
+        sta hlast
+abshow  lda hpage
+        asl
+        tax
+        lda helps,x
+        ldy helps+1,x
+        jsr scrn
+-       jsr getkey
+        cmp #K_PLUS
+        beq +
+        cmp #K_RIGHT
+        beq +
+        cmp #K_DOWN
+        bne ++
++       lda hpage
+        cmp #4
+        bcs -
+        inc hpage
+        jmp abshow
+++      cmp #K_MINUS
+        beq +
+        cmp #K_LEFT
+        beq +
+        cmp #K_UP
+        bne ++
++       lda hpage
+        cmp #4
+        bcc -
+        dec hpage
+        jmp abshow
+++      cmp #K_BACK
+        beq +
+        cmp #K_F8
+        bne -
++       lda #NHELP - 1
+        sta hlast
+        jmp mainpage
+
+; ------------------------------------------------------------------ QUIT
+; quit: the pop-up over the list; NO / YES with left/right, RETURN picks
+quit    lda #0
+        sta $d015                ; (no ornaments over the pop-up)
+        sta qsel
+qshow   lda qsel
+        bne +
+        lda #<sc_quit0
+        ldy #>sc_quit0
+        jmp ++
++       lda #<sc_quit1
+        ldy #>sc_quit1
+++      jsr scrbuf
+        ldx #8                   ; rows 8-15, columns 3-36 over the screen
+-       lda rowlo,x
+        sta dp
+        sta zm
+        lda rowhi,x
+        sta dp+1
+        sec
+        sbc #4                   ; ($0400 -> BUFB)
+        clc
+        adc #>BUFB
+        sta zm+1
+        ldy #3
+--      lda (zm),y
+        sta (dp),y
+        iny
+        cpy #37
+        bne --
+        lda dp+1                 ; colors
+        clc
+        adc #$d4
+        sta dp+1
+        lda zm
+        clc
+        adc #<1000
+        sta zm
+        lda zm+1
+        adc #>1000
+        sta zm+1
+        ldy #3
+--      lda (zm),y
+        sta (dp),y
+        iny
+        cpy #37
+        bne --
+        inx
+        cpx #16
+        bne -
+qkey    jsr getkey
+        cmp #K_LEFT
+        beq qtog
+        cmp #K_RIGHT
+        beq qtog
+        cmp #K_UP
+        beq qtog
+        cmp #K_DOWN
+        beq qtog
+        cmp #K_BACK
+        beq qno
+        cmp #K_F8
+        beq qno
+        cmp #K_RET
+        bne qkey
+        lda qsel
+        beq qno
+        sei                      ; YES: back to BASIC (a reset)
+        lda #$37
+        sta $01
+        jmp ($fffc)
+qno     jmp mainpage
+qtog    lda qsel
+        eor #1
+        sta qsel
+        jmp qshow
+qsel    !byte 0
+
+; ------------------------------------------------------------------ text
+k_author !text "AUTHOR="
+k_rel   !text "RELEASED="
+k_region !text "REGION="
+k_players !text "PLAYERS="
+k_genre !text "GENRE="
+k_pub   !text "PUBLISHER="
+k_ver   !text "VERSION="
+k_ctrl  !text "CONTROLS="
+k_lic   !text "LICENSE="
+k_tv    !text "TV="
+k_diff  !text "DIFFICULTY="
+t_game1 !scr " game", 0
+t_games !scr " games", 0
+t_s     !scr "s", 0
+t_dashc !scr "-", 0
+t_of    !scr " of ", 0
+t_2sp   !scr "  ", 0
+t_player !scr " player", 0
+t_by    !scr "by ", 0
+t_req   !scr "requires c64u 2600 v", 0
+t_dot   !scr ".", 0
+t_above !scr " or above", 0
+t_press !scr "f1 to play", 0
+t_howto !scr "how to: ", 0
+t_page  !scr "page ", 0
+t_slash !scr "/", 0
+t_reading !scr "reading the disk", 0
+t_nogames2 !scr "no games in the games folder", 0
+
+        !source "screens.asm"

@@ -9,7 +9,7 @@ VERSION: Xmas (December 2023)
 AUTHOR: Edward Smith, Kevin Mosley
 ; Xmas edition made by Kevin Mosley; posted by Edward Smith (easmith) on AtariAge:
 ; https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
-PUBLISHER: Homebrew (AtariAge forums)
+PUBLISHER: Homebrew (AtariAge)
 RELEASED: 2023-12-08
 GENRE: Sports
 PLAYERS: 1-2
@@ -17,7 +17,7 @@ REGION: PAL60
 CONTROLS: JOYSTICK
 DIFFICULTY: B B
 TV: COLOR
-LICENSE: Released to the community with permission
+LICENSE: Shared with permission
 SCREENSHOT: 100 300
 
 INSTRUCTIONS:

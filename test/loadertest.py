@@ -16,7 +16,10 @@ for i in range(n):                   # cursor down n times
     acts.append((t, lambda m: m.keys.add((0, 7))))
     acts.append((t + 400_000, lambda m: m.keys.discard((0, 7))))
     t += 2_000_000
-acts.append((t, lambda m: m.keys.add((0, 1))))          # RETURN
+acts.append((t, lambda m: m.keys.add((0, 1))))          # RETURN: the game page
+acts.append((t + 400_000, lambda m: m.keys.discard((0, 1))))
+t += 30_000_000
+acts.append((t, lambda m: m.keys.add((0, 1))))          # RETURN: play
 acts.append((t + 400_000, lambda m: m.keys.discard((0, 1))))
 shown = {}
 acts.append((t - 1, lambda m: shown.setdefault('list', ucisim.screen(m))))

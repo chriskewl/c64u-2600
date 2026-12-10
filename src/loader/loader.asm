@@ -26,6 +26,7 @@ UDAT    = $df1e                  ; response data
 USTA    = $df1f                  ; status text
 
 IMGBANK = $e0                    ; REU bank of the program being built
+ENGBANK = $d0                    ; REU bank of the engine images
 FILBANK = $f8                    ; REU bank of the loaded .c26
 
 zs      = $f0                    ; lzdec source / dest / match
@@ -36,10 +37,6 @@ sp      = $f8                    ; string pointer
 tp      = $fa                    ; table pointer
 cnt     = $fc                    ; 16-bit counter
 
-WORK    = $8800                  ; buffers (not in the file): see the end
-GAMES   = $a000                  ; game table: 64 x 64 bytes ($a000-$afff)
-BUFA    = $b000                  ; packed chunk (the converter keeps each under 4K)
-BUFB    = $c000                  ; unpacked chunk, 4K: $c000-$cfff
 MAXG    = 64
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
 ; +61 needs major, +62 needs minor, +63 status (0 ok, 1 newer, 2 kind)
@@ -61,11 +58,22 @@ warm    jsr setup
         lda $dc01
         cmp #$ff
         bne -
-        jsr drawlist
-        jmp menu
+        jmp mainpage
 
-start   jsr setup
+start   lda #$35                 ; the engine images -> REU ENGBANK (their
+        sta $01                  ; place here becomes the buffers)
+        ldx #6
+-       lda engregs,x
+        sta $df02,x
+        dex
+        bpl -
+        lda #0
+        sta $df0a
+        lda #$90
+        sta $df01
+        jsr setup
         jmp start2
+engregs !byte <base0, >base0, 0, 0, ENGBANK, <(progend - base0), >(progend - base0)
 setup   pla                      ; (return address: the stack is reset)
         sta sp
         pla
@@ -127,8 +135,7 @@ start2  lda UCMD                 ; command interface there?
         lda #0
         sta cur
         sta top
-        jsr drawlist
-        jmp menu
+        jmp mainpage
 
 ; ------------------------------------------------------------------ text
 cls     ldx #0
@@ -1002,203 +1009,16 @@ asc2scr cmp #'@'
         rts
 +       rts
 
-; ------------------------------------------------------------------ the list
-drawlist
-        ldx #2
--       jsr clrrow
-        inx
-        cpx #24
-        bne -
-        lda ngames
-        bne +
-        rts
-+       lda #0
-        sta ig
-dlrow   lda ig
-        clc
-        adc top
-        cmp ngames
-        bcs dlstat
-        jsr gameptr
-        lda tp                   ; title (or the file name if none)
-        clc
-        adc #32
-        sta sp
-        lda tp+1
-        adc #0
-        sta sp+1
-        ldy #0
-        lda (sp),y
-        bne +
-        lda tp
-        sta sp
-        lda tp+1
-        sta sp+1
-+       lda ig
-        clc
-        adc top
-        cmp cur
-        bne +
-        lda #$80
-        sta prev
-        lda #1
-        bne ++
-+       lda #0
-        sta prev
-        lda #15
-        ldy #63
-        pha
-        lda (tp),y
-        beq +
-        pla
-        lda #11                  ; can't run here: dark grey
-        pha
-+       pla
-++      pha
-        lda ig
-        clc
-        adc #3
-        tax
-        ldy #1
-        pla
-        jsr print
-        lda #0
-        sta prev
-        inc ig
-        lda ig
-        cmp #18
-        bne dlrow
-dlstat  ldx #23                  ; status line for the chosen game
-        jsr clrrow
-        lda cur
-        jsr gameptr
-        ldy #63
-        lda (tp),y
-        beq ++
-        cmp #1
-        bne +
-        lda #<t_newer
-        ldy #>t_newer
-        jmp +++
-+       lda #<t_kind
-        ldy #>t_kind
-+++     sta sp
-        sty sp+1
-        ldx #23
-        ldy #1
-        lda #7
-        jsr print
-++      rts
-
-menu    jsr getkey
-        cmp #1                   ; down
-        bne +
-        lda cur
-        clc
-        adc #1
-        cmp ngames
-        bcs menu
-        sta cur
-        sec
-        sbc top
-        cmp #18
-        bcc mredraw
-        inc top
-        jmp mredraw
-+       cmp #2                   ; up
-        bne +
-        lda cur
-        beq menu
-        dec cur
-        lda cur
-        cmp top
-        bcs mredraw
-        sta top
-        jmp mredraw
-+       cmp #3                   ; return / fire
-        bne menu
-        lda ngames
-        beq menu
-        lda cur
-        jsr gameptr
-        ldy #63
-        lda (tp),y
-        bne menu
-        jmp rungame
-mredraw jsr drawlist
-        jmp menu
-
-; getkey: waits for a key or the joystick in port 2 (and its release);
-; A = 1 down, 2 up, 3 run
-getkey  jsr keys
-        bne getkey               ; wait for release
--       jsr keys
-        beq -
-        pha
-        ldx #0                   ; a little debounce
-        ldy #0
---      dey
-        bne --
-        dex
-        bne --
-        pla
-        rts
-keys    lda #$ff
-        sta $dc00
-        lda $dc00                ; joystick port 2
-        lsr
-        bcs +
-        lda #2
-        rts
-+       lsr
-        bcs +
-        lda #1
-        rts
-+       lsr
-        lsr
-        lsr
-        bcs +
-        lda #3
-        rts
-+       lda #$fe                 ; row 0: RETURN (bit 1), CRSR UD (bit 7)
-        sta $dc00
-        lda $dc01
-        tax
-        and #$02
-        bne +
-        lda #3
-        rts
-+       txa
-        and #$80
-        bne ++
-        lda #$fd                 ; shift held: up
-        sta $dc00
-        lda $dc01
-        and #$80
-        beq +
-        lda #$bf
-        sta $dc00
-        lda $dc01
-        and #$10
-        beq +
-        lda #1
-        rts
-+       lda #2
-        rts
-++      lda #0
-        rts
+        !source "ui.asm"
 
 ; ------------------------------------------------------------------ running a game
-rungame ldx #23
-        jsr clrrow
-        lda #<t_load
+rungame lda #<t_load
         sta sp
         lda #>t_load
         sta sp+1
-        ldx #23
-        ldy #1
-        lda #7
-        jsr print
+        ldx #22
+        lda #LBLUE
+        jsr sbar
         lda cur
         jsr gameptr
         jsr readhdr              ; its header again (the section table)
@@ -1211,15 +1031,21 @@ rungame ldx #23
         jsr secent
         jsr descram
         jsr clearimg
-        lda hdr+6                ; the engine image for this kind of game
+        lda #ENGBANK             ; the engine image for this kind of game
+        sta fbank                ; (in the REU since the start)
+        lda #0
+        sta rp
+        sta rp+1
+        lda hdr+6
         and #3
         beq +
-        lda #<base1
-        ldy #>base1
-        jmp ++
-+       lda #<base0
-        ldy #>base0
-++      jsr basechunks
+        lda #<(base1 - base0)
+        sta rp
+        lda #>(base1 - base0)
+        sta rp+1
++       jsr basechunks
+        lda #FILBANK
+        sta fbank
         jsr gamechunks
         jmp launch
 
@@ -1446,42 +1272,16 @@ clearimg
         rts
 zero    !byte 0
 
-; basechunks: A/Y = chunks in this program: count, then (address, length,
-; packed length, packed bytes) each
+; basechunks: the engine image's chunks at REU fbank:rp: a count, then
+; (address, length, packed length, packed bytes) each
 basechunks
-        sta tp
-        sty tp+1
-        ldy #0
-        lda (tp),y
+        lda #2
+        jsr gfetch
+        lda BUFA
         sta nch
-        iny
-        lda (tp),y
+        lda BUFA+1
         sta nch+1
-        jsr tpadd2
-bcnext  lda nch
-        ora nch+1
-        bne +
-        rts
-+       ldy #0
--       lda (tp),y
-        sta chdr,y
-        iny
-        cpy #6
-        bne -
-        lda tp
-        clc
-        adc #6
-        sta zs
-        lda tp+1
-        adc #0
-        sta zs+1
-        jsr unchunk
-        lda zs                   ; lzdec leaves zs after the chunk
-        sta tp
-        lda zs+1
-        sta tp+1
-        jsr decnch
-        jmp bcnext
+        jmp gcnext
 tpadd2  lda tp
         clc
         adc #2
@@ -1574,7 +1374,7 @@ gfetchn sta $df07
         sta $df04
         lda rp+1
         sta $df05
-        lda #FILBANK
+        lda fbank
         sta $df06
         lda #0
         sta $df0a
@@ -1595,10 +1395,13 @@ gfetchn sta $df07
         sta rp+1
         rts
 startad !byte 0, 0
+fbank   !byte FILBANK
 
 ; launch: the stub at $0200 copies the program from REU $e00801 to $0801 and
 ; starts it (this program is gone after the copy)
-launch  ldx #13                   ; this program -> REU LDRREU, "C26" -> LDRFLAG:
+launch  lda #$ff                 ; (the instructions' buffer is gone)
+        sta ilgame
+        ldx #13                   ; this program -> REU LDRREU, "C26" -> LDRFLAG:
 -       lda keepregs,x           ; a game's <- comes back here
         sta $df02 - 7,x          ; (x 13..7: the first transfer's registers)
         dex
@@ -1683,10 +1486,17 @@ ivol    !byte 0
 nlist   !byte 0
 cmdlen  !byte 0
 
-base0   !binary "base0.bin"      ; engine images (tools/build_loader.py)
-base1   !binary "base1.bin"
+        !align 255, 0
+base0   !binary "base0.bin"      ; engine images (tools/build_loader.py): to
+base1   !binary "base1.bin"      ; the REU at the start, then this is WORK
 progend
-        !if progend > WORK { !error "loader too big" }
+        !if progend > $d000 { !error "loader too big" }
+WORK    = base0                  ; buffers: see below
+GAMES   = WORK + $1800           ; game table: 64 x 64 bytes
+BUFA    = GAMES + $1000          ; packed chunk (the converter keeps each under 4K)
+BUFB    = BUFA + $1100           ; unpacked chunk, 4K
+IBUF    = BUFB + $800            ; HOW TO pages (unpacked I section, 2K)
+        !if BUFB + $1000 > $d000 { !error "buffers past $d000" }
 
 ; buffers
 cmdbuf  = WORK                   ; 80
