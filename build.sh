@@ -72,6 +72,7 @@ else
   (cd "$B" && acme $DEFS -l game.lbl main.asm)
   cp "$HERE/tools/c64u.cfg" "$HERE/out/$NAME.cfg"
 fi
+python3 "$HERE/tools/timingcheck.py" "$B"     # no page-crossing branch in the line timing
 cp "$B/game.prg" "$HERE/out/$NAME.prg"
 echo "built out/$NAME.prg and out/$NAME.cfg"
 # the game file for the loader (docs/c26.md), named after the game's title

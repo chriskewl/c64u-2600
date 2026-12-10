@@ -472,57 +472,8 @@ irq_r   ldx #0                   ; sound clock: frame start
         bne -
         sta lcur
         ldy #0
-lineB   lda mode                 ; 4  (mode 1 = follow raster, 2 = count cycles)
-        bne lineC                ; 3 taken in mode 2
-        lda lcur                 ; mode 1: wait for the next raster line,
-pl      cmp $d012                ; checking every 6 cycles (unrolled)
-        bne pe0
-        cmp $d012
-        bne pe1
-        cmp $d012
-        bne pe2
-        cmp $d012
-        bne pe3
-        cmp $d012
-        bne pe4
-        cmp $d012
-        bne pe5
-        cmp $d012
-        bne pe6
-        cmp $d012
-        beq pl                   ; 7 cycles back to the top
-        lda #7                   ; changed on the last check (1 cycle quicker)
-        jmp pc
-pe0     lda #0                   ; every exit takes the same time
-        jmp pc
-pe1     lda #1
-        jmp pc
-pe2     lda #2
-        jmp pc
-pe3     lda #3
-        jmp pc
-pe4     lda #4
-        jmp pc
-pe5     lda #5
-        jmp pc
-pe6     lda #6
-        jmp pc
-pc      sta WAITK,y              ; which check saw the change (phase)
-        inc lcur
-        jmp (fvec)               ; fine delay 0-5 cycles, tuned each frame
-lineC   ldx offset               ; 4 + 8*offset - 1
--       bit $02
-        dex
-        bne -
-        jsr DRAW                 ; 6 + pixels + 8 + padding + 6
-        ldx tailv                ; 4 + 8*tail - 1  (tailv = 1 in mode 1)
--       bit $02
-        dex
-        bne -
-        iny                      ; 7
-        cpy nlines
-        beq +
-        jmp lineB
+        jmp lineB                ; (the line loop: in its own page, see tpage)
+lnend
 +       lda trapc                 ; border black
         sta $d020
         ldx #1                   ; sound clock: end of the picture
@@ -1330,74 +1281,7 @@ frm_t   lda trapc                 ; border black (no diagnostic band)
         sta cline
         jmp irq_x
 
-; irq_t (timer interrupt): catch the timer's tick exactly, draw one line
-LTV     = 58                     ; tick to catch: 4 us after the underflow
-irq_t   ldy cline
--       lda $dc04                ; coarse: wait for the tick value
-        cmp #LTV
-        beq +
-        bcs -                    ; still early (it counts down)
-        lda #9                   ; late: draw now rather than wait a whole
-        sta WAITK,y              ; line (phase 9 marks it in the dump)
-        jmp lineT
-+
-        lda #LTV                  ; precise: checks every 6 cycles (unrolled)
-tpl      cmp $dc04
-        bne te0
-        cmp $dc04
-        bne te1
-        cmp $dc04
-        bne te2
-        cmp $dc04
-        bne te3
-        cmp $dc04
-        bne te4
-        cmp $dc04
-        bne te5
-        cmp $dc04
-        bne te6
-        cmp $dc04
-        beq tpl
-        lda #7
-        jmp tcp
-te0     lda #0
-        jmp tcp
-te1     lda #1
-        jmp tcp
-te2     lda #2
-        jmp tcp
-te3     lda #3
-        jmp tcp
-te4     lda #4
-        jmp tcp
-te5     lda #5
-        jmp tcp
-te6     lda #6
-        jmp tcp
-tcp      sta WAITK,y              ; catch phase (for the tuner)
-        jmp (fvec)               ; fine delay 0-5 cycles -> lineT
-lineT   ldx offlo                ; sub-microsecond offset
--       bit $02
-        dex
-        bne -
-        jsr DRAW
-        iny
-        sty cline
-        cpy nlines
-        bne +
-        ldx #1                   ; sound clock: end of the picture
-        jsr sqtick
-        lda #$01                 ; last line: stop the timer, and drop any
-        sta $dc0d                ; request it already raised (a late line can
-        lda #0                   ; run past the next underflow; the request
-        sta $dc0e                ; would fire again with the timer stopped)
-        lda $dc0d
-+       pla
-        tay
-        pla
-        tax
-        pla
-        rti
+frm_te
 
 
 
@@ -2151,6 +2035,138 @@ curb    !byte 0
 mres    !byte 0
 
 hexsc   !byte $30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$01,$02,$03,$04,$05,$06
+; ---- the cycle-counted line code, in one page: a branch that crosses a
+; page takes a cycle more, which throws the line timing off (the picture's
+; right edge slants). tools/timingcheck.py checks this after every build.
+        !align 255, 0
+tpage
+lineB   lda mode                 ; 4  (mode 1 = follow raster, 2 = count cycles)
+        bne lineC                ; 3 taken in mode 2
+        lda lcur                 ; mode 1: wait for the next raster line,
+pl      cmp $d012                ; checking every 6 cycles (unrolled)
+        bne pe0
+        cmp $d012
+        bne pe1
+        cmp $d012
+        bne pe2
+        cmp $d012
+        bne pe3
+        cmp $d012
+        bne pe4
+        cmp $d012
+        bne pe5
+        cmp $d012
+        bne pe6
+        cmp $d012
+        beq pl                   ; 7 cycles back to the top
+        lda #7                   ; changed on the last check (1 cycle quicker)
+        jmp pc
+pe0     lda #0                   ; every exit takes the same time
+        jmp pc
+pe1     lda #1
+        jmp pc
+pe2     lda #2
+        jmp pc
+pe3     lda #3
+        jmp pc
+pe4     lda #4
+        jmp pc
+pe5     lda #5
+        jmp pc
+pe6     lda #6
+        jmp pc
+pc      sta WAITK,y              ; which check saw the change (phase)
+        inc lcur
+        jmp (fvec)               ; fine delay 0-5 cycles, tuned each frame
+lineC   ldx offset               ; 4 + 8*offset - 1
+-       bit $02
+        dex
+        bne -
+        jsr DRAW                 ; 6 + pixels + 8 + padding + 6
+        ldx tailv                ; 4 + 8*tail - 1  (tailv = 1 in mode 1)
+-       bit $02
+        dex
+        bne -
+        iny                      ; 7
+        cpy nlines
+        beq lnendj
+        jmp lineB
+lnendj  jmp lnend              ; (after the last line)
+tpage1
+        !if >tpage != >(tpage1 - 1) { !error "raster-mode line code crosses a page" }
+        !align 255, 0
+tpage2
+
+; irq_t (timer interrupt): catch the timer's tick exactly, draw one line
+LTV     = 58                     ; tick to catch: 4 us after the underflow
+irq_t   ldy cline
+-       lda $dc04                ; coarse: wait for the tick value
+        cmp #LTV
+        beq +
+        bcs -                    ; still early (it counts down)
+        lda #9                   ; late: draw now rather than wait a whole
+        sta WAITK,y              ; line (phase 9 marks it in the dump)
+        jmp lineT
++
+        lda #LTV                  ; precise: checks every 6 cycles (unrolled)
+tpl      cmp $dc04
+        bne te0
+        cmp $dc04
+        bne te1
+        cmp $dc04
+        bne te2
+        cmp $dc04
+        bne te3
+        cmp $dc04
+        bne te4
+        cmp $dc04
+        bne te5
+        cmp $dc04
+        bne te6
+        cmp $dc04
+        beq tpl
+        lda #7
+        jmp tcp
+te0     lda #0
+        jmp tcp
+te1     lda #1
+        jmp tcp
+te2     lda #2
+        jmp tcp
+te3     lda #3
+        jmp tcp
+te4     lda #4
+        jmp tcp
+te5     lda #5
+        jmp tcp
+te6     lda #6
+        jmp tcp
+tcp      sta WAITK,y              ; catch phase (for the tuner)
+        jmp (fvec)               ; fine delay 0-5 cycles -> lineT
+lineT   ldx offlo                ; sub-microsecond offset
+-       bit $02
+        dex
+        bne -
+        jsr DRAW
+        iny
+        sty cline
+        cpy nlines
+        bne +
+        ldx #1                   ; sound clock: end of the picture
+        jsr sqtick
+        lda #$01                 ; last line: stop the timer, and drop any
+        sta $dc0d                ; request it already raised (a late line can
+        lda #0                   ; run past the next underflow; the request
+        sta $dc0e                ; would fire again with the timer stopped)
+        lda $dc0d
++       pla
+        tay
+        pla
+        tax
+        pla
+        rti
+tpend
+        !if >tpage2 != >(tpend - 1) { !error "timer-mode line code crosses a page" }
 diagend
         !if diagend > $3000 { !error "diag too big" }
         !if cpl > $2100 { !error "vars moved" }
