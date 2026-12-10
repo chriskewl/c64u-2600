@@ -52,6 +52,7 @@ class Screen:
     def __init__(self, border=BLACK, bg=BLACK):
         self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(25)]
         self.border, self.bg = border, bg
+        self.pic = None                          # (PIL 'L' image of C64 color numbers, x, y)
 
     def put(self, row, col, text, fg=LGREY, bg=None):
         for i, ch in enumerate(text):
@@ -72,6 +73,11 @@ class Screen:
         d = ImageDraw.Draw(im)
         d.fontmode = '1'                         # no smoothing: real pixels
         d.rectangle([BORDER, BORDER, BORDER + 319, BORDER + 199], fill=PAL[self.bg])
+        if self.pic:                             # a picture under the text
+            src, px, py = self.pic
+            rgb = Image.new('RGB', src.size)
+            rgb.putdata([PAL[v] for v in src.get_flattened_data()])
+            im.paste(rgb, (BORDER + px, BORDER + py))
         for r in range(25):
             for c in range(40):
                 code, fg, bg = self.cells[r][c]
@@ -270,6 +276,16 @@ def game_config(g, unsaved=False):
     return s
 
 
+def shot_view(pic, items):
+    """F2 on the game page: one screenshot full screen (2600 pixels two wide,
+    320 x 192), a SIDAmp bar on the last row"""
+    s = Screen()
+    src = Image.open(pic)
+    s.pic = (src.resize((320, 192), Image.NEAREST), 0, 0)
+    sbar(s, 24, items)
+    return s
+
+
 QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
       'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK',
       'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False}
@@ -291,6 +307,14 @@ if __name__ == '__main__':
     game_page(SZ).render(font, os.path.join(out, 'loader-game-sz.png'))
     game_config(QB, True).render(font, os.path.join(out, 'loader-game-config.png'))
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
+    if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
+        shots = sys.argv[3].split(',')
+        shot_view(shots[0], [('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')]).render(
+            font, os.path.join(out, 'loader-shots-game.png'))
+        shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
+            font, os.path.join(out, 'loader-shots-view.png'))
+        shot_view(shots[1], [('DELETE STRIKEZONEXMAS01.FPI? Y/N', 'ALERT')]).render(
+            font, os.path.join(out, 'loader-shots-delete.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
     needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)
