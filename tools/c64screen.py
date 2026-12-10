@@ -308,7 +308,7 @@ def game_page(g):
         s.put(17 + r, 33, v2, LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'SHOTS'), ('F7', 'CONFIG')],
-             [('', ''), ('F4', 'FAV'), ('', ''), ('←', 'BACK')],
+             [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')],
           off=() if g['SHOTS'] else ('F5',))
     return s
 
@@ -628,7 +628,7 @@ HELP_PAGES = [
      ('*', 'FAVORITE ON / OFF'), None, ('F3', 'RANDOM GAME'), ('F4', 'FAVORITES / ALL'),
      ('F2', 'READ THE DISK AGAIN'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')],
     [('#GAME PAGE', None), None, ('RETURN F1', 'PLAY'), ('F3', 'HOW TO PLAY'), ('F5', 'SCREENSHOTS'),
-     ('F7', 'THIS GAME\'S CONFIG'), ('* F4', 'FAVORITE ON / OFF'), ('F8 ←', 'BACK TO THE LIST')],
+     ('F7', 'THIS GAME\'S CONFIG'), ('*', 'FAVORITE ON / OFF'), ('F8 ←', 'BACK TO THE LIST')],
 ]
 
 
