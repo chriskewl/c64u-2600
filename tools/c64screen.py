@@ -293,7 +293,7 @@ def shot_view(pic, items):
 
 KEYS_PAGE = [('#IN-GAME KEYS', None), ('F1', 'GAME RESET'), ('F3', 'GAME SELECT'),
              ('F5', 'JOYSTICKS / KEYBOARD'), ('F7', 'SAVE A SCREENSHOT'), ('C= F7', 'DIAGNOSTICS'),
-             ('←', 'BACK TO THE MENU'), None,
+             ('F8 ←', 'BACK TO THE MENU'), None,
              ('#KEYBOARD (AFTER F5)', None), ('', 'PLAYER 1     PLAYER 2'),
              ('MOVE', 'W A S D      O K L ;'), ('FIRE', 'SPACE        RIGHT SHIFT')]
 
@@ -327,8 +327,9 @@ def how_to(g, pages, n):
                 continue
             elif k.startswith('F') and len(k) <= 3:
                 s.put(r, 2, k, BLACK, CYAN)
-            elif k == '←':
-                s.put(r, 2, '←', BLACK, CYAN)
+            elif k == 'F8 ←':                                # either key
+                s.put(r, 2, 'F8', BLACK, CYAN)
+                s.put(r, 5, '←', BLACK, CYAN)
             else:
                 s.put(r, 2, k, YELLOW)
             if v:
@@ -340,7 +341,7 @@ def how_to(g, pages, n):
     sbar(s, 22, [(f'PAGE {n + 1}/{len(pages)}', 'PLAIN')])
     s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
     s.put(24, 15, '-', BLACK, CYAN); s.put(24, 17, 'PREV PAGE', LGREY)
-    s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
+    s.put(24, 29, 'F8', BLACK, CYAN); s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
     return s
 
 

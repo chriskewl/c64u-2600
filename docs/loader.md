@@ -277,7 +277,7 @@ Mockup pictures come from the 2600 reference model (tools/mockshot.py).
 
 Laid out like SIDAmp's help pages (docs/mockups/loader-howto-*.png): title
 bar HOW TO: GAME, text in light grey with white headings (# lines in
-game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, ← BACK.
+game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, F8 ← BACK.
 
 - Page 1 is the loader's own: the in-game keys (F keys reversed cyan, other
   keys yellow, as SIDAmp).
@@ -300,3 +300,5 @@ checking every one-or-two-direction-plus-fire combination of both players
 against the matrix: none makes a phantom player key, F key, ← or RUN/STOP.
 (I J K L was the obvious choice but ghosts with W A S D, e.g. W + K + RETURN
 makes S and F3.) Engine work: read the player 2 keys in kbdjoy.
+
+In a game, F8 or ← goes back to the menu (both listed on the keys page).
