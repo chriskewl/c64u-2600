@@ -73,12 +73,12 @@ def screen_code(ch):
 
 
 def put_code(s, row, col, code, fg, bg=None):
-    s.cells[row][col] = (code, fg, bg)
+    s.cells[row + 3][col] = (code, fg, bg)
 
 
 class Screen:
     def __init__(self, border=BLACK, bg=BLACK):
-        self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(26)]   # row 25: lower border
+        self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(31)]   # rows -3..27: borders too
         self.border, self.bg = border, bg
         self.pic = None                          # (PIL 'L' image of C64 color numbers, x, y)
         self.wide = []                           # engine text: (y, [(text, color)]), y in pixels
@@ -86,7 +86,7 @@ class Screen:
     def put(self, row, col, text, fg=LGREY, bg=None):
         for i, ch in enumerate(text):
             if 0 <= col + i < 40:
-                self.cells[row][col + i] = (screen_code(ch), fg, bg)
+                self.cells[row + 3][col + i] = (screen_code(ch), fg, bg)
 
     def center(self, row, text, fg=LGREY, bg=None):
         self.put(row, (40 - len(text)) // 2, text, fg, bg)
@@ -119,9 +119,9 @@ class Screen:
                                 for dx in (0, 1):
                                     im.putpixel((x0 + 2 * gx + dx, BORDER + y0 + gy), PAL[colr])
                     x0 += 16
-        for r in range(26):
+        for r in range(-3, 28):                  # rows outside 0-24 are drawn in the border
             for c in range(40):
-                code, fg, bg = self.cells[r][c]
+                code, fg, bg = self.cells[r + 3][c]
                 x, y = BORDER + c * 8, BORDER + r * 8
                 if bg is not None:
                     d.rectangle([x, y, x + 7, y + 7], fill=PAL[bg])
@@ -183,7 +183,7 @@ def sbar(s, row, items):
     (one centered; two left/right; three left/center/right), the line lit
     light grey within 2 characters of a label, medium grey within 4"""
     for c in range(40):
-        s.cells[row][c] = (32, LGREY, None)
+        s.cells[row + 3][c] = (32, LGREY, None)
     w = [len(t) + 2 for t, _ in items]
     n = len(items)
     pos = [(40 - w[0]) // 2] if n == 1 else ([3, 37 - w[1]] if n == 2 else [3, (40 - w[1]) // 2, 37 - w[2]])
@@ -342,18 +342,29 @@ def game_config(g, unsaved=False):
     return s
 
 
-def shot_view(pic, parts=None, items=None):
+def shot_view(pic, parts=None, items=None, keys=True, can_delete=True):
     """F5 on the game page. A still picture can be shown pixel by pixel on the
     C64U, as Run Stop Restored's Christmas demo does (unrolled color writes,
     one per pixel at 64 MHz), so the viewer's text is normal size: a SIDAmp
-    bar in the row under the picture (items). parts: the game engine's own
-    double-wide text instead (in a game)."""
+    bar in the border above the picture (items) and the keys in the border
+    under it, each a blank row clear of the picture. parts: the game
+    engine's own double-wide text under the picture instead (in a game)."""
     s = Screen()
-    s.pic = (Image.open(pic).resize((320, 192), Image.NEAREST), 0, 0)
+    if parts:                                       # in a game: the picture where the engine puts it
+        s.pic = (Image.open(pic).resize((320, 192), Image.NEAREST), 0, 0)
+        s.wide.append((200, parts))                 # 8 blank rows, then the text (MSGPAL)
+        return s
+    s.pic = (Image.open(pic).resize((320, 192), Image.NEAREST), 0, 8)   # rows 1-24
     if items:
-        sbar(s, 25, items)                          # a row clear of the picture (drawn in the border)
-    if parts:
-        s.wide.append((200, parts))                 # as in a game: 8 blank rows, then the text (MSGPAL)
+        sbar(s, -1, items)
+    if keys:
+        r = 26
+        s.put(r, 1, 'CRSR', BLACK, CYAN); s.put(r, 6, 'PREV / NEXT', LGREY)
+        dk, dw = (BLACK, CYAN), LGREY
+        if not can_delete:                          # game pictures can't be deleted: greyed out
+            dk, dw = (BLACK, DGREY), DGREY
+        s.put(r, 19, 'DEL', *dk); s.put(r, 23, 'DELETE', dw)
+        s.put(r, 32, '←', BLACK, CYAN); s.put(r, 34, 'BACK', LGREY)
     return s
 
 
@@ -666,14 +677,14 @@ if __name__ == '__main__':
             how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
         shots = sys.argv[3].split(',')
-        shot_view(shots[0], items=[('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')]).render(
+        shot_view(shots[0], items=[('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')], can_delete=False).render(
             font, os.path.join(out, 'loader-shots-game.png'))
         shot_view(shots[1], items=[('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
             font, os.path.join(out, 'loader-shots-view.png'))
         d = shot_view(shots[1])
-        d.put(25, 0, 'DELETE STRIKEZONEXMAS01.FPI?', YELLOW)
-        d.put(25, 30, ' NO ', BLACK, WHITE)
-        d.put(25, 36, 'YES', LGREY)
+        d.put(-1, 0, 'DELETE STRIKEZONEXMAS01.FPI?', YELLOW)
+        d.put(-1, 30, ' NO ', BLACK, WHITE)
+        d.put(-1, 36, 'YES', LGREY)
         d.render(font, os.path.join(out, 'loader-shots-delete.png'))
         for name, parts in (('saved', [('STRIKEZONEXMAS01.FPI', YELLOW)]),
                             ('full', [('NOT SAVED: CARD FULL', 10)]),

@@ -262,9 +262,10 @@ Games where players take turns on one joystick work as they are.
 A still picture can be shown pixel by pixel on the C64U: Run Stop Restored's
 Christmas demo does it (its .fpi pictures have single-pixel detail, and its
 code is unrolled color-register writes, one per pixel, which 64 MHz has time
-for). The viewer does the same, so its text is normal size: a SIDAmp bar
-one blank row under the picture (lines 200-207, drawn in the border the
-same way), never over it (docs/mockups/loader-shots-*.png).
+for). The viewer does the same, so its text is normal size, in the borders,
+each a blank row clear of the picture and never over it: a SIDAmp bar above
+the picture (name and count) and the keys under it (CRSR PREV / NEXT, DEL
+DELETE, ← BACK; DEL greyed out on game pictures) (docs/mockups/loader-shots-*.png).
 (A running game is different: the engine works the picture out live, at the
 2600's 160 pixels, so its own text stays double-wide.)
 
@@ -272,7 +273,7 @@ same way), never over it (docs/mockups/loader-shots-*.png).
   shots from shots/, oldest first, named in the bar (STRIKEZONEXMAS01.FPI,
   2 OF 4).
 - Cursor left/right: previous / next. F8 or ←: back to the game page.
-- DEL on a player's shot: the bar row reads DELETE STRIKEZONEXMAS01.FPI?
+- DEL on a player's shot: the top bar reads DELETE STRIKEZONEXMAS01.FPI?
   NO YES; left/right picks, RETURN does it. Game pictures can't be deleted.
 - No pictures at all: F5 SHOTS is greyed out on the game page.
 - Ultimate 64 at 48 MHz: one write per pixel may not fit (6 cycles); there
