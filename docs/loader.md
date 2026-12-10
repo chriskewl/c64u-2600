@@ -269,7 +269,7 @@ DELETE, ← BACK; DEL greyed out on game pictures) (docs/mockups/loader-shots-*.
 (A running game is different: the engine works the picture out live, at the
 2600's 160 pixels, so its own text stays double-wide.)
 
-- First the game's own pictures (GAME PICTURE, 1 OF 4), then the player's F7
+- First the game's own pictures (GAME SCREENSHOT, 1 OF 4), then the player's F7
   shots from shots/, oldest first, named in the bar (STRIKEZONEXMAS01.FPI,
   2 OF 4).
 - Cursor left/right: previous / next. F8 or ←: back to the game page.

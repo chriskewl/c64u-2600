@@ -677,7 +677,7 @@ if __name__ == '__main__':
             how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
         shots = sys.argv[3].split(',')
-        shot_view(shots[0], items=[('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')], can_delete=False).render(
+        shot_view(shots[0], items=[('GAME SCREENSHOT', 'TITLE'), ('1 OF 4', 'INFO')], can_delete=False).render(
             font, os.path.join(out, 'loader-shots-game.png'))
         shot_view(shots[1], items=[('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
             font, os.path.join(out, 'loader-shots-view.png'))
