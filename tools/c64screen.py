@@ -247,7 +247,7 @@ def game_page(g):
         s.put(17 + r, 22, k2, MGREY)
         s.put(17 + r, 33, v2, LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
-    fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'CONFIG')],
+    fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('', ''), ('F7', 'CONFIG')],
              [('F2', 'SHOTS'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')],
           off=() if g['SHOTS'] else ('F2',))
     return s

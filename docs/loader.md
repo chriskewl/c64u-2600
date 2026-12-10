@@ -225,9 +225,11 @@ Choosing a game (RETURN or F1 in the list) opens its page
   LICENSE; labels medium grey, values light grey, ---- when not known.
 - CONFIG box: this game's settings at a glance (they're changed with F7).
 - Status bar: how many screenshots there are.
-- F1 PLAY (or RETURN), F3 HOW TO (instructions), F5 HELP, F7 CONFIG (this
+- F1 PLAY (or RETURN), F3 HOW TO (the game's instructions; its first page
+  lists the in-game keys: F1 RESET, F3 SELECT, F7 SCREENSHOT, ← MENU), F7 CONFIG (this
   game's own settings, saved per game); F2 SHOTS (view the screenshots full
-  screen), F4 FAV, F6 ABOUT, F8 BACK (or ←). Only the main list has QUIT.
+  screen), F4 FAV, F6 ABOUT, F8 BACK (or ←). F5 is unused: HELP is on the
+  main list only, like QUIT.
 
 ## Game config (F7 on the game page)
 
