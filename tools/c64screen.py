@@ -65,6 +65,8 @@ def screen_code(ch):
         return 30
     if ch == '←':
         return 31
+    if ch == '♥':
+        return 0x53                              # PETSCII heart: favorites
     if 32 <= o <= 63:
         return o
     return 32
@@ -210,6 +212,9 @@ def needs(c64u=False, reu=False, cmd=False):
     return s
 
 
+FAVS = {'QB', 'STRIKE ZONE XMAS', 'EXAMPLE GAME 05', 'EXAMPLE GAME 21'}
+
+
 def game_list(extra=22, first=0, sel=0):
     """one line per game, scroll bar in column 39 (only when the list is longer
     than a page), details of the chosen game in a rounded box below the list"""
@@ -217,7 +222,7 @@ def game_list(extra=22, first=0, sel=0):
     header(s)
     sbar(s, 1, [('GAME LIST', 'TITLE')])
     games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
-             ('STRIKE ZONE XMAS', '----', 'PAL60', 'EDWARD SMITH, KEVIN MOSLEY', '', '1-2 PLAYERS', 'SPORTS')]
+             ('STRIKE ZONE XMAS', '2023', 'PAL60', 'E. SMITH & K. MOSLEY', 'HOMEBREW', '1-2 PLAYERS', 'SPORTS')]
     games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 3 + extra)]
     page, top = 12, 3
     for i in range(min(page, len(games))):
@@ -226,6 +231,8 @@ def game_list(extra=22, first=0, sel=0):
         fg, bg, fg2 = (BLACK, WHITE, BLACK) if first + i == sel else (LGREY, None, LGREY)   # SIDAmp cursor
         if bg is not None:
             s.put(r, 0, ' ' * 39, fg, bg)
+        if g[0] in FAVS:                             # favorite: a heart before the title
+            s.put(r, 0, '♥', BLACK if bg is not None else 10, bg)
         s.put(r, 1, g[0], fg, bg)
         s.put(r, 28, f'{g[1]}  {g[2]}', fg2, bg)
     n = len(games)
@@ -259,7 +266,7 @@ def game_page(g):
     2600 console switches, then F keys (SIDAmp style)"""
     s = Screen()
     header(s)
-    sbar(s, 1, [(g['TITLE'], 'TITLE')])
+    sbar(s, 1, [(('♥ ' if g.get('FAV') else '') + g['TITLE'], 'TITLE')])
     s.center(3, 'BY ' + g['AUTHOR'], WHITE)
     rows = [('PUBLISHER', 'PUBLISHER'), ('RELEASED', 'RELEASED'), ('VERSION', 'VERSION'),
             ('GENRE', 'GENRE'), ('PLAYERS', 'PLAYERS'), ('CONTROLS', 'CONTROLS'),
@@ -476,7 +483,7 @@ def how_to(g, pages, n):
 
 QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
       'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK',
-      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False, 'SHOTS': 3}
+      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False, 'SHOTS': 3, 'FAV': True}
 SZ = {'TITLE': 'STRIKE ZONE XMAS', 'AUTHOR': 'E. SMITH & K. MOSLEY', 'PUBLISHER': 'HOMEBREW', 'RELEASED': 'DEC 8, 2023',
       'VERSION': 'XMAS', 'GENRE': 'SPORTS / BOWLING', 'PLAYERS': '1-2', 'CONTROLS': '2 JOYSTICKS',
       'REGION': 'PAL60', 'LICENSE': 'FREE TO SHARE', 'TV': 'COLOR', 'STATUS': 'NO SCREENSHOTS YET', 'TWO': True, 'SHOTS': 0}
