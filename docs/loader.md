@@ -259,21 +259,19 @@ Games where players take turns on one joystick work as they are.
 
 ## Screenshots viewer (F5 on the game page)
 
-Full screen, one picture at a time (docs/mockups/loader-shots-*.png): the
-picture fills the top 24 rows (320 x 192, each 2600 pixel two wide) and a
-SIDAmp bar on the last row names it and counts (2 OF 4).
+The engine draws the picture (320 x 192, each 2600 pixel two wide) and,
+exactly as in a game, writes one line of its own text in the rows under it
+(8 blank rows, then the text). Nothing is ever drawn over the picture. That
+text is the engine's: double-wide, so 20 characters across, any color
+(docs/mockups/loader-shots-*.png).
 
-- First the game's own pictures (from its SCREENSHOT metadata, labeled
-  GAME PICTURE), then the player's F7 shots from shots/, newest last.
-- Cursor left/right: previous / next. Space: hide the bar.
-- DEL: delete the player's shot shown, asked in the QUIT pop-up box
-  (DELETE SCREENSHOT, the file name, NO / YES; loader-shots-delete.png);
-  game pictures can't be deleted.
-- F8 or ←: back to the game page.
-- No pictures at all: F5 SHOTS is greyed out on the game page (key and
-  word dark grey, as SIDAmp does) and does nothing.
-
-Mockup pictures come from the 2600 reference model (tools/mockshot.py).
+- First the game's own pictures (GAME PICTURE 1 OF 4), then the player's F7
+  shots from shots/, oldest first, each named under it
+  (STRIKEZONEXMAS01.FPI is exactly 20 characters).
+- Cursor left/right: previous / next. F8 or ←: back to the game page.
+- DEL on a player's shot: the line reads DELETE? NO YES; left/right picks
+  (white), RETURN does it. Game pictures can't be deleted.
+- No pictures at all: F5 SHOTS is greyed out on the game page.
 
 ## HOW TO (F3 on the game page)
 
@@ -445,9 +443,8 @@ Two pages, like sidamp-cbm's About and Greetz (+ / - to turn, ← back):
 
 ## Screenshot messages in a game (F7)
 
-Under the picture, where RESET and SELECT already show, for about two
-seconds (docs/mockups/loader-ingame-*.png):
-- SAVED STRIKEZONEXMAS01.FPI in yellow;
-- NOT SAVED: THE CARD IS FULL, or NOT SAVED: CARD IS WRITE-PROTECTED (or
-  another reason from the Ultimate's DOS status), in light red.
+The engine's own double-wide text under the picture, 20 characters, for
+about two seconds (docs/mockups/loader-ingame-*.png): the file name in
+yellow when saved (STRIKEZONEXMAS01.FPI); NOT SAVED: CARD FULL or CARD
+WRITE-PROTECTED (or the Ultimate's own reason, cut to 20) in light red.
 The game pauses only for the save itself.

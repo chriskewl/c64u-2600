@@ -81,6 +81,7 @@ class Screen:
         self.cells = [[(32, LGREY, None) for _ in range(40)] for _ in range(25)]
         self.border, self.bg = border, bg
         self.pic = None                          # (PIL 'L' image of C64 color numbers, x, y)
+        self.wide = []                           # engine text: (y, [(text, color)]), y in pixels
 
     def put(self, row, col, text, fg=LGREY, bg=None):
         for i, ch in enumerate(text):
@@ -106,6 +107,18 @@ class Screen:
             rgb = Image.new('RGB', src.size)
             rgb.putdata([PAL[v] for v in src.get_flattened_data()])
             im.paste(rgb, (BORDER + px, BORDER + py))
+        for y0, parts in self.wide:              # the engine's own text: double-wide pixels,
+            n = sum(len(t) for t, _ in parts)    # 20 characters across, under the picture
+            x0 = BORDER + (320 - 16 * n) // 2
+            for t, colr in parts:
+                for ch in t:
+                    bits = glyph_bits(font.path, screen_code(ch))
+                    for gy in range(8):
+                        for gx in range(8):
+                            if bits[gy][gx]:
+                                for dx in (0, 1):
+                                    im.putpixel((x0 + 2 * gx + dx, BORDER + y0 + gy), PAL[colr])
+                    x0 += 16
         for r in range(25):
             for c in range(40):
                 code, fg, bg = self.cells[r][c]
@@ -329,13 +342,13 @@ def game_config(g, unsaved=False):
     return s
 
 
-def shot_view(pic, items):
-    """F2 on the game page: one screenshot full screen (2600 pixels two wide,
-    320 x 192), a SIDAmp bar on the last row"""
+def shot_view(pic, parts):
+    """F5 on the game page: one picture as the engine draws it (320 x 192,
+    2600 pixels two wide) and, as in a game, a line of the engine's
+    double-wide text in the rows under it; nothing is drawn over the picture"""
     s = Screen()
-    src = Image.open(pic)
-    s.pic = (src.resize((320, 192), Image.NEAREST), 0, 0)
-    sbar(s, 24, items)
+    s.pic = (Image.open(pic).resize((320, 192), Image.NEAREST), 0, 0)
+    s.wide.append((200, parts))                     # as in a game: 8 blank rows, then the text (MSGPAL)
     return s
 
 
@@ -648,20 +661,14 @@ if __name__ == '__main__':
             how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
         shots = sys.argv[3].split(',')
-        shot_view(shots[0], [('GAME PICTURE', 'TITLE'), ('1 OF 4', 'INFO')]).render(
-            font, os.path.join(out, 'loader-shots-game.png'))
-        shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
-            font, os.path.join(out, 'loader-shots-view.png'))
-        d = shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')])
-        dialog(d, 'DELETE SCREENSHOT', 'STRIKEZONEXMAS01.FPI', ['NO', 'YES'], top=8)
-        d.render(font, os.path.join(out, 'loader-shots-delete.png'))
-        for name, msg, col in (('saved', 'SAVED STRIKEZONEXMAS01.FPI', YELLOW),
-                               ('full', 'NOT SAVED: THE CARD IS FULL', 10),
-                               ('locked', 'NOT SAVED: CARD IS WRITE-PROTECTED', 10)):
-            g = Screen()                              # in a game: the picture, the message under it
-            g.pic = (Image.open(shots[1]).resize((320, 192), Image.NEAREST), 0, 0)
-            g.center(24, msg, col)
-            g.render(font, os.path.join(out, f'loader-ingame-{name}.png'))
+        shot_view(shots[0], [('GAME PICTURE 1 OF 4', WHITE)]).render(font, os.path.join(out, 'loader-shots-game.png'))
+        shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', WHITE)]).render(font, os.path.join(out, 'loader-shots-view.png'))
+        shot_view(shots[1], [('DELETE? ', YELLOW), ('NO', WHITE), ('  ', DGREY), ('YES', DGREY)]).render(
+            font, os.path.join(out, 'loader-shots-delete.png'))
+        for name, parts in (('saved', [('STRIKEZONEXMAS01.FPI', YELLOW)]),
+                            ('full', [('NOT SAVED: CARD FULL', 10)]),
+                            ('locked', [('CARD WRITE-PROTECTED', 10)])):
+            shot_view(shots[1], parts).render(font, os.path.join(out, f'loader-ingame-{name}.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
     needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)
