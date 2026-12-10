@@ -228,7 +228,7 @@ Choosing a game (RETURN or F1 in the list) opens its page
 - F1 PLAY (or RETURN), F3 HOW TO (the game's instructions; its first page
   lists the in-game keys: F1 RESET, F3 SELECT, F5 KEYBOARD, F7 SCREENSHOT,
   F8/← MENU; not C= F7 or the tuning keys), F5 SHOTS (view the screenshots full screen), F7 CONFIG (this game's own
-  settings, saved per game); F2 FAV (or *), F6 ABOUT, F8 BACK (or ←). F4 is
+  settings, saved per game); F4 FAV, F6 ABOUT, F8 BACK (or ←). F2 is
   unused. HELP and QUIT are on the main list only.
 
 ## Game config (F7 on the game page)
@@ -345,7 +345,7 @@ rasterizing at 8 pt, which put some block characters a row off.)
 
 ## Favorites
 
-On a game's page, F2 FAV or * makes it a favorite; pressing it again takes
+On a game's page, * (or F4 FAV) makes it a favorite; pressing it again takes
 it off. A favorite shows a heart (PETSCII $53, light red) in the title bar
 on its page and in column 0 of the game list, reversed with the cursor bar.
 F4 FAVS on the list shows only the favorites; CONFIG's START ON can open
