@@ -12,3 +12,4 @@ __pycache__/
 *.pyc
 *.c26
 *.C26
+!games/sz/STRIKEZONEXMAS.C26
