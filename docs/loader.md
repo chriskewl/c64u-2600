@@ -226,10 +226,9 @@ Choosing a game (RETURN or F1 in the list) opens its page
 - CONFIG box: this game's settings at a glance (they're changed with F7).
 - Status bar: how many screenshots there are.
 - F1 PLAY (or RETURN), F3 HOW TO (the game's instructions; its first page
-  lists the in-game keys: F1 RESET, F3 SELECT, F7 SCREENSHOT, ← MENU), F7 CONFIG (this
-  game's own settings, saved per game); F2 SHOTS (view the screenshots full
-  screen), F4 FAV, F6 ABOUT, F8 BACK (or ←). F5 is unused: HELP is on the
-  main list only, like QUIT.
+  lists the in-game keys: F1 RESET, F3 SELECT, F7 SCREENSHOT, ← MENU), F5 SHOTS (view the screenshots full screen), F7 CONFIG (this game's own
+  settings, saved per game); F4 FAV, F6 ABOUT, F8 BACK (or ←). F2 is
+  unused. HELP and QUIT are on the main list only.
 
 ## Game config (F7 on the game page)
 
@@ -257,7 +256,7 @@ controller too: the other C64 port ($DC01 with $DC00 = $FF) -> SWCHA bits
 with the keyboard, so the F-key scan must not run while it's read.
 Games where players take turns on one joystick work as they are.
 
-## Screenshots viewer (F2 on the game page)
+## Screenshots viewer (F5 on the game page)
 
 Full screen, one picture at a time (docs/mockups/loader-shots-*.png): the
 picture fills the top 24 rows (320 x 192, each 2600 pixel two wide) and a
@@ -269,7 +268,7 @@ SIDAmp bar on the last row names it and counts (2 OF 4).
 - DEL: delete the player's shot shown (the bar asks DELETE NAME? Y/N);
   game pictures can't be deleted.
 - F8 or ←: back to the game page.
-- No pictures at all: F2 SHOTS is greyed out on the game page (key and
+- No pictures at all: F5 SHOTS is greyed out on the game page (key and
   word dark grey, as SIDAmp does) and does nothing.
 
 Mockup pictures come from the 2600 reference model (tools/mockshot.py).
