@@ -9,6 +9,7 @@ an 8x8 cell, the screen 40x25 cells (320x200) in a border, scaled up.
 usage: c64screen.py FONT.ttf OUTDIR    (writes the loader mockups)
 """
 import os
+import random
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -283,6 +284,93 @@ def game_list(extra=22, first=0, sel=0, favs=False, hearts=None, bar=None):
           off=() if hearts else ('F4',))                 # no favorites yet: FAVS greyed out
     return s
 
+
+RED, GREEN, BLUE, PURPLE, ORANGE, BROWN, LRED, LGREEN, LBLUE = 2, 5, 6, 4, 8, 9, 10, 13, 14
+def holiday():
+    """first release (one game): the list with a holiday scene in the rows
+    the other games would take (original PETSCII art)"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('HAPPY HOLIDAYS', 'TITLE')])
+    # the one game, as the list shows it (cursor on it)
+    s.put(3, 0, ' ' * 39, BLACK, WHITE)
+    s.put(3, 1, 'STRIKE ZONE XMAS', BLACK, WHITE)
+    s.put(3, 28, '2023  PAL60', BLACK, WHITE)
+    # snow falling
+    rnd = random.Random(26)
+    for r in range(5, 14):
+        for c in range(40):
+            if rnd.random() < 0.13 and not ((r >= 7 and 0 <= c <= 10) or (15 <= c <= 24) or (r >= 12 and 12 <= c <= 27) or (r >= 8 and 29 <= c <= 35)):
+                put_code(s, r, c, 0x2E if rnd.random() < 0.7 else 0x2A, WHITE if rnd.random() < 0.5 else LGREY)
+    # garland across the top of the scene
+    cols = [RED, YELLOW, LGREEN, CYAN, PURPLE]
+    for c in range(40):
+        put_code(s, 5, c, 0x40 if c % 2 else 0x51, DGREY if c % 2 else cols[(c // 2) % 5])
+    # the tree
+    cx = 19
+    put_code(s, 6, cx, 0x5A, YELLOW)                         # star
+    orn = {(8, 0): RED, (9, -1): YELLOW, (10, 1): CYAN, (11, -1): PURPLE, (11, 2): RED,
+           (12, -2): LBLUE, (12, 1): YELLOW}
+    for i, r in enumerate(range(7, 13)):
+        w = (0, 0, 1, 1, 2, 2)[i]
+        put_code(s, r, cx - w, 0x69 - 0x69 + 0x5F if False else 0xE9 - 0x80, GREEN)   # placeholder
+        for c in range(cx - w, cx + w + 1):
+            put_code(s, r, c, 0x20, GREEN, GREEN)
+        put_code(s, r, cx - w - 1, 0x5F, GREEN)             # slopes
+        put_code(s, r, cx + w + 1, 0x69, GREEN)
+        for (rr, dc), colr in orn.items():
+            if rr == r:
+                put_code(s, r, cx + dc, 0x51, colr, GREEN)
+    put_code(s, 13, cx - 1, 0x20, BROWN, BROWN)
+    put_code(s, 13, cx, 0x20, BROWN, BROWN)
+    put_code(s, 13, cx + 1, 0x20, BROWN, BROWN)
+    # presents
+    for c0, w, colr, rib in ((cx - 6, 3, RED, YELLOW), (cx - 3, 2, BLUE, WHITE), (cx + 2, 2, PURPLE, LGREEN), (cx + 4, 3, LGREEN, RED)):
+        for c in range(c0, c0 + w):
+            put_code(s, 13, c, 0x20, colr, colr)
+        put_code(s, 13, c0 + w // 2, 0x5D, rib, colr)
+        put_code(s, 12, c0 + w // 2, 0x56, rib)               # bow
+    # snowman
+    sx = 32
+    put_code(s, 9, sx, 0x20, DGREY, DGREY)                   # hat
+    put_code(s, 10, sx - 1, 0x63, DGREY); put_code(s, 10, sx, 0x20, DGREY, DGREY); put_code(s, 10, sx + 1, 0x63, DGREY)
+    put_code(s, 11, sx, 0x51, WHITE)                         # head
+    put_code(s, 11, sx + 1, 0x3E, ORANGE)                    # carrot
+    put_code(s, 12, sx - 1, 0x5F, WHITE); put_code(s, 12, sx, 0x51, BLACK, WHITE); put_code(s, 12, sx + 1, 0x69, WHITE)
+    for c in (sx - 1, sx, sx + 1):
+        put_code(s, 13, c, 0x20, WHITE, WHITE)
+    put_code(s, 13, sx, 0x51, BLACK, WHITE)
+    put_code(s, 12, sx - 2, 0x4D, BROWN); put_code(s, 12, sx + 2, 0x4E, BROWN)   # arms
+    # reindeer, facing the tree
+    def p(r, c, code, fg, bg=None): put_code(s, r, c - 2, code, fg, bg)
+    p(8, 8, 0x4D, ORANGE); p(8, 10, 0x4E, ORANGE)              # antlers
+    p(8, 7, 0x63, ORANGE); p(8, 11, 0x63, ORANGE)
+    p(9, 9, 0x5F, ORANGE); p(9, 10, 0x69, ORANGE)
+    p(10, 9, 0x20, ORANGE, ORANGE); p(10, 10, 0x20, ORANGE, ORANGE)  # head
+    p(10, 10, 0x2E, BLACK, ORANGE)                            # eye
+    p(10, 11, 0x51, RED)                                     # nose
+    p(11, 8, 0x5F, ORANGE)                                    # neck
+    for c in range(4, 9):
+        p(11 if c < 8 else 11, c, 0x20, ORANGE, ORANGE)
+        p(12, c, 0x20, ORANGE, ORANGE)
+    p(11, 8, 0x20, ORANGE, ORANGE); p(11, 9, 0x69, ORANGE)
+    p(10, 4, 0x62, ORANGE); p(10, 5, 0x62, ORANGE); p(10, 6, 0x62, ORANGE); p(10, 7, 0x62, ORANGE)
+    p(11, 3, 0x69, ORANGE)                                    # tail
+    for c in (4, 5, 7, 8):
+        p(13, c, 0x65 if c in (4, 7) else 0x67, ORANGE)       # legs
+    # ground
+    for c in range(40):
+        put_code(s, 14, c, 0x20, WHITE, WHITE) if False else put_code(s, 14, c, 0x63, WHITE)
+    s.center(15, "SEASON'S GREETINGS FROM CHRIS KEWL", LRED)
+    # details box, as on the list
+    box(s, 16, 0, 5, 40)
+    s.put(17, 2, 'STRIKE ZONE XMAS', WHITE)
+    s.put(18, 2, 'BY', MGREY); s.put(18, 5, 'E. SMITH & K. MOSLEY', LGREY)
+    s.put(19, 2, '2023  PAL60  1-2 PLAYERS  SPORTS', LGREY)
+    sbar(s, 22, [('1 GAME', 'INFO')])
+    fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
+             [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')], off=('F4',))
+    return s
 
 def game_page(g):
     """what opens when a game is chosen: everything from its metadata, the
@@ -647,6 +735,7 @@ if __name__ == '__main__':
     font = ImageFont.truetype(sys.argv[1], 8)
     out = sys.argv[2]
     os.makedirs(out, exist_ok=True)
+    holiday().render(font, os.path.join(out, 'loader-holiday.png'))
     game_list().render(font, os.path.join(out, 'loader-list.png'))
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
     game_list(38, 0, 1, favs=True).render(font, os.path.join(out, 'loader-favorites.png'))
