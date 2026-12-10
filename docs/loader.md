@@ -227,6 +227,6 @@ Choosing a game (RETURN or F1 in the list) opens its page
   DIFFICULTY (A / B). Cursor up/down picks one, left/right changes it; the
   game starts with these, and they're remembered per game.
 - Status bar: how many screenshots there are.
-- F1 PLAY (or RETURN), F3 HOW TO (instructions), F5 HELP, F7 SHOTS (view the
-  screenshots full screen); F4 FAV, F6 ABOUT, F8 BACK (or ←). F2 is unused
-  here. Only the main list has QUIT.
+- F1 PLAY (or RETURN), F3 HOW TO (instructions), F5 HELP, F7 CONFIG (this
+  game's own settings, saved per game); F2 SHOTS (view the screenshots full
+  screen), F4 FAV, F6 ABOUT, F8 BACK (or ←). Only the main list has QUIT.

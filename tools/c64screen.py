@@ -238,8 +238,8 @@ def game_page(g):
             s.put(15 + i, 5, line[:30], LGREY)
     s.center(19, 'CRSR UP/DOWN PICKS, LEFT/RIGHT CHANGES', DGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
-    fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'SHOTS')],
-             [('', ''), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')])
+    fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'CONFIG')],
+             [('F2', 'SHOTS'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')])
     return s
 
 
