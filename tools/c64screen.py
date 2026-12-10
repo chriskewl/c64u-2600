@@ -376,21 +376,21 @@ def dialog(s, title, text, choices, sel=0, top=9):
     left/right moves the reversed cursor, RETURN picks"""
     left, w = 4, 30
     for r in range(top - 1, top + 7):                     # a black margin all round, so it stands out
-        s.put(r, left - 1, ' ' * (w + 4), LGREY)
-    put_code(s, top, left, 0x70, LGREY)
-    put_code(s, top, left + w + 1, 0x6E, LGREY)
-    put_code(s, top + 5, left, 0x6D, LGREY)
-    put_code(s, top + 5, left + w + 1, 0x7D, LGREY)
+        s.put(r, left - 1, ' ' * (w + 4), LGREY, BLACK)   # solid black, even over a picture
+    put_code(s, top, left, 0x70, LGREY, BLACK)
+    put_code(s, top, left + w + 1, 0x6E, LGREY, BLACK)
+    put_code(s, top + 5, left, 0x6D, LGREY, BLACK)
+    put_code(s, top + 5, left + w + 1, 0x7D, LGREY, BLACK)
     for c in range(1, w + 1):
-        put_code(s, top, left + c, 0x40, LGREY)
-        put_code(s, top + 5, left + c, 0x40, LGREY)
+        put_code(s, top, left + c, 0x40, LGREY, BLACK)
+        put_code(s, top + 5, left + c, 0x40, LGREY, BLACK)
     for r in range(1, 5):
-        put_code(s, top + r, left, 0x5D, LGREY)
-        put_code(s, top + r, left + w + 1, 0x5D, LGREY)
-        s.put(top + r, left + 1, ' ' * w, LGREY)          # the box hides what's under it
+        put_code(s, top + r, left, 0x5D, LGREY, BLACK)
+        put_code(s, top + r, left + w + 1, 0x5D, LGREY, BLACK)
+        s.put(top + r, left + 1, ' ' * w, LGREY, BLACK)   # the box hides what's under it
     t = ' ' + title + ' '
     s.put(top, left + 1 + (w - len(t)) // 2, t, BLACK, WHITE)
-    s.put(top + 2, left + 1 + (w - len(text)) // 2, text, WHITE)
+    s.put(top + 2, left + 1 + (w - len(text)) // 2, text, WHITE, BLACK)
     if len(choices) == 2:                                 # sidamp-cbm: NO at 8, YES at 18
         slots = [left + 1 + 9, left + 1 + 19]
     else:
@@ -400,7 +400,7 @@ def dialog(s, title, text, choices, sel=0, top=9):
         if i == sel:
             s.put(top + 4, x - len(lab) // 2, lab, BLACK, WHITE)
         else:
-            s.put(top + 4, x - len(lab) // 2, lab, LGREY)
+            s.put(top + 4, x - len(lab) // 2, lab, LGREY, BLACK)
 
 
 _QUAD = {}
@@ -652,8 +652,16 @@ if __name__ == '__main__':
             font, os.path.join(out, 'loader-shots-game.png'))
         shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')]).render(
             font, os.path.join(out, 'loader-shots-view.png'))
-        shot_view(shots[1], [('DELETE STRIKEZONEXMAS01.FPI? Y/N', 'ALERT')]).render(
-            font, os.path.join(out, 'loader-shots-delete.png'))
+        d = shot_view(shots[1], [('STRIKEZONEXMAS01.FPI', 'TITLE'), ('2 OF 4', 'INFO')])
+        dialog(d, 'DELETE SCREENSHOT', 'STRIKEZONEXMAS01.FPI', ['NO', 'YES'], top=8)
+        d.render(font, os.path.join(out, 'loader-shots-delete.png'))
+        for name, msg, col in (('saved', 'SAVED STRIKEZONEXMAS01.FPI', YELLOW),
+                               ('full', 'NOT SAVED: THE CARD IS FULL', 10),
+                               ('locked', 'NOT SAVED: CARD IS WRITE-PROTECTED', 10)):
+            g = Screen()                              # in a game: the picture, the message under it
+            g.pic = (Image.open(shots[1]).resize((320, 192), Image.NEAREST), 0, 0)
+            g.center(24, msg, col)
+            g.render(font, os.path.join(out, f'loader-ingame-{name}.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
     needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
     print('written', out)

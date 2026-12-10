@@ -266,7 +266,8 @@ SIDAmp bar on the last row names it and counts (2 OF 4).
 - First the game's own pictures (from its SCREENSHOT metadata, labeled
   GAME PICTURE), then the player's F7 shots from shots/, newest last.
 - Cursor left/right: previous / next. Space: hide the bar.
-- DEL: delete the player's shot shown (the bar asks DELETE NAME? Y/N);
+- DEL: delete the player's shot shown, asked in the QUIT pop-up box
+  (DELETE SCREENSHOT, the file name, NO / YES; loader-shots-delete.png);
   game pictures can't be deleted.
 - F8 or ←: back to the game page.
 - No pictures at all: F5 SHOTS is greyed out on the game page (key and
@@ -441,3 +442,12 @@ Two pages, like sidamp-cbm's About and Greetz (+ / - to turn, ← back):
    PLAYING! The loader is for any 2600 game: people's own private
    ones, released ones and, one day, licensed ones. A game's own PUBLISHER
    field says what it is.
+
+## Screenshot messages in a game (F7)
+
+Under the picture, where RESET and SELECT already show, for about two
+seconds (docs/mockups/loader-ingame-*.png):
+- SAVED STRIKEZONEXMAS01.FPI in yellow;
+- NOT SAVED: THE CARD IS FULL, or NOT SAVED: CARD IS WRITE-PROTECTED (or
+  another reason from the Ultimate's DOS status), in light red.
+The game pauses only for the save itself.
