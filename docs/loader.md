@@ -267,7 +267,7 @@ SIDAmp bar on the last row names it and counts (2 OF 4).
 - DEL: delete the player's shot shown (the bar asks DELETE NAME? Y/N);
   game pictures can't be deleted.
 - F8 or ←: back to the game page.
-- No pictures at all: F2 just shows NO SCREENSHOTS YET - F7 IN A GAME
-  in the game page's status bar.
+- No pictures at all: F2 SHOTS is greyed out on the game page (key and
+  word dark grey, as SIDAmp does) and does nothing.
 
 Mockup pictures come from the 2600 reference model (tools/mockshot.py).

@@ -89,7 +89,7 @@ class Screen:
         im.resize((w * SCALE, h * SCALE), Image.NEAREST).save(path)
 
 
-def fkeys(s, top, bottom, starts=(0, 11, 22)):
+def fkeys(s, top, bottom, starts=(0, 11, 22), off=()):
     """two rows of F keys in four columns; the last column right-justified to
     the screen's edge, the others left-justified at even spacing"""
     for row, items in ((23, top), (24, bottom)):
@@ -98,6 +98,10 @@ def fkeys(s, top, bottom, starts=(0, 11, 22)):
                 continue                                  # unused key: left blank
             text = f'{k} {word}'
             col = starts[i] if i < 3 else 40 - len(text)
+            if k in off:                                  # not available: dark grey (as SIDAmp)
+                s.put(row, col, k, BLACK, DGREY)
+                s.put(row, col + len(k) + 1, word, DGREY)
+                continue
             s.put(row, col, k, BLACK, CYAN)               # SIDAmp: key in reverse cyan
             s.put(row, col + len(k) + 1, word, LGREY)
 
@@ -244,7 +248,8 @@ def game_page(g):
         s.put(17 + r, 33, v2, LGREY)
     sbar(s, 22, [(g['STATUS'], 'INFO')])
     fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'HELP'), ('F7', 'CONFIG')],
-             [('F2', 'SHOTS'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')])
+             [('F2', 'SHOTS'), ('F4', 'FAV'), ('F6', 'ABOUT'), ('F8', 'BACK')],
+          off=() if g['SHOTS'] else ('F2',))
     return s
 
 
@@ -288,10 +293,10 @@ def shot_view(pic, items):
 
 QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
       'VERSION': '2.15', 'GENRE': 'PUZZLE', 'PLAYERS': '1', 'CONTROLS': 'JOYSTICK',
-      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False}
+      'REGION': 'PAL', 'LICENSE': 'PRIVATE TEST COPY', 'TV': 'COLOR', 'STATUS': '3 SCREENSHOTS', 'TWO': False, 'SHOTS': 3}
 SZ = {'TITLE': 'STRIKE ZONE XMAS', 'AUTHOR': 'E. SMITH & K. MOSLEY', 'PUBLISHER': 'HOMEBREW', 'RELEASED': 'DEC 8, 2023',
       'VERSION': 'XMAS', 'GENRE': 'SPORTS / BOWLING', 'PLAYERS': '1-2', 'CONTROLS': '2 JOYSTICKS',
-      'REGION': 'PAL60', 'LICENSE': 'FREE TO SHARE', 'TV': 'COLOR', 'STATUS': 'NO SCREENSHOTS YET', 'TWO': True}
+      'REGION': 'PAL60', 'LICENSE': 'FREE TO SHARE', 'TV': 'COLOR', 'STATUS': 'NO SCREENSHOTS YET', 'TWO': True, 'SHOTS': 0}
 
 
 if __name__ == '__main__':
