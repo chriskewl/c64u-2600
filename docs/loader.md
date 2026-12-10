@@ -428,7 +428,13 @@ use the same box.
 
 ## ABOUT (F6)
 
-docs/mockups/loader-about.png: C64U 2600 in big letters (C64U white, 2600
-yellow, as the top line), V0.1 BY CHRIS KEWL, CHRISKEWL.COM, one line on
-what it is, then THANKS: the games' authors, Run Stop Restored (.fpi),
-SIDAmp (the look), Gideon Zweijtzer (the Ultimate). ← or F8 goes back.
+Two pages, like sidamp-cbm's About and Greetz (+ / - to turn, ← back):
+
+1. docs/mockups/loader-about.png: a QR code to chriskewl.com on the left
+   (built as sidamp-cbm's build_help.py does: segno, two modules a quarter-
+   block character; checked that it scans), C64U 2600 in big letters on the
+   right (C64U white, 2600 yellow), V0.1 BY CHRIS KEWL, what it is, INFO AND
+   UPDATES: CHRISKEWL.COM.
+2. docs/mockups/loader-thanks.png: THANKS, a name in its own color and what
+   they did under it: the games' authors, Gideon Zweijtzer, Run Stop
+   Restored, SIDAmp, AtariAge; ...AND YOU, FOR PLAYING!

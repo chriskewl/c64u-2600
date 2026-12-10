@@ -471,26 +471,72 @@ def title_card(g, fontpath):
     return s
 
 
+def qr_cells(s, fontpath, row, col, url, color=WHITE):
+    """sidamp-cbm's About QR code (build_help.py): light modules drawn in
+    quarter blocks, two modules a character, with a quiet zone"""
+    import segno
+    m = [list(r) for r in segno.make(url, error='m', boost_error=False, micro=False).matrix]
+    bq = 2
+    n = len(m) + 2 * bq + 1
+    light = [[0] * n for _ in range(n)]
+    for y in range(1, n):
+        for x in range(1, n):
+            light[y][x] = 1
+    for y, r in enumerate(m):
+        for x, v in enumerate(r):
+            light[y + bq + 1][x + bq + 1] = 0 if v else 1
+    q = quad_chars(fontpath)
+    for r in range(n // 2):
+        for c in range(n // 2):
+            code = q[(light[2 * r][2 * c], light[2 * r][2 * c + 1], light[2 * r + 1][2 * c], light[2 * r + 1][2 * c + 1])]
+            put_code(s, row + r, col + c, code, color)
+    return n // 2
+
+
 def about(fontpath):
-    """F6 on the list (and the game page): the loader's name big, who made it,
-    and thanks"""
+    """F6 page 1, like sidamp-cbm's About: QR code to chriskewl.com on the
+    left, the name in big letters on the right and the details under it"""
     s = Screen()
     header(s)
     sbar(s, 1, [('ABOUT', 'TITLE')])
-    big_text(s, fontpath, 3, 'C64U', (WHITE,) * 4, 2)
-    big_text(s, fontpath, 3, '2600', (YELLOW,) * 4, 22)   # as the top line: C64U white, 2600 yellow
-    s.center(8, 'V0.1 BY CHRIS KEWL', WHITE)
-    s.center(9, 'CHRISKEWL.COM', LGREY)
-    s.center(11, 'ATARI 2600 HOMEBREW GAMES ON THE', LGREY)
-    s.center(12, 'C64 ULTIMATE, RACING THE BEAM', LGREY)
-    s.put(15, 2, 'THANKS', WHITE)
-    rows = [('GAMES', 'THEIR AUTHORS'), ('.FPI', 'RUN STOP RESTORED'),
-            ('LOOK', 'SIDAMP'), ('ULTIMATE', 'GIDEON ZWEIJTZER')]
-    for i, (k, v) in enumerate(rows):
-        s.put(17 + i, 2, k, MGREY)
-        s.put(17 + i, 12, v, LGREY)
-    s.put(24, 32, '←', BLACK, CYAN)
-    s.put(24, 34, 'BACK', LGREY)
+    size = qr_cells(s, fontpath, 3, 1, 'https://chriskewl.com')
+    big_text(s, fontpath, 3, 'C64U', (WHITE,) * 4, 20)
+    big_text(s, fontpath, 7, '2600', (YELLOW,) * 4, 20)
+    s.put(12, 19, 'V0.1 BY CHRIS KEWL', WHITE)
+    s.put(14, 19, 'ATARI 2600 HOMEBREW', LGREY)
+    s.put(15, 19, 'ON THE C64 ULTIMATE', LGREY)
+    s.put(2 + size, 19, 'INFO AND UPDATES:', LGREY)
+    s.put(3 + size, 19, 'CHRISKEWL.COM', CYAN)
+    s.put(4 + size, 2, 'SCAN WITH YOUR PHONE', DGREY)
+    sbar(s, 22, [('PAGE 1/2', 'PLAIN')])
+    s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
+    s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
+    return s
+
+
+def thanks():
+    """F6 page 2, like sidamp-cbm's GREETZ: a name in its own color, what
+    they did under it"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('THANKS', 'TITLE')])
+    e = [('THE GAMES\' AUTHORS', 14, ['EVERY GAME IS THEIRS: SEE ITS PAGE']),
+         ('GIDEON ZWEIJTZER', 3, ['THE ULTIMATE 64, THE C64U AND THE', 'COMMAND INTERFACE']),
+         ('RUN STOP RESTORED', 13, ['THE .FPI PICTURE FORMAT']),
+         ('SIDAMP', 10, ['THE LOOK AND THE KEYS']),
+         ('ATARIAGE', 7, ['THE 2600 HOMEBREW COMMUNITY'])]
+    r = 3
+    for name, c, lines in e:
+        s.put(r, 2, name, c)
+        r += 1
+        for t in lines:
+            s.put(r, 4, t, LGREY)
+            r += 1
+        r += 1
+    s.put(r, 2, '...AND YOU, FOR PLAYING!', WHITE)
+    sbar(s, 22, [('PAGE 2/2', 'PLAIN')])
+    s.put(24, 15, '-', BLACK, CYAN); s.put(24, 17, 'PREV PAGE', LGREY)
+    s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
     return s
 
 
@@ -590,6 +636,7 @@ if __name__ == '__main__':
     game_config(SZ).render(font, os.path.join(out, 'loader-game-config-sz.png'))
     loader_config(1, True).render(font, os.path.join(out, 'loader-config.png'))
     about(font.path).render(font, os.path.join(out, 'loader-about.png'))
+    thanks().render(font, os.path.join(out, 'loader-thanks.png'))
     title_card(SZ, font.path).render(font, os.path.join(out, 'loader-card-sz.png'))
     title_card(QB, font.path).render(font, os.path.join(out, 'loader-card-qb.png'))
     here = os.path.dirname(os.path.abspath(__file__))
