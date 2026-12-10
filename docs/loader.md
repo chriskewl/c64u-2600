@@ -86,7 +86,7 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | cursor up/down, joystick | move through the game list |
 | + / − | next / previous page |
 | F1 / RETURN / fire | select: opens the game dialog |
-| F2 | read the disk again |
+| F2 | read the disk again (after swapping the SD card or USB stick, or copying games on) |
 | F3 | random game |
 | F4 | favorites list / all games |
 | F5 | help |

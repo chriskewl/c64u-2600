@@ -495,7 +495,7 @@ def how_to(g, pages, n, title=None):
 HELP_PAGES = [
     [('#GAME LIST', None), None, ('CRSR', 'MOVE'), ('RETURN F1', 'OPEN THE GAME'),
      ('*', 'FAVORITE ON / OFF'), None, ('F3', 'RANDOM GAME'), ('F4', 'FAVORITES / ALL'),
-     ('F2', 'READ THE GAMES AGAIN'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')],
+     ('F2', 'READ THE DISK AGAIN'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')],
     [('#GAME PAGE', None), None, ('RETURN F1', 'PLAY'), ('F3', 'HOW TO PLAY'), ('F5', 'SCREENSHOTS'),
      ('F7', 'THIS GAME\'S CONFIG'), ('* F4', 'FAVORITE ON / OFF'), ('F6', 'ABOUT'), ('F8 ←', 'BACK TO THE LIST')],
 ]
