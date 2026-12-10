@@ -48,12 +48,51 @@ MAXG    = 64
         !byte $0b, $08, $0a, $00, $9e, $32, $30, $36, $31, $00, $00, $00
 
         * = $080d
-start   sei
+        jmp start
+        jmp warm                 ; $0810: a game's way back (LDRWARM)
+
+; warm: back from a game. The game copied this program back from the REU
+; ($0800-$cfff as it was when the game started): the list is as it was.
+warm    jsr setup
+        lda #$ff                 ; wait until the key that came back is up
+        sta $dc00
+-       lda #0
+        sta $dc00
+        lda $dc01
+        cmp #$ff
+        bne -
+        jsr drawlist
+        jmp menu
+
+start   jsr setup
+        jmp start2
+setup   pla                      ; (return address: the stack is reset)
+        sta sp
+        pla
+        sta sp+1
+        sei
         cld
         ldx #$ff
         txs
+        lda sp+1
+        pha
+        lda sp
+        pha
         lda #$35
         sta $01
+        lda #$7f                 ; no interrupts of any kind
+        sta $dc0d
+        sta $dd0d
+        lda #0
+        sta $d01a
+        sta $d015
+        sta $d418
+        lda #$ff
+        sta $d019
+        lda #<nmirti             ; RESTORE: nothing
+        sta $fffa
+        lda #>nmirti
+        sta $fffb
         lda #0
         sta $d020
         sta $d021
@@ -71,8 +110,10 @@ start   sei
         lda #>t_head
         sta sp+1
         lda #1
-        jsr print
-        lda UCMD                 ; command interface there?
+        jmp print
+nmirti  rti
+
+start2  lda UCMD                 ; command interface there?
         and #$7f
         cmp #$49
         beq +
@@ -1557,7 +1598,25 @@ startad !byte 0, 0
 
 ; launch: the stub at $0200 copies the program from REU $e00801 to $0801 and
 ; starts it (this program is gone after the copy)
-launch  ldx #stubend - stub - 1
+launch  ldx #13                   ; this program -> REU LDRREU, "C26" -> LDRFLAG:
+-       lda keepregs,x           ; a game's <- comes back here
+        sta $df02 - 7,x          ; (x 13..7: the first transfer's registers)
+        dex
+        cpx #6
+        bne -
+        lda #0
+        sta $df0a
+        lda #$90
+        sta $df01
+-       lda keepregs,x
+        sta $df02,x
+        dex
+        bpl -
+        lda #0
+        sta $df0a
+        lda #$90
+        sta $df01
+        ldx #stubend - stub - 1
 -       lda stub,x
         sta $0200,x
         dex
@@ -1567,6 +1626,11 @@ launch  ldx #stubend - stub - 1
         lda startad+1
         sta $0200 + (stjmp - stub) + 2
         jmp $0200
+LDRREU  = $d80800                ; (as in main.asm)
+LDRFLAG = $d80000
+keepregs !byte <flagc26, >flagc26, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0
+        !byte <$0800, >$0800, <LDRREU, >LDRREU, ^LDRREU, <($d000 - $0800), >($d000 - $0800)
+flagc26 !text "C26"
 stub    lda #<$0801
         sta $df02
         lda #>$0801

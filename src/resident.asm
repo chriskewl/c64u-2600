@@ -114,50 +114,33 @@ sny     !byte 0
 joy1    !byte $ff            ; port 1 as read (active low)
 p1mask  !byte 0
 
-kbdjoy  lda #$ff
+kbdjoy  lda #$ff                 ; A = player 1 (port 2 bits), kj2 = player 2
         sta kj
-        lda #$fd                 ; row 1: W (bit 1), A (bit 2), S (bit 5)
+        sta kj2
+        ldx #9
+-       lda kcol,x
         sta $dc00
         lda $dc01
         ora p1mask               ; (joystick 1 holds these lines: not keys)
-        tax
-        and #$02
-        bne +
-        lda kj
-        and #$fe                 ; up
+        and kbit,x
+        bne ++
+        lda kres,x
+        cpx #5
+        bcs +
+        and kj
         sta kj
-+       txa
-        and #$20
-        bne +
+        jmp ++
++       and kj2
+        sta kj2
+++      dex
+        bpl -
         lda kj
-        and #$fd                 ; down
-        sta kj
-+       txa
-        and #$04
-        bne +
-        lda kj
-        and #$fb                 ; left
-        sta kj
-+       lda #$fb                 ; row 2: D (bit 2)
-        sta $dc00
-        lda $dc01
-        ora p1mask               ; (joystick 1 holds these lines: not keys)
-        and #$04
-        bne +
-        lda kj
-        and #$f7                 ; right
-        sta kj
-+       lda #$7f                 ; row 7: Space (bit 4)
-        sta $dc00
-        lda $dc01
-        ora p1mask               ; (joystick 1 holds these lines: not keys)
-        and #$10
-        bne +
-        lda kj
-        and #$ef                 ; fire
-        sta kj
-+       lda kj
         rts
+;             W    S    A    D    Space  O    L    K    ;    RSHIFT
+kcol    !byte $fd, $fd, $fd, $fb, $7f,   $ef, $df, $ef, $bf, $bf
+kbit    !byte $02, $20, $04, $04, $10,   $40, $04, $20, $04, $10
+kres    !byte $fe, $fd, $fb, $f7, $ef,   $fe, $fd, $fb, $f7, $ef
+kj2     !byte $ff
 ; f5tog: F5 (row 0 bit 6, in X) switches joystick / keyboard, once per press
 f5tog   txa                      ; (returns the key bits in A again:
         and #$40                 ;  the caller tests them next)
@@ -394,6 +377,108 @@ dumpr   ldx #5                   ; the F7 screen's pointers ($f7-$fc) are
         bpl -
         rts
 zpsv    !fill 6, 0
+
+; f7key: F7 is down. With C=: the diagnostics; with a SHIFT (F8): back.
+f7key   lda #$7f                 ; C= (row 7 bit 5)
+        sta $dc00
+        lda $dc01
+        ora p1mask
+        and #$20
+        bne +
+        jmp dumpr
++       lda #$fd                 ; left SHIFT (row 1 bit 7)
+        sta $dc00
+        lda $dc01
+        ora p1mask
+        and #$80
+        beq quit
+        lda #$bf                 ; right SHIFT (row 6 bit 4)
+        sta $dc00
+        lda $dc01
+        ora p1mask
+        and #$10
+        beq quit
+        rts
+
+; quit: back to the loader when it started the game (it waits in the REU,
+; LDRREU), else reset the C64
+quit    sei
+        lda oldturbo
+        cmp #$ff
+        beq +
+        sta $d031
++       lda #0
+        sta $d01a
+        sta $d418                ; silence
+        sta $d015
+        lda #$7f
+        sta $dc0d
+        sta $dd0d
+        lda #$ff
+        sta $d019
+        sta $dc00
+        lda fromldr
+        cmp #"C"
+        bne ++
+        lda fromldr+1
+        cmp #"2"
+        bne ++
+        lda fromldr+2
+        cmp #"6"
+        beq +
+++
+        lda #$37
+        sta $01
+        lda #$1b
+        sta $d011
+        jmp ($fffc)              ; reset the C64
++       lda #$0b                 ; (screen off until the loader draws)
+        sta $d011
+        ldx #qstubend - qstub - 1
+-       lda qstub,x              ; the last step runs at $0334: the copy
+        sta $0334,x              ; replaces this program
+        dex
+        bpl -
+        lda #<($0334 + qrti - qstub)
+        sta $fffa                ; RESTORE: nothing
+        lda #>($0334 + qrti - qstub)
+        sta $fffb
+        ldx #6
+-       lda qregs,x
+        sta $df02,x
+        dex
+        bpl -
+        lda #0
+        sta $df0a
+        lda #$91                 ; REU -> C64, now
+        jmp $0334
+qstub   sta $df01
+        jmp LDRWARM
+qrti    rti
+qstubend
+qregs   !byte <$0800, >$0800, <LDRREU, >LDRREU, ^LDRREU, <($d000 - $0800), >($d000 - $0800)
+fromldr !byte 0, 0, 0            ; "C26": the loader started this game
+
+; ldrflag (start-up): REU LDRFLAG -> fromldr, then clear it there (no REU:
+; nothing happens, fromldr stays 0)
+ldrflag ldx #0
+        jsr lfdma
+        ldx #7
+lfdma   ldy #0
+-       lda lft,x
+        sta $df02,y
+        inx
+        iny
+        cpy #7
+        bne -
+        lda #0
+        sta $df0a
+        lda lft,x
+        sta $df01
+        rts
+lft     !byte <fromldr, >fromldr, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0, $91
+        !byte <lfzero, >lfzero, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 3, 0, $90
+lfzero  !byte 0, 0, 0
 dkey    lda #$fe                 ; Z set while F7 is down
         sta $dc00
         lda $dc01

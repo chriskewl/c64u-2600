@@ -51,6 +51,12 @@ REUTMP  = $8800          ; start-up code, packed banks (REU, $d000), stubs
 ROMTMP  = $9000
 TABTMP  = $a000          ; renderer tables, stored after the ROM copy
 }
+; the loader (c64u-2600.prg) keeps itself ($0800-$cfff) in the REU at
+; LDRREU while a game runs; REU LDRFLAG holds "C26" when it started this
+; game (the game clears it at start), and LDRWARM takes it back to its list
+LDRREU  = $d80800
+LDRFLAG = $d80000
+LDRWARM = $0810
 TOP     = 56
 LINES   = 192
 BORDER  = 0
@@ -402,6 +408,7 @@ start   sei
         ldx #24                  ; F7 code -> REU (the screen bank's area
         jsr f7dma                ; is free for the game from here on)
 }
+        jsr ldrflag              ; started by the loader?
 
         lda #<nmi
         sta $fffa
@@ -613,7 +620,11 @@ irq_x   jsr rdl                  ; DIAG 15: raster line and pending flags at exi
         pla
 nmi_rti rti
 
-; input: joystick port 2 and keys -> 2600 inputs
+; input: joysticks and keys -> 2600 inputs. Keyboard mode (F5): W A S D +
+; Space for player 1, O K L ; + RIGHT SHIFT for player 2 (with port 1).
+; F1 reset, F3 select; C= F7 diagnostics; F8 (SHIFT F7), <- or RUN/STOP
+; back (to the loader when it started the game); C= 1 / C= 2 line mode,
+; C= + / C= - picture position.
 input   lda #$ff                 ; joystick port 1: the 2600's right controller
         sta $dc00
         lda $dc01
@@ -621,14 +632,14 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         eor #$ff
         and #$1f
         sta p1mask               ; lines it holds low read as keys in every row
-        lda joy1
-        and #$10
-        beq +
-        lda #$80
-+       sta inpt5
         lda ctrl                 ; 0 joystick port 2, 1 keyboard (F5)
         beq +
         jsr kbdjoy
+        pha
+        lda joy1                 ; player 2's keys join port 1
+        and kj2
+        sta joy1
+        pla
         jmp ++
 +       lda #$ff
         sta $dc00
@@ -644,12 +655,17 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         and #$0f
         ora swcha
         sta swcha
+        lda joy1
+        and #$10
+        beq +
+        lda #$80
++       sta inpt5
         lda joy
         and #$10
         beq +
         lda #$80
 +       sta inpt4
-        lda #$fe                 ; F1 (bit 4) reset, F3 (bit 5) select, F7 (bit 3) debug
+        lda #$fe                 ; F1 (bit 4) reset, F3 (bit 5) select, F7 (bit 3)
         sta $dc00
         lda $dc01
         ora p1mask               ; (joystick 1 holds these lines: not keys)
@@ -657,7 +673,7 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         jsr f5tog
         and #$08
         bne +
-        jsr dumpr                ; diagnostics; F7 again goes back to the game
+        jsr f7key                ; C= F7 diagnostics, F8 back (no return)
         ldx #$ff
 +
         lda #$0b
@@ -678,11 +694,19 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         pha
 +       pla
 ++      sta swchb
-        lda #$7f                 ; 1 (bit 0) = mode 1, 2 (bit 3) = mode 2
+        lda #$7f                 ; row 7: 1 (bit 0), <- (1), 2 (3), C= (5), RUN/STOP (7)
         sta $dc00
         lda $dc01
         ora p1mask               ; (joystick 1 holds these lines: not keys)
         tax
+        and #$82                 ; <- or RUN/STOP: back
+        cmp #$82
+        beq +
+        jmp quit
++       txa
+        and #$20                 ; the tuning keys only with C=
+        bne tn_none
+        txa
         and #$01
         bne +
         lda #0
@@ -692,16 +716,6 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         bne +
         lda #2
         sta mode
-+       lda mode                 ; mode changed? swap in its saved position
-        cmp lmode
-        beq +
-        ldx lmode
-        lda offset
-        sta offs,x
-        ldx mode
-        lda offs,x
-        sta offset
-        stx lmode
 +       lda #$df                 ; + (bit 0) right, - (bit 3) left
         sta $dc00
         lda $dc01
@@ -715,39 +729,27 @@ input   lda #$ff                 ; joystick port 1: the 2600's right controller
         inc offset
 +       txa
         and #$08
-        bne +
+        bne tn_none
         lda offset
         cmp #2
-        bcc +
+        bcc tn_none
         dec offset               ; (offset stays >= 1)
+tn_none lda mode                 ; mode changed? swap in its saved position
+        cmp lmode
+        beq +
+        ldx lmode
+        lda offset
+        sta offs,x
+        ldx mode
+        lda offs,x
+        sta offset
+        stx lmode
 +       jsr settail
-        lda #$7f                 ; back arrow (bit 1), RUN/STOP (bit 7)
-        sta $dc00
-        lda $dc01
-        ora p1mask               ; (joystick 1 holds these lines: not keys)
-        and #$82
-        cmp #$82
-        bne quit
         lda #$ff
         sta $dc00
         rts
 
 nmi     jmp nmidump              ; RESTORE: crash dump (DIAG)
-quit    sei
-        lda oldturbo
-        cmp #$ff
-        beq +
-        sta $d031
-+       lda #0
-        sta $d01a
-        sta $d418                ; silence
-        lda #$37
-        sta $01
-        lda #$1b
-        sta $d011
-        lda #$ff
-        sta $dc00
-        jmp ($fffc)              ; reset the C64
 
 ; ------------------------------------------------------------------
 

@@ -218,79 +218,6 @@ rowhi
 dsp     = $f7
 dsc     = $f9
 dcol    !byte 0
-aliashi !byte $80, $90, $a0, $c0, $40
-m_alive !scr "alive (count, $01): ", 0
-m_alive2 !scr "alive test finished", 0
-m_nmi   !scr "nmi count: ", 0
-m_irq   !scr "irq/brk count, last p: ", 0
-acnt    !byte 0, 0, 0
-ncnt    !byte 0
-icnt    !byte 0
-dsave   !byte 0, 0, 0
-; nmidiag / irqdiag: count and print, then return
-nmidiag pha
-        txa
-        pha
-        tya
-        pha
-        inc ncnt
-        jsr savedsp
-        ldx #16
-        lda #<m_nmi
-        ldy #>m_nmi
-        jsr dtext
-        lda ncnt
-        jsr dhex
-        jsr restdsp
-        pla
-        tay
-        pla
-        tax
-        pla
-        rti
-irqdiag pha
-        txa
-        pha
-        tya
-        pha
-        inc icnt
-        jsr savedsp
-        ldx #17
-        lda #<m_irq
-        ldy #>m_irq
-        jsr dtext
-        lda icnt
-        jsr dhex
-        tsx
-        lda $0104,x              ; pushed P (B flag $10 = BRK)
-        jsr dhex
-        jsr restdsp
-        lda $dc0d                ; acknowledge CIA1 / VIC in case
-        lda #$ff
-        sta $d019
-        pla
-        tay
-        pla
-        tax
-        pla
-        rti
-savedsp lda dcol
-        sta dsave
-        lda dsc
-        sta dsave+1
-        lda dsc+1
-        sta dsave+2
-        rts
-restdsp lda dsave
-        sta dcol
-        lda dsave+1
-        sta dsc
-        lda dsave+2
-        sta dsc+1
-        rts
-m_tyes  !scr "turbo: yes, line length (cycles): ", 0
-m_tno   !scr "turbo: no (test mode, no picture)", 0
-m_tl    !scr "$d031 at start (twice): ", 0
 ; dump: F7 - stop, screen on, print the game's state
 dump    sei
         lda #$1b
@@ -537,14 +464,5 @@ d_gr    !scr "game code from/to: ", 0
 d_nz    !scr "picture bytes set: ", 0
 d_tu    !scr "period, tail, swa, swb: ", 0
 nzc     !word 0
-m_w1    !scr "writing $8010...", 0
-m_w2    !scr "ok, read back: ", 0
-m_w3    !scr "other pages changed: ", 0
-m_w4    !scr "write test done", 0
-m_mir   !scr "mirror test (o=ok, m=mirror): ", 0
-m_clr   !scr "clearing page/byte: ", 0
-mi      !byte 0
-curb    !byte 0
-mres    !byte 0
 
 hexsc   !byte $30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$01,$02,$03,$04,$05,$06
