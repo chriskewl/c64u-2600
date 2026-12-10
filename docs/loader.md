@@ -349,5 +349,16 @@ rasterizing at 8 pt, which put some block characters a row off.)
 the game list, where it marks or unmarks the game under the cursor without
 opening it. Pressing it again takes the heart off. A favorite shows a heart (PETSCII $53, light red) in the title bar
 on its page and in column 0 of the game list, reversed with the cursor bar.
-F4 FAVS on the list shows only the favorites; CONFIG's START ON can open
-on them. Kept in games/FAVORITES (one file name a line).
+F4 FAVS on the list opens the favorites list (docs/mockups/
+loader-favorites.png): the same screen, titled FAVORITES, only the hearted
+games, counted 1-4 OF 4 FAVORITES; F4 there reads ALL and goes back. CONFIG's
+START ON can open on it.
+
+Making a game a favorite also saves its config (the game's current
+settings, even if never saved with F1), so a favorite always starts the way
+it was set up when it was hearted. Each line of games/FAVORITES is the game's
+file name and its settings; taking the heart off removes the line but keeps
+any config saved with F1.
+
+Details box: when title + BY + author won't fit on one line, the author
+moves to line 2 and year, region, players and genre share line 3.

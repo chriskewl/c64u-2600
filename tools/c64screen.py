@@ -215,15 +215,17 @@ def needs(c64u=False, reu=False, cmd=False):
 FAVS = {'QB', 'STRIKE ZONE XMAS', 'EXAMPLE GAME 05', 'EXAMPLE GAME 21'}
 
 
-def game_list(extra=22, first=0, sel=0):
+def game_list(extra=22, first=0, sel=0, favs=False):
     """one line per game, scroll bar in column 39 (only when the list is longer
     than a page), details of the chosen game in a rounded box below the list"""
     s = Screen()
     header(s)
-    sbar(s, 1, [('GAME LIST', 'TITLE')])
+    sbar(s, 1, [('FAVORITES' if favs else 'GAME LIST', 'TITLE')])
     games = [('QB', '2001', 'PAL', 'ANDREW DAVIE', 'XYPE', '1 PLAYER', 'PUZZLE'),
              ('STRIKE ZONE XMAS', '2023', 'PAL60', 'E. SMITH & K. MOSLEY', 'HOMEBREW', '1-2 PLAYERS', 'SPORTS')]
     games += [(f'EXAMPLE GAME {i:02d}', '20XX', 'PAL', '', '', '', '') for i in range(3, 3 + extra)]
+    if favs:                                         # the curated list: same screen, favorites only
+        games = [g for g in games if g[0] in FAVS]
     page, top = 12, 3
     for i in range(min(page, len(games))):
         g = games[first + i]
@@ -248,16 +250,22 @@ def game_list(extra=22, first=0, sel=0):
         g = g[:3] + ('AUTHOR NAME', 'PUBLISHER', '1 PLAYER', 'GENRE')
     box(s, 16, 0, 5, 40)
     s.put(17, 2, g[0], WHITE)
-    s.put(17, 3 + len(g[0]), 'BY', MGREY)
-    s.put(17, 6 + len(g[0]), g[3], LGREY)
-    s.put(18, 2, g[1], LGREY)
-    s.put(18, 8, g[4], LGREY)
-    s.put(19, 2, g[2], LGREY)
-    s.put(19, 9, g[5], LGREY)
-    s.put(19, 22, g[6], LGREY)
-    sbar(s, 22, [(f'{first + 1}-{min(first + page, n)} OF {n} GAMES', 'INFO')])
+    if len(g[0]) + 4 + len(g[3]) <= 36:              # title BY author on one line
+        s.put(17, 3 + len(g[0]), 'BY', MGREY)
+        s.put(17, 6 + len(g[0]), g[3], LGREY)
+        s.put(18, 2, g[1], LGREY)
+        s.put(18, 8, g[4], LGREY)
+        s.put(19, 2, g[2], LGREY)
+        s.put(19, 9, g[5], LGREY)
+        s.put(19, 22, g[6], LGREY)
+    else:                                            # too long: the author gets line 2
+        s.put(18, 2, 'BY', MGREY)
+        s.put(18, 5, g[3], LGREY)
+        s.put(19, 2, '  '.join(x for x in (g[1], g[2], g[5], g[6]) if x), LGREY)
+    what = 'FAVORITES' if favs else 'GAMES'
+    sbar(s, 22, [(f'{first + 1}-{min(first + page, n)} OF {n} {what}', 'INFO')])
     fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
-             [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
+             [('F2', 'DISK'), ('F4', 'ALL' if favs else 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')])
     return s
 
 
@@ -495,6 +503,7 @@ if __name__ == '__main__':
     os.makedirs(out, exist_ok=True)
     game_list().render(font, os.path.join(out, 'loader-list.png'))
     game_list(0).render(font, os.path.join(out, 'loader-list-short.png'))
+    game_list(38, 0, 1, favs=True).render(font, os.path.join(out, 'loader-favorites.png'))
     game_list(38, 0, 0).render(font, os.path.join(out, 'loader-scroll-top.png'))
     game_list(38, 12, 19).render(font, os.path.join(out, 'loader-scroll-middle.png'))
     game_list(38, 28, 39).render(font, os.path.join(out, 'loader-scroll-bottom.png'))
