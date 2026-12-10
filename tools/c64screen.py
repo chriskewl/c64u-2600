@@ -451,12 +451,12 @@ def how_to_pages(path):
     return [KEYS_PAGE] + [p.strip('\n').split('\n') for p in t.split('----')]
 
 
-def how_to(g, pages, n):
+def how_to(g, pages, n, title=None):
     """F3 on the game page, laid out like SIDAmp's help pages: F keys reversed
     cyan, other keys yellow, words light grey, headings white"""
     s = Screen()
     header(s)
-    sbar(s, 1, [('HOW TO: ' + g['TITLE'], 'TITLE')])
+    sbar(s, 1, [(title or 'HOW TO: ' + g['TITLE'], 'TITLE')])
     for i, line in enumerate(pages[n]):
         r = 3 + i
         if line is None:
@@ -471,13 +471,14 @@ def how_to(g, pages, n):
                 for j, part in enumerate((v[:13].strip(), v[13:].strip())):
                     s.put(r, 13 + 13 * j, part, MGREY if not k else YELLOW)
                 continue
-            elif k.startswith('F') and len(k) <= 3:
-                s.put(r, 2, k, BLACK, CYAN)
-            elif k == 'F8 ←':                                # either key
-                s.put(r, 2, 'F8', BLACK, CYAN)
-                s.put(r, 5, '←', BLACK, CYAN)
-            else:
-                s.put(r, 2, k, YELLOW)
+            else:                                         # keys: F keys and ← reversed cyan, others yellow
+                c = 2
+                for tok in k.split(' '):
+                    if (tok.startswith('F') and len(tok) == 2) or tok == '←':
+                        s.put(r, c, tok, BLACK, CYAN)
+                    else:
+                        s.put(r, c, tok, YELLOW)
+                    c += len(tok) + 1
             if v:
                 s.put(r, 13, v, LGREY)
         elif line.startswith('#'):
@@ -489,6 +490,15 @@ def how_to(g, pages, n):
     s.put(24, 15, '-', BLACK, CYAN); s.put(24, 17, 'PREV PAGE', LGREY)
     s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
     return s
+
+
+HELP_PAGES = [
+    [('#GAME LIST', None), None, ('CRSR', 'MOVE'), ('RETURN F1', 'OPEN THE GAME'),
+     ('*', 'FAVORITE ON / OFF'), None, ('F3', 'RANDOM GAME'), ('F4', 'FAVORITES / ALL'),
+     ('F2', 'READ THE GAMES AGAIN'), ('F6', 'ABOUT'), ('F7', 'CONFIG'), ('F8', 'QUIT')],
+    [('#GAME PAGE', None), None, ('RETURN F1', 'PLAY'), ('F3', 'HOW TO PLAY'), ('F5', 'SCREENSHOTS'),
+     ('F7', 'THIS GAME\'S CONFIG'), ('* F4', 'FAVORITE ON / OFF'), ('F6', 'ABOUT'), ('F8 ←', 'BACK TO THE LIST')],
+]
 
 
 QB = {'TITLE': 'QB', 'AUTHOR': 'ANDREW DAVIE', 'PUBLISHER': 'XYPE', 'RELEASED': '2001',
@@ -519,6 +529,9 @@ if __name__ == '__main__':
     title_card(SZ, font.path).render(font, os.path.join(out, 'loader-card-sz.png'))
     title_card(QB, font.path).render(font, os.path.join(out, 'loader-card-qb.png'))
     here = os.path.dirname(os.path.abspath(__file__))
+    hp = HELP_PAGES + [KEYS_PAGE]
+    for n in range(len(hp)):
+        how_to(QB, hp, n, 'HELP').render(font, os.path.join(out, f'loader-help-{n + 1}.png'))
     for g, name in ((QB, 'qb'), (SZ, 'sz')):
         pages = how_to_pages(os.path.join(here, '..', 'games', name, 'game.txt'))
         for n in range(len(pages)):

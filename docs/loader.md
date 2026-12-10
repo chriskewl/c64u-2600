@@ -386,3 +386,9 @@ In a game:
   F8 or ←: back to the menu
 - Keyboard players: W A S D + SPACE, and O K L ; + RIGHT SHIFT
 - Hidden (README only): C= + F7 diagnostics; C= + 1 / 2 / + / - tuning
+
+## HELP (F5 on the game list)
+
+Same layout as HOW TO (docs/mockups/loader-help-*.png), titled HELP:
+page 1 the game list's keys (with * for favorites), page 2 the game page's,
+page 3 the in-game keys page that every HOW TO starts with.
