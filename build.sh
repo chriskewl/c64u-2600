@@ -74,3 +74,8 @@ else
 fi
 cp "$B/game.prg" "$HERE/out/$NAME.prg"
 echo "built out/$NAME.prg and out/$NAME.cfg"
+# the game file for the loader (docs/c26.md), named after the game's title
+if [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/game.txt" ]; then
+  mkdir -p "$HERE/out/games"
+  python3 "$HERE/tools/c26.py" pack "$ROM" "$B" "$GAMEDIR" "$HERE/out/games"
+fi

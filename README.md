@@ -74,6 +74,13 @@ beam racing.
 | `docs/` | write-ups: [Qb](docs/qb.md), [Strike Zone Xmas](docs/strikezone.md) |
 | `probe/` | hardware timing probe |
 
+## Game files (.c26)
+
+`build.sh` also writes `out/games/TITLE.C26` when the game's folder has a
+`game.txt`: the game for the loader, with its metadata, HOW TO pages and
+game pictures. Format: [docs/c26.md](docs/c26.md); look inside one with
+`python3 tools/c26.py info FILE.C26` or `unpack FILE.C26 DIR`.
+
 ## Credits
 
 - Screenshot format: .fpi, from Run Stop Restored's C64U remake of the

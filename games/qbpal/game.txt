@@ -1,0 +1,40 @@
+; C64U 2600 Loader - game metadata (the converter packs this into the game file)
+; KEY: value lines; INSTRUCTIONS runs to the end of the file.
+; Text is shown on the C64 in 38 columns; ---- starts a new page.
+
+TITLE: Qb
+VERSION: 2.15
+AUTHOR: Andrew Davie
+PUBLISHER: XYPE
+RELEASED: 2001
+GENRE: Puzzle
+PLAYERS: 1
+REGION: PAL
+CONTROLS: JOYSTICK
+DIFFICULTY: B B
+TV: COLOR
+LICENSE: TODO (who allows its use, and how)
+SCREENSHOT: 60 400
+
+INSTRUCTIONS:
+#GOAL
+Slide the blocks in the left field
+until they match the pattern in the
+right field.
+
+#MOVING
+Jump from block to block with the
+joystick. You can only land on a block
+next to the one you're standing on,
+and only that block can be slid.
+----
+#FRUIT AND MONSTERS
+Land on a block with fruit for extra
+points.
+
+Monsters chase you and push blocks
+around to undo your work.
+
+Fire throws away a block that's about
+to hit you. You only get a few of
+these, and your score earns them.

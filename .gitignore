@@ -10,3 +10,5 @@ out/
 *.zip
 __pycache__/
 *.pyc
+*.c26
+*.C26

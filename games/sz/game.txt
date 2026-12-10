@@ -18,7 +18,7 @@ CONTROLS: JOYSTICK
 DIFFICULTY: B B
 TV: COLOR
 LICENSE: Released to the community with permission
-SCREENSHOT: TODO (2600 frame numbers to capture, e.g. 30 400)
+SCREENSHOT: 100 300
 
 INSTRUCTIONS:
 #THROWING
