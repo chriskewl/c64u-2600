@@ -277,7 +277,7 @@ Mockup pictures come from the 2600 reference model (tools/mockshot.py).
 
 Laid out like SIDAmp's help pages (docs/mockups/loader-howto-*.png): title
 bar HOW TO: GAME, text in light grey with white headings (# lines in
-game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, F8 ← BACK.
+game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, ← BACK (F8 works too).
 
 - Page 1 is the loader's own: the in-game keys (F keys reversed cyan, other
   keys yellow, as SIDAmp).

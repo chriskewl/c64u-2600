@@ -341,7 +341,7 @@ def how_to(g, pages, n):
     sbar(s, 22, [(f'PAGE {n + 1}/{len(pages)}', 'PLAIN')])
     s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
     s.put(24, 15, '-', BLACK, CYAN); s.put(24, 17, 'PREV PAGE', LGREY)
-    s.put(24, 29, 'F8', BLACK, CYAN); s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
+    s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
     return s
 
 
