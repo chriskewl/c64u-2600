@@ -503,11 +503,13 @@ def about(fontpath):
     big_text(s, fontpath, 3, 'C64U', (WHITE,) * 4, 20)
     big_text(s, fontpath, 7, '2600', (YELLOW,) * 4, 20)
     s.put(12, 19, 'V0.1 BY CHRIS KEWL', WHITE)
-    s.put(14, 19, 'ATARI 2600 HOMEBREW', LGREY)
+    s.put(14, 19, 'ATARI 2600 GAMES', LGREY)
     s.put(15, 19, 'ON THE C64 ULTIMATE', LGREY)
     s.put(2 + size, 19, 'INFO AND UPDATES:', LGREY)
     s.put(3 + size, 19, 'CHRISKEWL.COM', CYAN)
-    s.put(4 + size, 2, 'SCAN WITH YOUR PHONE', DGREY)
+    mid = 1 + size // 2                               # centered under the QR code
+    s.put(3 + size, mid - 4, 'SCAN WITH', DGREY)
+    s.put(4 + size, mid - 5, 'YOUR PHONE', DGREY)
     sbar(s, 22, [('PAGE 1/2', 'PLAIN')])
     s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
     s.put(24, 32, '←', BLACK, CYAN); s.put(24, 34, 'BACK', LGREY)
@@ -524,7 +526,7 @@ def thanks():
          ('GIDEON ZWEIJTZER', 3, ['THE ULTIMATE 64, THE C64U AND THE', 'COMMAND INTERFACE']),
          ('RUN STOP RESTORED', 13, ['THE .FPI PICTURE FORMAT']),
          ('SIDAMP', 10, ['THE LOOK AND THE KEYS']),
-         ('ATARIAGE', 7, ['THE 2600 HOMEBREW COMMUNITY'])]
+         ('ATARIAGE', 7, ['THE ATARI 2600 COMMUNITY'])]
     r = 3
     for name, c, lines in e:
         s.put(r, 2, name, c)

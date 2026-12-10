@@ -437,4 +437,6 @@ Two pages, like sidamp-cbm's About and Greetz (+ / - to turn, ← back):
    UPDATES: CHRISKEWL.COM.
 2. docs/mockups/loader-thanks.png: THANKS, a name in its own color and what
    they did under it: the games' authors, Gideon Zweijtzer, Run Stop
-   Restored, SIDAmp, AtariAge; ...AND YOU, FOR PLAYING!
+   Restored, SIDAmp, AtariAge (the Atari 2600 community); ...AND YOU, FOR
+   PLAYING! The loader isn't described as homebrew-only anywhere: people
+   will put their own private games on it, and licensed games may come.
