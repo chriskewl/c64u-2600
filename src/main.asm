@@ -107,6 +107,55 @@ eptr    = $fb            ; emit pointer (only used before the game starts)
         !byte 0
 basend  !word 0
 
+        jmp start
+
+; ------------------------------------------------------------------
+; The timed delay loops of the speed test, first in the program so their
+; address never moves when other code grows: a branch that crosses a page
+; takes a cycle more, which would throw off the measured line length (the
+; picture's right edge then slants).
+test    lda mid
+        sec
+        sbc #1
+        lda mid+1
+        sbc #0
+        sta th
+        lda mid
+        sta tl
+-       lda $d011
+        bmi -
+-       jsr rdl
+        cmp #20
+        bne -
+        bit $d011
+        bmi -
+        ldy th
+        beq tlow
+touter  ldx #255
+tdly1   bit $02
+        dex
+        bne tdly1
+        nop
+        dey
+        bne touter
+tlow    ldx tl
+tdly2   bit $02
+        dex
+        bne tdly2
+        jmp rdl
+
+; rdl: raster line low byte, read until three reads agree
+rdl     lda $d012
+        cmp $d012
+        bne rdl
+        cmp $d012
+        bne rdl
+        rts
+tdlyend
+        !if >tdly1 != >touter { !error "speed-test loop crosses a page" }
+        !if >tdly2 != >tlow { !error "speed-test loop crosses a page" }
+        !if >touter != >(tlow + 2) { !error "speed-test loop crosses a page" }
+
 ; ------------------------------------------------------------------
 start   sei
         cld
@@ -714,43 +763,6 @@ sloop   lda lo
         jmp sloop
 sdone   rts
 
-test    lda mid
-        sec
-        sbc #1
-        lda mid+1
-        sbc #0
-        sta th
-        lda mid
-        sta tl
--       lda $d011
-        bmi -
--       jsr rdl
-        cmp #20
-        bne -
-        bit $d011
-        bmi -
-        ldy th
-        beq tlow
-touter  ldx #255
--       bit $02
-        dex
-        bne -
-        nop
-        dey
-        bne touter
-tlow    ldx tl
--       bit $02
-        dex
-        bne -
-        jmp rdl
-
-; rdl: raster line low byte, read until three reads agree
-rdl     lda $d012
-        cmp $d012
-        bne rdl
-        cmp $d012
-        bne rdl
-        rts
 
 
 ; ------------------------------------------------------------------
