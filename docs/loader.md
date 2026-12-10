@@ -269,9 +269,10 @@ DELETE, ← BACK; DEL greyed out on game pictures) (docs/mockups/loader-shots-*.
 (A running game is different: the engine works the picture out live, at the
 2600's 160 pixels, so its own text stays double-wide.)
 
-- First the game's own pictures (GAME SCREENSHOT, 1 OF 4), then the player's F7
-  shots from shots/, oldest first, named in the bar (STRIKEZONEXMAS01.FPI,
-  2 OF 4).
+- GAME PICTURE: the game's own pictures, packed in its .c26 (what the game
+  looks like; can't be deleted). SCREENSHOT nn: the player's own F7 shots
+  from shots/ (STRIKEZONEXMAS01.FPI is SCREENSHOT 01), oldest first, after
+  the game pictures; the count runs over both (2 OF 4).
 - Cursor left/right: previous / next. F8 or ←: back to the game page.
 - DEL on a player's shot: the top bar reads DELETE STRIKEZONEXMAS01.FPI?
   NO YES; left/right picks, RETURN does it. Game pictures can't be deleted.
