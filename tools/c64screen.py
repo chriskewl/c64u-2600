@@ -265,8 +265,8 @@ def game_config(g, unsaved=False):
         sbar(s, 22, [('NOT SAVED YET', 'WARN')])
     else:
         sbar(s, 22, [('SAVED', 'INFO')])
-    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('', '')],
-             [('', ''), ('', ''), ('', ''), ('F8', 'BACK')])
+    fkeys(s, [('F1', 'SAVE'), ('F3', 'DEFAULTS'), ('', ''), ('F8', 'BACK')],   # one row: only 3 keys
+             [('', ''), ('', ''), ('', ''), ('', '')])
     return s
 
 
