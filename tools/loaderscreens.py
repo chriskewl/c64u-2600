@@ -81,6 +81,13 @@ def main():
     f.write('orn_xh  !byte ' + ', '.join(str((24 + c * 8 + 1) >> 8) for r, c, k in orn) + '\n')
     f.write('orn_y   !byte ' + ', '.join(str(50 + r * 8 + 1) for r, c, k in orn) + '\n')
     f.write('orn_c   !byte ' + ', '.join(str(k) for r, c, k in orn) + '\n')
+    dots = s.dots                               # small sprites (the reindeer's eye)
+    assert all(w <= 8 and h <= 8 for x, y, w, h, k in dots) and len(orn) + len(dots) <= 8
+    f.write(f'NDOT = {len(dots)}\n')
+    f.write('dot_x   !byte ' + ', '.join(str(24 + x) for x, y, w, h, k in dots) + '\n')
+    f.write('dot_y   !byte ' + ', '.join(str(50 + y) for x, y, w, h, k in dots) + '\n')
+    f.write('dot_c   !byte ' + ', '.join(str(k) for x, y, w, h, k in dots) + '\n')
+    f.write('dot_s   !byte ' + ', '.join(str(((0xff00 >> w) & 0xff)) + ', ' + str(h) for x, y, w, h, k in dots) + '\n')
 
     # the plain list (3 or more games)
     s = C.Screen()

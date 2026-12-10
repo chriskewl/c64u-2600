@@ -83,6 +83,7 @@ class Screen:
         self.border, self.bg = border, bg
         self.pic = None                          # (PIL 'L' image of C64 color numbers, x, y)
         self.wide = []                           # engine text: (y, [(text, color)]), y in pixels
+        self.dots = []                           # small sprites: (x, y, w, h, color) in pixels
 
     def put(self, row, col, text, fg=LGREY, bg=None):
         for i, ch in enumerate(text):
@@ -132,6 +133,8 @@ class Screen:
                         for gx in range(8):
                             if bits[gy][gx]:
                                 im.putpixel((x + gx, y + gy), PAL[fg])
+        for x, y, dw, dh, colr in self.dots:     # (sprites: over the text)
+            d.rectangle([BORDER + x, BORDER + y, BORDER + x + dw - 1, BORDER + y + dh - 1], fill=PAL[colr])
         im.resize((w * SCALE, h * SCALE), Image.NEAREST).save(path)
 
 
@@ -300,7 +303,7 @@ def holiday():
     rnd = random.Random(26)
     for r in range(5, 14):
         for c in range(40):
-            if rnd.random() < 0.13 and not ((r >= 7 and 0 <= c <= 10) or (15 <= c <= 24) or (r >= 12 and 12 <= c <= 27) or (r >= 8 and 29 <= c <= 35)):
+            if rnd.random() < 0.13 and not ((r >= 6 and 0 <= c <= 11) or (15 <= c <= 24) or (r >= 12 and 12 <= c <= 27) or (r >= 8 and 29 <= c <= 35)):
                 put_code(s, r, c, 0x2E if rnd.random() < 0.7 else 0x2A, WHITE if rnd.random() < 0.5 else LGREY)
     # garland across the top of the scene
     cols = [RED, YELLOW, LGREEN, CYAN, PURPLE]
@@ -332,10 +335,9 @@ def holiday():
         put_code(s, 12, c0 + w // 2, 0x56, rib)               # bow
     # snowman
     sx = 32
-    put_code(s, 9, sx, 0x20, DGREY, DGREY)                   # hat
-    put_code(s, 10, sx - 1, 0x63, DGREY); put_code(s, 10, sx, 0x20, DGREY, DGREY); put_code(s, 10, sx + 1, 0x63, DGREY)
+    put_code(s, 9, sx, 0x20, DGREY, DGREY)                   # hat, its brim on the head
+    put_code(s, 10, sx - 1, 0x64, DGREY); put_code(s, 10, sx, 0x20, DGREY, DGREY); put_code(s, 10, sx + 1, 0x64, DGREY)
     put_code(s, 11, sx, 0x51, WHITE)                         # head
-    put_code(s, 11, sx + 1, 0x3E, ORANGE)                    # carrot
     put_code(s, 12, sx - 1, 0x5F, WHITE); put_code(s, 12, sx, 0x51, BLACK, WHITE); put_code(s, 12, sx + 1, 0x69, WHITE)
     for c in (sx - 1, sx, sx + 1):
         put_code(s, 13, c, 0x20, WHITE, WHITE)
@@ -343,11 +345,15 @@ def holiday():
     put_code(s, 12, sx - 2, 0x4D, BROWN); put_code(s, 12, sx + 2, 0x4E, BROWN)   # arms
     # reindeer, facing the tree
     def p(r, c, code, fg, bg=None): put_code(s, r, c - 2, code, fg, bg)
-    p(8, 8, 0x4D, ORANGE); p(8, 10, 0x4E, ORANGE)              # antlers
-    p(8, 7, 0x63, ORANGE); p(8, 11, 0x63, ORANGE)
+    p(8, 8, 0x4D, ORANGE); p(8, 10, 0x4E, ORANGE)              # antlers: two beams
+    p(7, 7, 0x4D, ORANGE); p(7, 11, 0x4E, ORANGE)              # going out and up,
+    p(6, 6, 0x4D, ORANGE); p(6, 12, 0x4E, ORANGE)
+    p(7, 8, 0x5D, ORANGE); p(7, 10, 0x5D, ORANGE)              # a point straight up
+    p(6, 7, 0x5D, ORANGE); p(6, 11, 0x5D, ORANGE)              # from each bend
+    p(7, 6, 0x63, ORANGE); p(7, 12, 0x63, ORANGE)              # and one out to the side
     p(9, 9, 0x5F, ORANGE); p(9, 10, 0x69, ORANGE)
     p(10, 9, 0x20, ORANGE, ORANGE); p(10, 10, 0x20, ORANGE, ORANGE)  # head
-    p(10, 10, 0x2E, BLACK, ORANGE)                            # eye
+    s.dots.append(((10 - 2) * 8 + 3, 10 * 8 + 2, 2, 2, BLACK))   # eye (a sprite)
     p(10, 11, 0x51, RED)                                     # nose
     p(11, 8, 0x5F, ORANGE)                                    # neck
     for c in range(4, 9):

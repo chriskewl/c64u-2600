@@ -33,6 +33,7 @@ K_LEFT  = 16
 K_RIGHT = 17
 
 SPRBLK  = $0340                  ; the ornaments' sprite shape (block 13)
+SPRBLK2 = $0380                  ; the dots' (block 14)
 
 ; ------------------------------------------------------------------ screens
 ; scrn: A/Y = a packed screen (codes, then colors) -> the screen; sprites off
@@ -656,7 +657,35 @@ ornaments
         sta $d001,y
         dex
         bpl -
-        lda #(1 << NORN) - 1
+        ldx #NDOT - 1            ; and the dots (one shape: the first dot's)
+-       lda #SPRBLK2 / 64
+        sta $07f8 + NORN,x
+        lda dot_c,x
+        sta $d027 + NORN,x
+        txa
+        asl
+        tay
+        lda dot_x,x
+        sta $d000 + 2 * NORN,y
+        lda dot_y,x
+        sta $d001 + 2 * NORN,y
+        dex
+        bpl -
+        ldx #63
+        lda #0
+-       sta SPRBLK2,x
+        dex
+        bpl -
+        ldx dot_s+1              ; rows
+        ldy #0
+-       lda dot_s
+        sta SPRBLK2,y
+        iny
+        iny
+        iny
+        dex
+        bne -
+        lda #(1 << (NORN + NDOT)) - 1
         sta $d015
         rts
 sprshape !byte $78, 0, 0, $fc, 0, 0, $fc, 0, 0, $fc, 0, 0, $fc, 0, 0, $78, 0, 0, 0, 0, 0
