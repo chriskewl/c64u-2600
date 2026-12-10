@@ -68,13 +68,14 @@ def imgnow():
     return out
 
 
+LINE0 = int(os.environ.get('LINE0', '0'), 0); shifted = False
 j = 0; prev = None; t0 = time.time(); lastf = -1; cyc = []; fstart = None
 bad_total = 0; checked = 0; nbad = 0
 inint = 0; steps = 0
 while j < NF:
     if script:
         line = mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16
-        f = line // LPF
+        f = ((line - LINE0) & 0xFFFFFF) // LPF if LINE0 else line // LPF
         if f != lastf:
             lastf = f; a, b, c = script(f); mem.ram[0x24] = a; mem.ram[0x25] = b; mem.ram[0x26] = c
     pc = cpu.pc
@@ -87,6 +88,14 @@ while j < NF:
         break
     fl = mem.ram[0x42] | mem.ram[0x43] << 8
     if fl == 1 and prev == 0:
+        if j == 0 and LINE0 and not shifted:
+            # start the 2600 clock near a high count (LINE0 env): the
+            # runtime must keep time across its line counter's range
+            shifted = True
+            v = ((mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16) + LINE0) & 0xFFFFFF
+            tt = (int.from_bytes(bytes(mem.ram[0x0b:0x0f]), 'little') + LINE0 * 76) & 0xFFFFFFFF
+            mem.ram[0x0b:0x0f] = tt.to_bytes(4, 'little')
+            mem.ram[8] = v & 255; mem.ram[9] = v >> 8 & 255; mem.ram[10] = v >> 16 & 255
         j += 1
         if fstart is not None: cyc.append(cpu.processorCycles - fstart)
         fstart = cpu.processorCycles
@@ -100,6 +109,7 @@ while j < NF:
                 nbad += 1
                 if nbad <= 12: print('frame', j - 2, 'bad pixels', bad, 'lines', badl[:10])
     prev = fl
+print('line now', hex(mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16), 'shifted', shifted)
 print(f'checked {checked} frames, bad pixels {bad_total} in {nbad} frames; window loads {mem.loads}; '
       f'interpreter {100 * inint // max(1, steps)}% of steps; C64 cycles per 2600 frame avg '
       f'{sum(cyc[2:]) // max(1, len(cyc[2:]))}; {time.time() - t0:.0f}s')
