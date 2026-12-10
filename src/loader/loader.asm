@@ -37,8 +37,8 @@ tp      = $fa                    ; table pointer
 cnt     = $fc                    ; 16-bit counter
 
 WORK    = $8800                  ; buffers (not in the file): see the end
-GAMES   = $9800                  ; game table: 64 x 64 bytes ($9800-$a7ff)
-BUFA    = $a800                  ; packed chunk (a 4K chunk packs to at most ~4.2K)
+GAMES   = $a000                  ; game table: 64 x 64 bytes ($a000-$afff)
+BUFA    = $b000                  ; packed chunk (the converter keeps each under 4K)
 BUFB    = $c000                  ; unpacked chunk, 4K: $c000-$cfff
 MAXG    = 64
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
@@ -165,26 +165,54 @@ nofolder
         sta sp
         lda #>t_nogames
         sta sp+1
-        ldx #12
+        ldx #10
         ldy #1
         lda #7
         jsr print
+        lda #<t_started
+        sta sp
+        lda #>t_started
+        sta sp+1
+        ldx #12
+        ldy #1
+        lda #11
+        jsr print
+        lda #<startp
+        sta sp
+        lda #>startp
+        sta sp+1
+        jsr toscr
+        ldx #13
+        ldy #3
+        lda #15
+        jsr print
+        lda #<t_drives
+        sta sp
+        lda #>t_drives
+        sta sp+1
+        ldx #15
+        ldy #1
+        lda #11
+        jsr print
         lda #0
+        sta depth
         sta ivol
 -       lda ivol
-        cmp nvol
+        cmp lvln
         bcs +
-        cmp #8
+        cmp #6
         bcs +
-        jsr volname
-        lda tp
+        jsr name32
+        clc
+        adc #<lists
         sta sp
-        lda tp+1
+        tya
+        adc #>lists
         sta sp+1
         jsr toscr
         lda ivol
         clc
-        adc #14
+        adc #16
         tax
         ldy #3
         lda #15
@@ -344,10 +372,33 @@ addch   ldx cmdlen
 
 ; ------------------------------------------------------------------ finding games/
 ; findgames: carry clear when the current directory is a games/ folder with
-; .c26 files in it. Tries games/ where it is, then
-; /VOLUME/c64u-2600/games and /VOLUME/FOLDER/c64u-2600/games.
+; .c26 files in it. Tries games/ where it starts; then walks the folders,
+; one CHANGE_DIR per folder name: from / (the drives) down to 3 folders
+; deep on each drive, looking in each folder for c64u-2600/games.
+MAXD    = 4                      ; drive + 3 folders
+NAMEL   = 32                     ; bytes a name (31 + 0)
+MAXN    = 32                     ; folders kept a level
+
 findgames
-        lda #$11                 ; CHANGE_DIR games
+        lda #$12                 ; GET_PATH: where it starts (shown on errors)
+        jsr cmd2
+        lda #<startp
+        sta dp
+        lda #>startp
+        sta dp+1
+        jsr udo
+        lda #0
+        ldy #63
+        sta startp,y
+        ldy #0                   ; (0-terminated: the answer has no 0)
+-       lda startp,y
+        beq +
+        iny
+        cpy #63
+        bne -
++       lda #0
+        sta startp,y
+        lda #$11                 ; CHANGE_DIR games (here)
         jsr cmd2
         lda #<s_games
         sta sp
@@ -357,63 +408,138 @@ findgames
         jsr cdtry
         bcs +
         rts
-+       lda #<vols               ; the volumes: names in /
-        sta tp
-        lda #>vols
-        sta tp+1
-        lda #<s_root
-        sta sp
-        lda #>s_root
-        sta sp+1
-        jsr dirlist              ; X = how many
-        stx nvol
-        lda #0
-        sta ivol
-fvol    lda ivol
-        cmp nvol
-        bcc +
-        sec                      ; nowhere
-        rts
-+       jsr volname              ; tp = the volume's name
-        jsr pathvol              ; /VOL/c64u-2600/games
-        jsr addtail
-        jsr cdtry
++       lda #0
+        sta depth
+        sta tries
+fvisit  lda depth                ; in the folder at this depth (cwd = path)
+        beq +                    ; (/ has drives, not our folder)
+        jsr tryhere
         bcs +
-        rts
-+       jsr volname              ; the volume's folders
-        jsr pathvol
-        lda #<subs
-        sta tp
-        lda #>subs
-        sta tp+1
-        jsr dirlist0             ; (path already in cmdbuf)
-        stx nsub
+        rts                      ; found
++       lda depth
+        cmp #MAXD
+        bcs fback
+        jsr cdto                 ; back to this folder, list its folders
+        bcs fback
+        jsr lvlptr               ; tp = this depth's list
+        jsr dirlist1
+        ldy depth
+        txa
+        sta lvln,y
         lda #0
-        sta isub
-fsub    lda isub
-        cmp nsub
-        bcs fnext
-        jsr volname
-        jsr pathvol
-        lda #'/'
-        jsr addch
-        lda isub                 ; tp = subs + isub * 32
+        sta lvli,y
+floop   ldy depth
+        lda lvli,y
+        cmp lvln,y
+        bcs fback
+        pha
+        clc
+        adc #1
+        sta lvli,y
+        pla                      ; name index -> into the path stack
+        jsr name32
+        sta zm
+        sty zm+1
+        jsr lvlptr
+        lda tp
+        clc
+        adc zm
+        sta zs
+        lda tp+1
+        adc zm+1
+        sta zs+1
+        lda depth
         jsr name32
         clc
-        adc #<subs
+        adc #<pstack
+        sta zd
+        tya
+        adc #>pstack
+        sta zd+1
+        ldy #0
+-       lda (zs),y
+        sta (zd),y
+        beq +
+        iny
+        cpy #NAMEL
+        bne -
++       inc depth
+        jmp fvisit
+fback   lda depth
+        bne +
+        sec                      ; searched everywhere
+        rts
++       dec depth
+        jmp floop
+
+; lvlptr: tp = the folder list for this depth (lists + depth * MAXN * NAMEL)
+lvlptr  lda depth
+        asl
+        asl                      ; * 4: lists are $400 apart
+        clc
+        adc #>lists
+        sta tp+1
+        lda #<lists
+        sta tp
+        rts
+
+; cdto: CHANGE_DIR /, then each name on the path stack; carry set on error
+cdto    lda #$11
+        jsr cmd2
+        lda #'/'
+        jsr addch
+        jsr cdsend
+        bcs +
+        lda #0
+        sta pi
+-       lda pi
+        cmp depth
+        bcs ++
+        jsr name32
+        clc
+        adc #<pstack
         sta tp
         tya
-        adc #>subs
+        adc #>pstack
         sta tp+1
+        lda #$11
+        jsr cmd2
         jsr addnam
-        jsr addtail
-        jsr cdtry
+        jsr cdsend
         bcs +
-        rts
-+       inc isub
-        jmp fsub
-fnext   inc ivol
-        jmp fvol
+        inc pi
+        jmp -
+++      clc
++       rts
+pi      !byte 0
+
+cdsend  lda #<junk
+        sta dp
+        lda #>junk
+        sta dp+1
+        jsr udo
+        jmp uok
+
+; tryhere: c64u-2600, then games, then .c26 files? (cwd = this folder)
+tryhere inc tries
+        lda #$11
+        jsr cmd2
+        lda #<s_ours
+        sta sp
+        lda #>s_ours
+        sta sp+1
+        jsr addstr
+        jsr cdsend
+        bcs +
+        lda #$11
+        jsr cmd2
+        lda #<s_games
+        sta sp
+        lda #>s_games
+        sta sp+1
+        jsr addstr
+        jmp cdtry
++       rts
 
 ; name32: A = index -> A/Y = index * 32
 name32  ldy #0
@@ -432,37 +558,9 @@ name32  ldy #0
         rts
 n32     !byte 0
 
-volname lda ivol
-        jsr name32
-        clc
-        adc #<vols
-        sta tp
-        tya
-        adc #>vols
-        sta tp+1
-        rts
-
-; pathvol: command = CHANGE_DIR /VOLUME
-pathvol lda #$11
-        jsr cmd2
-        lda #'/'
-        jsr addch
-        jmp addnam
-
-addtail lda #<s_tail
-        sta sp
-        lda #>s_tail
-        sta sp+1
-        jmp addstr
-
 ; cdtry: send the CHANGE_DIR in cmdbuf; carry clear if it worked and the
 ; folder has .c26 files (they're listed in GAMES then)
-cdtry   lda #<junk
-        sta dp
-        lda #>junk
-        sta dp+1
-        jsr udo
-        jsr uok
+cdtry   jsr cdsend
         bcs +
         jsr listgames
         lda ngames
@@ -472,31 +570,8 @@ cdtry   lda #<junk
 ++      clc
         rts
 
-; dirlist: CHANGE_DIR to the path at sp, then dirlist0
-dirlist lda #$11
-        jsr cmd2
-        jsr addstr
-        lda #<junk
-        sta dp
-        lda #>junk
-        sta dp+1
-        jsr udo
-        jsr uok
-        bcc dirlist1
-        ldx #0
-        rts
-; dirlist0: CHANGE_DIR with the path in cmdbuf, then list its folders
-dirlist0
-        lda #<junk
-        sta dp
-        lda #>junk
-        sta dp+1
-        jsr udo
-        jsr uok
-        bcc dirlist1
-        ldx #0
-        rts
-; dirlist1: the folders here, names to tp (32 bytes each, at most 16)
+; dirlist1: the folders here, names to tp (NAMEL bytes each, MAXN at most);
+; X = how many
 dirlist1
         lda #0
         sta nlist
@@ -521,12 +596,16 @@ dlnext  lda #<entry
         sta cnt+1
         jsr uread
         lda cnt
-        beq +                    ; empty packet
+        cmp #2
+        bcc +                    ; empty packet
         lda entry
         and #$10                 ; a folder?
         beq +
+        lda entry+1              ; not . or ..
+        cmp #'.'
+        beq +
         lda nlist
-        cmp #32
+        cmp #MAXN
         bcs +
         jsr keepname
 +       jsr uack
@@ -551,7 +630,7 @@ keepname
 -       iny
         cpy cnt
         beq +
-        cpy #32
+        cpy #NAMEL
         beq +
         lda entry,y
         dey
@@ -563,6 +642,11 @@ keepname
         sta (dp),y
         inc nlist
         rts
+
+depth   !byte 0
+tries   !byte 0
+lvln    !fill MAXD, 0
+lvli    !fill MAXD, 0
 
 ; ------------------------------------------------------------------ the games
 ; listgames: the .c26 files in the current folder -> GAMES (names)
@@ -1517,23 +1601,21 @@ rowhi   !for r, 0, 24 { !byte >($0400 + r * 40) }
 t_head  !scr "c64u 2600 v0.1", 0
 t_nouci !scr "turn on the command interface", 0
 t_nogames !scr "no c64u-2600/games folder found", 0
+t_started !scr "started in:", 0
+t_drives !scr "drives:", 0
 t_newer !scr "requires a newer c64u 2600", 0
 t_kind  !scr "this kind of game isn't in v0.1", 0
 t_load  !scr "loading...", 0
 t_lderr !scr "could not load the game", 0
 s_games !text "games", 0
-s_root  !text "/", 0
-s_tail  !text "/c64u-2600/games", 0
+s_ours  !text "c64u-2600", 0
 s_title !text "TITLE="
 
 cur     !byte 0
 top     !byte 0
 ig      !byte 0
 ngames  !byte 0
-nvol    !byte 0
 ivol    !byte 0
-nsub    !byte 0
-isub    !byte 0
 nlist   !byte 0
 cmdlen  !byte 0
 
@@ -1547,7 +1629,8 @@ cmdbuf  = WORK                   ; 80
 stat    = WORK + $50             ; 64
 entry   = WORK + $90             ; 260 (one directory entry)
 junk    = WORK + $1a0            ; 260 (answers not needed)
-vols    = WORK + $2b0            ; 32 x 32
-subs    = WORK + $6b0            ; 32 x 32
-hdr     = WORK + $ab0            ; 512: a game's first 512 bytes
-        !if hdr + 512 > GAMES { !error "buffers overlap the game table" }
+hdr     = WORK + $2b0            ; 512: a game's first 512 bytes
+startp  = WORK + $4b0            ; 64: GET_PATH at the start
+pstack  = WORK + $500            ; MAXD x 32: the path being searched
+lists   = WORK + $800            ; MAXD x $400: folder names a level
+        !if lists + MAXD * $400 > GAMES { !error "buffers overlap the game table" }

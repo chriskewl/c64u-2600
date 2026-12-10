@@ -19,7 +19,10 @@ class UCIMem(c64sim.C64Mem):
     def __init__(self, sdroot):
         super().__init__()
         self.reu = bytearray(1 << 24)
-        self.vols = {'SD': sdroot}
+        # a folder holding SD/, Flash/, Temp/, Usb1/ ... is a whole set of
+        # drives; any other folder is the SD card alone
+        names = [n for n in sorted(os.listdir(sdroot)) if n in ('SD', 'Flash', 'Temp', 'Usb0', 'Usb1')]
+        self.vols = {n: os.path.join(sdroot, n) for n in names} if 'SD' in names else {'SD': sdroot}
         self.cwd = ['SD']
         self.cmd = []
         self.packets = []           # answer packets still to come (the first is current)

@@ -81,10 +81,22 @@ def runs(diff_at, lo=LO, hi=HI):
     return out
 
 
+PACKMAX = 0x1000                 # the loader's buffer for one packed chunk
+
+
 def chunks(mem, ranges):
-    out = bytearray(len(ranges).to_bytes(2, 'little'))
-    for a, b in ranges:
+    parts = []
+    todo = list(ranges)
+    while todo:
+        a, b = todo.pop(0)
         p = lz.pack(bytes(mem[a:b]))
+        if len(p) > PACKMAX:                     # doesn't pack: halve it
+            m = (a + b) // 2
+            todo[:0] = [(a, m), (m, b)]
+            continue
+        parts.append((a, b, p))
+    out = bytearray(len(parts).to_bytes(2, 'little'))
+    for a, b, p in parts:
         out += a.to_bytes(2, 'little') + (b - a).to_bytes(2, 'little') + len(p).to_bytes(2, 'little') + p
     return bytes(out)
 

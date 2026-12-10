@@ -1,8 +1,8 @@
 C64U 2600 V0.1 - FIRST RUN TEST
 by Chris Kewl - chriskewl.com
 
-Copy the whole c64u-2600 folder to the SD card or a USB stick (at the top,
-or inside one other folder). On the C64 Ultimate, open the folder in the
+Copy the whole c64u-2600 folder to the SD card or a USB stick (anywhere
+up to 3 folders deep). On the C64 Ultimate, open the folder in the
 file browser and run c64u-2600.prg. c64u-2600.cfg next to it turns on the
 REU (16 MB), the command interface and the turbo registers while it runs.
 
