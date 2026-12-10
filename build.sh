@@ -62,7 +62,7 @@ def lab(p):
         if m: L[m.group(1)] = m.group(2)
     return L
 a = lab(os.path.join(B, 'syms1.asm')); b = lab(os.path.join(B, 'game.lbl'))
-moved = [k for k in a if k in b and int(a[k], 16) != int(b[k], 16) and k not in ('REULEN', 'REUZLEN')]
+moved = [k for k in a if k in b and int(a[k], 16) != int(b[k], 16) and k not in ('REULEN', 'REUZLEN', 'tmpend')]
 if moved:
     raise SystemExit("build: labels moved between passes: " + " ".join(moved[:8]))
 PYEOF
@@ -77,5 +77,5 @@ echo "built out/$NAME.prg and out/$NAME.cfg"
 # the game file for the loader (docs/c26.md), named after the game's title
 if [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/game.txt" ]; then
   mkdir -p "$HERE/out/games"
-  python3 "$HERE/tools/c26.py" pack "$ROM" "$B" "$GAMEDIR" "$HERE/out/games"
+  python3 "$HERE/tools/c26.py" pack "$ROM" "$B" "$GAMEDIR" "$HERE/out/games" || echo "(no .c26: $?)"
 fi

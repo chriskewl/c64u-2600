@@ -1,0 +1,158 @@
+"""C64U 2600 Loader - the engine image and a game's difference from it.
+by Chris Kewl
+
+Every game program is the same engine with the game's own parts in it. The
+engine image of a build is the program with the game's parts cleared:
+  $1000-$1fff        the 2600 ROM the game runs from
+  gamebeg-codeend    the converted game code, its tables and banks
+  ROMTMP ($9000)     the ROM copy (single-bank games)
+  TAILTMP-tmpend     the packed banks and stubs (bank-switched games)
+The loader carries one engine image per kind of game (variant); a .c26
+carries only the bytes where its program differs from that image.
+
+Chunks: (address, raw length <= CHUNK, packed bytes); the loader unpacks a
+chunk into a 4K buffer and stores it in its REU copy of memory.
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import lz  # noqa: E402
+
+LO, HI = 0x0801, 0xD000          # the program's span: $0801-$cfff
+CHUNK = 0x1000                   # the loader unpacks a chunk into a 4K buffer
+GAP = 24                         # equal bytes that may sit inside one run
+V_PLAIN, V_BANKED_COLL = 0, 1    # engine variants in loader 0.1
+VARIANTS = {(False, False): V_PLAIN, (True, True): V_BANKED_COLL}
+
+
+def labels(path):
+    L = {}
+    for line in open(path):
+        m = re.match(r'\s*\.?([A-Za-z_]\w*)\s*=\s*\$([0-9a-fA-F]+)', line)
+        if m:
+            L[m.group(1)] = int(m.group(2), 16)
+    return L
+
+
+def image(prg):
+    mem = bytearray(0x10000)
+    a = prg[0] | prg[1] << 8
+    mem[a:a + len(prg) - 2] = prg[2:]
+    return mem
+
+
+def game_regions(L, banked):
+    r = [(0x1000, 0x2000), (L['gamebeg'], L['codeend']), (L['t_game'], L['t_game'] + 41)]
+    if banked:
+        r.append((L['TAILTMP'], L['tmpend']))
+    else:
+        r.append((0x9000, 0xA000))
+    return r
+
+
+def engine_image(bdir, banked):
+    mem = image(open(os.path.join(bdir, 'game.prg'), 'rb').read())
+    for a, b in game_regions(labels(os.path.join(bdir, 'game.lbl')), banked):
+        mem[a:b] = bytes(b - a)
+    return mem
+
+
+def runs(diff_at, lo=LO, hi=HI):
+    """address ranges where diff_at(a) holds, small gaps merged, cut to CHUNK"""
+    out, a = [], lo
+    while a < hi:
+        if not diff_at(a):
+            a += 1
+            continue
+        b, last = a, a
+        while b < hi and b - last <= GAP:
+            if diff_at(b):
+                last = b
+            b += 1
+        end = last + 1
+        while end - a > CHUNK:
+            out.append((a, a + CHUNK))
+            a += CHUNK
+        out.append((a, end))
+        a = end
+    return out
+
+
+def chunks(mem, ranges):
+    out = bytearray(len(ranges).to_bytes(2, 'little'))
+    for a, b in ranges:
+        p = lz.pack(bytes(mem[a:b]))
+        out += a.to_bytes(2, 'little') + (b - a).to_bytes(2, 'little') + len(p).to_bytes(2, 'little') + p
+    return bytes(out)
+
+
+def apply(mem, data):
+    """the loader's work, in Python: unpack each chunk into place"""
+    n = data[0] | data[1] << 8
+    i = 2
+    for _ in range(n):
+        a = data[i] | data[i + 1] << 8
+        ln = data[i + 2] | data[i + 3] << 8
+        pl = data[i + 4] | data[i + 5] << 8
+        raw = lz.unpack(data[i + 6:i + 6 + pl])
+        assert len(raw) == ln, 'chunk length'
+        mem[a:a + ln] = raw
+        i += 6 + pl
+    return i
+
+
+def base_chunks(base):
+    return chunks(base, runs(lambda a: base[a] != 0))
+
+
+def game_chunks(full, base):
+    return chunks(full, runs(lambda a: full[a] != base[a]))
+
+
+def start_address(prg):
+    """the SYS address in the program's BASIC line"""
+    m = re.search(rb'\x9e(\d+)', prg[:40])
+    return int(m.group(1))
+
+
+ENGDIR = os.path.join(HERE, '..', 'out', 'engine')
+
+
+def save(bdir, banked):
+    """keep this build's engine image as the loader's image for its variant"""
+    os.makedirs(ENGDIR, exist_ok=True)
+    v = VARIANTS[(banked, banked)]
+    open(os.path.join(ENGDIR, f'v{v}.bin'), 'wb').write(engine_image(bdir, banked))
+    return v
+
+
+def load_base(variant):
+    p = os.path.join(ENGDIR, f'v{variant}.bin')
+    return bytearray(open(p, 'rb').read()) if os.path.exists(p) else None
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == 'save':                    # engine.py save BUILDDIR BANKED(0/1)
+        print('engine variant', save(sys.argv[2], sys.argv[3] == '1'), 'saved')
+        raise SystemExit
+    # engine.py BUILDDIR BANKED(0/1) [OTHERBUILDDIR]: sizes; with a second
+    # build of the same variant, how many engine bytes differ between them
+    bdir, banked = sys.argv[1], sys.argv[2] == '1'
+    base = engine_image(bdir, banked)
+    full = image(open(os.path.join(bdir, 'game.prg'), 'rb').read())
+    bc, gc = base_chunks(base), game_chunks(full, base)
+    print(f'engine image: {len(bc)} bytes packed; game: {len(gc)} bytes packed')
+    if len(sys.argv) > 3:
+        other = sys.argv[3]
+        ofull = image(open(os.path.join(other, 'game.prg'), 'rb').read())
+        obase = engine_image(other, banked)
+        d = [a for a in range(LO, HI) if base[a] != obase[a]]
+        print(f'engine bytes that differ from {other}: {len(d)}', [hex(x) for x in d[:24]])
+        g2 = game_chunks(ofull, base)
+        m = bytearray(base)
+        apply(m, g2)
+        print(f'{other} against this engine: {len(g2)} bytes packed; rebuilt exactly:',
+              m[LO:HI] == ofull[LO:HI])

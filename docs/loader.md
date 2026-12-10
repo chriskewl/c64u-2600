@@ -499,3 +499,14 @@ C64U treats .cfg files as firmware settings (one named like the .prg is
 applied when it starts, and its file browser offers any .cfg as settings),
 so the only .cfg in the folder is c64u-2600.cfg, the C64U's own. Same name,
 two endings: c64u-2600.cfg for the machine, c64u-2600.ini for the program.
+
+## First run (v0.1)
+
+src/loader/loader.asm, built by tools/build_loader.py with the engine
+images that tools/engine.py saves from the reference builds (Qb: single
+bank; Strike Zone Xmas: bank-switched with collisions). It finds
+c64u-2600/games (where it starts, then /VOLUME/c64u-2600/games, then one
+folder deeper), lists the .c26 files by title, and starts the chosen one
+(see docs/c26.md, section G). No menus yet: just the list. Checked in the
+simulator with an Ultimate DOS emulation (test/ucisim.py, test/loadertest.py):
+memory at the start jump equals the game's own program, byte for byte.

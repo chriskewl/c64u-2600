@@ -15,4 +15,5 @@ for ch in text.upper():
     elif 32 <= o <= 63: out.append(o)
     else: out.append(32)
 print("; written by build.sh: the game name and region for the loading screen")
-print("t_game  !byte " + ", ".join(str(b) for b in out) + ", 0")
+out += [0] * (41 - len(out))   # fixed size, so the code after it never moves (one engine for all games)
+print("t_game  !byte " + ", ".join(str(b) for b in out))

@@ -132,11 +132,12 @@ def sec_pictures(pics, seed):
     return bytes(out)
 
 
-def sec_game(prg):
-    """until the engine is split out: the whole program, one C64 segment"""
-    addr = prg[0] | prg[1] << 8
-    body = prg[2:]
-    return bytes([1, 0]) + addr.to_bytes(3, 'little') + len(body).to_bytes(2, 'little') + body
+def sec_game(prg, base):
+    """the start address, then the chunks where the program differs from the
+    loader's engine image (tools/engine.py)"""
+    import engine
+    full = engine.image(prg)
+    return engine.start_address(prg).to_bytes(2, 'little') + engine.game_chunks(full, base)
 
 
 # ---------------------------------------------------------------- pack
@@ -171,11 +172,17 @@ def pack(rom, bdir, gdir, out, loader='0.1', seed=0x2600):
         if not fields.get('SCREENSHOT', 'TODO').upper().startswith('TODO') else []
     pics = capture(rom, frames, top, hz, region) if frames else []
 
+    import engine
     prg = open(os.path.join(bdir, 'game.prg'), 'rb').read()
+    variant = engine.VARIANTS.get((bool(flags & F_BANKED), bool(flags & F_COLL)))
+    base = engine.load_base(variant) if variant is not None else None
+    if base is None:
+        raise SystemExit(f'c26: no engine image for this kind of game (variant {variant}): '
+                         'build the loader first (tools/release.sh)')
     secs = [(b'M', 0, meta), (b'E', 0, eng),
             (b'I', S_PACKED | S_SCRAMBLED, scramble(lz.pack(sec_instructions(instr)), seed)),
             (b'P', S_PACKED | S_SCRAMBLED, sec_pictures(pics, seed)),
-            (b'G', S_PACKED | S_SCRAMBLED, scramble(lz.pack(sec_game(prg)), seed))]
+            (b'G', S_SCRAMBLED, scramble(sec_game(prg, base), seed))]   # chunks packed one by one
     major, minor = (int(x) for x in loader.split('.'))
     head = bytearray(b'C26') + bytes([FORMAT, major, minor, flags]) + seed.to_bytes(2, 'little') + bytes([len(secs)])
     off = len(head) + 8 * len(secs)

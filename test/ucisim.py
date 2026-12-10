@@ -1,0 +1,235 @@
+"""C64 memory with a 16 MB REU and the Ultimate command interface's DOS
+target, over a folder on this machine, for testing the loader.
+
+Follows 1541u-documentation (Core UCI Architecture, Ultimate DOS target):
+$DF1C status/control, $DF1D command data (reads $C9), $DF1E response data,
+$DF1F status text. Answers come as packets; the state is Data More while
+more packets follow, Data Last on the final one; DATA_ACC moves on.
+The DOS root holds the volumes (here "SD" = the folder given); it starts in
+/SD, as the docs say the DOS starts at the SD card root."""
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import c64sim  # noqa: E402
+
+IDLE, BUSY, LAST, MORE = 0x00, 0x10, 0x20, 0x30
+
+
+class UCIMem(c64sim.C64Mem):
+    def __init__(self, sdroot):
+        super().__init__()
+        self.reu = bytearray(1 << 24)
+        self.vols = {'SD': sdroot}
+        self.cwd = ['SD']
+        self.cmd = []
+        self.packets = []           # answer packets still to come (the first is current)
+        self.pos = 0                # read position in the current packet
+        self.status = b''
+        self.spos = 0
+        self.state = IDLE
+        self.file = None
+        self.dirents = None
+        self.log = []
+        self.keys = set()           # (row, bit) held down
+        self.joy2 = 0xFF
+
+    # ---- REU: 16 MB, all 8 bits of the bank register
+    def reu_go(self, cmd):
+        r = self.reg
+        c = r[2] | r[3] << 8
+        e = r[4] | r[5] << 8 | r[6] << 16
+        n = (r[7] | r[8] << 8) or 0x10000
+        fixc = r[10] & 0x80
+        for i in range(n):
+            ca = c if fixc else (c + i) & 0xFFFF
+            if cmd & 3 == 1:
+                self[ca] = self.reu[(e + i) & 0xFFFFFF]
+            elif cmd & 3 == 0:
+                self.reu[(e + i) & 0xFFFFFF] = self[ca]
+        if not fixc:
+            c = (c + n) & 0xFFFF
+        e = (e + n) & 0xFFFFFF
+        r[2], r[3], r[4], r[5], r[6] = c & 255, c >> 8, e & 255, (e >> 8) & 255, e >> 16
+        r[7], r[8] = 1, 0
+        r[0] |= 0x40
+        if self.cpu is not None:
+            self.cpu.processorCycles += n
+
+    # ---- files
+    def host(self, parts):
+        if not parts:
+            return None
+        base = self.vols.get(parts[0])
+        if base is None:
+            return None
+        p = base
+        for name in parts[1:]:
+            hit = [e for e in os.listdir(p) if e.lower() == name.lower()]
+            if not hit:
+                return None
+            p = os.path.join(p, hit[0])
+        return p
+
+    def resolve(self, path):
+        parts = [] if path.startswith('/') else list(self.cwd)
+        for name in path.split('/'):
+            if name in ('', '.'):
+                continue
+            if name == '..':
+                parts = parts[:-1]
+                continue
+            if not parts:
+                hit = [v for v in self.vols if v.lower() == name.lower()]
+                if not hit:
+                    return None
+                parts.append(hit[0])
+                continue
+            parts.append(name)
+        return parts
+
+    def answer(self, packets, status):
+        self.packets = [bytes(p) for p in packets] or [b'']
+        self.pos = 0
+        self.status = status.encode()
+        self.spos = 0
+        self.state = MORE if len(self.packets) > 1 else LAST
+
+    def run_cmd(self):
+        c = bytes(self.cmd)
+        self.cmd = []
+        self.log.append(c)
+        if len(c) < 2 or c[0] not in (1, 2):
+            return self.answer([], '99,FUNCTION NOT IMPLEMENTED')
+        op, arg = c[1], c[2:]
+        if op == 0x11:                                   # CHANGE_DIR
+            parts = self.resolve(arg.decode('latin-1'))
+            if parts is not None and (not parts or os.path.isdir(self.host(parts) or '')):
+                self.cwd = parts
+                return self.answer([], '00,OK')
+            return self.answer([], '83,NO SUCH DIRECTORY')
+        if op == 0x12:                                   # GET_PATH
+            return self.answer([('/' + '/'.join(self.cwd) + '/').encode()], '00,OK')
+        if op == 0x13:                                   # OPEN_DIR
+            if not self.cwd:
+                self.dirents = [(0x10, v) for v in self.vols]
+            else:
+                p = self.host(self.cwd)
+                self.dirents = [(0x10 if os.path.isdir(os.path.join(p, e)) else 0x20, e)
+                                for e in sorted(os.listdir(p))]
+            return self.answer([], '00,OK' if self.dirents else '01,DIRECTORY EMPTY')
+        if op == 0x14:                                   # READ_DIR: a packet per entry
+            ents = self.dirents or []
+            return self.answer([bytes([a]) + n.encode('latin-1') for a, n in ents], '00,OK')
+        if op == 0x02:                                   # OPEN_FILE
+            p = self.host(self.cwd + [arg[1:].decode('latin-1')])
+            if p and os.path.isfile(p):
+                self.file = open(p, 'rb').read()
+                self.fpos = 0
+                return self.answer([], '00,OK')
+            return self.answer([], '62,FILE NOT FOUND')
+        if op == 0x04:                                   # READ_DATA
+            if self.file is None:
+                return self.answer([], '85,NO FILE OPEN')
+            n = arg[0] | arg[1] << 8
+            d = self.file[self.fpos:self.fpos + n]
+            self.fpos += len(d)
+            return self.answer([d[i:i + 512] for i in range(0, len(d), 512)], '')
+        if op == 0x03:                                   # CLOSE_FILE
+            had = self.file is not None
+            self.file = None
+            return self.answer([], '00,OK' if had else '84,NO FILE TO CLOSE')
+        return self.answer([], '99,FUNCTION NOT IMPLEMENTED')
+
+    def ustatus(self):
+        v = self.state
+        if self.packets and self.pos < len(self.packets[0]):
+            v |= 0x80
+        if len(self.packets) == 1 and self.spos < len(self.status):
+            v |= 0x40
+        return v
+
+    def io_on(self):
+        p = self.ram[1] & 7
+        return (p & 3) and p & 4
+
+    def __getitem__(self, a):
+        if 0xDF1C <= a <= 0xDF1F and self.io_on():
+            if a == 0xDF1C:
+                return self.ustatus()
+            if a == 0xDF1D:
+                return 0xC9
+            if a == 0xDF1E:
+                if self.packets and self.pos < len(self.packets[0]):
+                    v = self.packets[0][self.pos]
+                    self.pos += 1
+                    return v
+                return 0
+            if len(self.packets) == 1 and self.spos < len(self.status):
+                v = self.status[self.spos]
+                self.spos += 1
+                return v
+            return 0
+        if a == 0xDC01 and self.io_on():
+            v = 0xFF
+            sel = self.io[0xC00] if hasattr(self, '_dc00') else 0xFF
+            sel = self._dc00 if hasattr(self, '_dc00') else 0xFF
+            for row, bit in self.keys:
+                if not (sel >> row) & 1:
+                    v &= ~(1 << bit)
+            return v & 0xFF
+        if a == 0xDC00 and self.io_on():
+            return self.joy2
+        return super().__getitem__(a)
+
+    def __setitem__(self, a, v):
+        if 0xDF1C <= a <= 0xDF1F and self.io_on():
+            if a == 0xDF1D:
+                self.cmd.append(v)
+            elif a == 0xDF1C:
+                if v & 0x04:                             # abort
+                    self.packets, self.state = [], IDLE
+                if v & 0x01:                             # push
+                    self.run_cmd()
+                if v & 0x02:                             # data accepted
+                    if len(self.packets) > 1:
+                        self.packets.pop(0)
+                        self.pos = 0
+                        self.state = MORE if len(self.packets) > 1 else LAST
+                    else:
+                        self.packets, self.state = [], IDLE
+            return
+        if a == 0xDC00 and self.io_on():
+            self._dc00 = v
+        super().__setitem__(a, v)
+
+
+def run_loader(prg, sdroot, actions, max_cycles=400_000_000, stop_pc=None):
+    """runs the loader; actions: list of (cycle, fn(mem)); returns mem, cpu"""
+    mem = UCIMem(sdroot)
+    d = open(prg, 'rb').read()
+    la = d[0] | d[1] << 8
+    mem.ram[la:la + len(d) - 2] = d[2:]
+    import ref2600
+    cpu = ref2600.CPU(memory=mem)
+    mem.cpu = cpu
+    cpu.cur_cycles = 0
+    cpu.pc = 0x080D
+    acts = sorted(actions, key=lambda x: x[0])
+    while cpu.processorCycles < max_cycles:
+        while acts and cpu.processorCycles >= acts[0][0]:
+            acts.pop(0)[1](mem)
+        if stop_pc is not None and cpu.pc == stop_pc and cpu.processorCycles > 1000:
+            break
+        cpu.step()
+    return mem, cpu
+
+
+def screen(mem):
+    rows = []
+    for r in range(25):
+        line = ''
+        for c in range(40):
+            v = mem.ram[0x400 + r * 40 + c] & 0x7F
+            line += chr(v + 64) if 1 <= v <= 26 else (chr(v) if 32 <= v < 64 else ('@' if v == 0 else '?'))
+        rows.append(line.rstrip())
+    return '\n'.join(rows)

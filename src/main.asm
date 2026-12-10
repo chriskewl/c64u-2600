@@ -2154,6 +2154,7 @@ diagend
         !source "interp.asm"
         !source "interp_tab.asm"
 }
+gamebeg                          ; from here to codeend: this game's own code and data
         !source "game.asm"
 !ifdef BANKED {
         !source "banks.asm"
@@ -2178,6 +2179,7 @@ OVLEND  = $d000
 TAILTMP !binary "tail.bin"       ; -> ITAIL
 RESIOLZ !binary "resio.lz"       ; resident banks for $d000, packed
 REULZ   !binary "reu.lz"         ; window banks, packed
+tmpend
         !if * > $d000 { !error "window banks too big for the file" }  ; (the picture and OVL are free until start-up is done)
 } else {
         * = ROMTMP
