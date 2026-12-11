@@ -3,7 +3,9 @@
 ; Text is shown on the C64 in 38 columns; ---- starts a new page;
 ; a line starting with # is a heading (white). The loader adds a page of
 ; the in-game keys; a game still for sale gets a BUY NOW page first
-; (BUY: its store page, made a QR code; BUYNAME: what it's sold as;
+; (BUY: its store page, made a QR code; BUYFOR: what it plays on;
+; BUYNAME: what it's sold as; BUYLINK: the link as shown under the code,
+; a space starting a new line;
 ; BUYWHAT: what comes with it).
 
 TITLE: Strike Zone Xmas
@@ -24,8 +26,10 @@ SCREENSHOT: 100 300
 ; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;
 ; in capitals, which it takes, for a smaller QR code)
 BUY: HTTPS://S.CHRISKEWL.COM/8EE1
+BUYFOR: For the Atari 2600/7800
 BUYNAME: Strike Zone Bowling
 BUYWHAT: Cartridge, box, manual and poster at AtariAge
+BUYLINK: store.atariage.com/products/ strike-zone-bowling-atari-2600
 
 INSTRUCTIONS:
 #THROWING

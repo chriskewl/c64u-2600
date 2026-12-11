@@ -79,7 +79,9 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | LICENSE | free, with permission, ... | dialog, About |
 | SCREENSHOT | frame numbers | the converter captures these |
 | BUY | the store page's link (a short one makes a smaller QR code; all capitals smaller still, if the site takes it) | a game still for sale: HOW TO page 1 is BUY NOW with a QR code to it |
+| BUYFOR | what it plays on | BUY page, under BUY NOW |
 | BUYNAME | what it's sold as | BUY page (default: TITLE) |
+| BUYLINK | the link as shown, a space starting a line | BUY page, centered under the QR code (default: BUY) |
 | BUYWHAT | what comes with it | BUY page |
 | INSTRUCTIONS | text to the end of the file | paged instructions |
 
@@ -307,9 +309,11 @@ game.txt), PAGE n/m in the bar, + NEXT PAGE, - PREV PAGE, ← BACK (F8 works too
 
 - A game that is still for sale (BUY in game.txt) gets a BUY NOW page
   first (docs/mockups/loader-howto-sz-buy.png): a QR code to the store page
-  on the left (white quarter blocks, two modules a character, 19 x 19),
-  BUY NOW in big letters, what it's sold as, what comes with it and the link
-  on the right. Any product that's still for sale gets one, so players can
+  on the left (white quarter blocks, two modules a character; 15 x 15 for a
+  short link), BUY NOW in big letters (BUY green, NOW red and right
+  justified), what it plays on, what it's sold as and what comes with it on
+  the right, then SCAN THE CODE OR VISIT: and the store link centered under
+  it all. Any product that's still for sale gets one, so players can
   buy the real thing.
 - Then the loader's own page: the in-game keys (F keys reversed cyan, other
   keys yellow, as SIDAmp).

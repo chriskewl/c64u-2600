@@ -91,7 +91,7 @@ BIG_NOW = [[225, 252, 225, 97, 108, 236, 251, 123, 225, 97, 32, 160],
            [225, 160, 160, 97, 225, 97, 225, 97, 225, 97, 123, 160],
            [225, 97, 251, 97, 225, 97, 225, 97, 225, 160, 251, 160],
            [124, 126, 124, 126, 32, 226, 226, 32, 124, 126, 32, 226]]
-WHITE, CYAN, GREEN, LGREEN, LGREY = 1, 3, 5, 13, 15
+WHITE, RED, CYAN, GREEN, YELLOW, LRED, LGREEN, LGREY = 1, 2, 3, 5, 7, 10, 13, 15
 
 
 def qr_codes(url):
@@ -130,32 +130,43 @@ def wrap(text, width, before='', after=' '):
 
 def buy_page(fields):
     """HOW TO page 1 of a game still for sale (BUY: its store page): the QR
-    code on the left; BUY NOW in big letters, what it is and the link on
-    the right"""
+    code on the left; BUY NOW in big letters (BUY green, NOW red, right
+    justified), what it's for and what it is on the right; the store link
+    (BUYLINK, or BUY: a space starts a line) centered under it all"""
     url = fields['BUY']
     qr = qr_codes(url)
     if len(qr) > 19:
         raise SystemExit(f'c26: BUY link too long for the QR code ({len(qr)} rows, 19 at most)')
-    col = len(qr) + 2                                  # the text's column
-    width = 39 - col
-    right = [(c, big[r]) for big in (BIG_BUY, BIG_NOW) for r, c in enumerate((LGREEN, LGREEN, GREEN, GREEN))]
-    right.append((None, None))
-    right += [(WHITE, t) for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')).upper(), width)]
-    right += [(LGREY, t) for t in wrap(fields.get('BUYWHAT', '').upper(), width)]
-    right += [(None, None), (LGREY, 'SCAN THE CODE OR'), (LGREY, 'GO TO:')]
-    right += [(CYAN, t) for t in wrap(re.sub(r'^https?://', '', url, flags=re.I).upper(), width, '/', '-')]
-    if len(right) > 19:
-        raise SystemExit(f'c26: BUY page text runs {len(right)} rows (19 at most): shorten BUYNAME / BUYWHAT')
+    col = len(qr) + 1                                  # the text: a column after the code
+    width = 39 - col                                   # (to column 38)
+    right = [(c, big[r], 0) for r, c in enumerate((LGREEN, LGREEN, GREEN, GREEN)) for big in (BIG_BUY,)]
+    right += [(c, BIG_NOW[r], 1) for r, c in enumerate((LRED, LRED, RED, RED))]
+    right += [(YELLOW, t, 0) for t in wrap(fields.get('BUYFOR', '').upper(), width)]
+    right.append((None, None, 0))
+    right += [(WHITE, t, 0) for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')).upper(), width)]
+    right += [(LGREY, t, 0) for t in wrap(fields.get('BUYWHAT', '').upper(), width)]
+    right += [(None, None, 0)] + [(LGREY, t, 0) for t in wrap('SCAN THE CODE OR VISIT:', width)]
+    link = fields.get('BUYLINK') or re.sub(r'^https?://', '', url, flags=re.I)
+    under = [t for part in link.upper().split() for t in wrap(part, 38, '/', '-')]
+    if max(len(qr), len(right)) + 1 + len(under) > 19:
+        raise SystemExit('c26: BUY page runs past 19 rows: shorten BUYNAME / BUYWHAT / BUYLINK')
     out = bytearray([0xFD])
     for r in range(max(len(qr), len(right))):
         if r < len(qr):
-            out += bytes([2, 1, WHITE]) + bytes(qr[r]) + b'\0'
+            out += bytes([2, 0, WHITE]) + bytes(qr[r]) + b'\0'
         if r < len(right) and right[r][0]:
-            color, t = right[r]
+            color, t, rj = right[r]
             codes = t if isinstance(t, list) else [screen_code(c) for c in t]
             if 0 in codes:
                 raise SystemExit(f'c26: BUY page text can\'t have @: {t!r}')
-            out += bytes([2, col, color]) + bytes(codes) + b'\0'
+            out += bytes([2, col + (width - len(codes) if rj else 0), color]) + bytes(codes) + b'\0'
+        out.append(3)
+    out.append(3)
+    for t in under:
+        codes = [screen_code(c) for c in t]
+        if 0 in codes:
+            raise SystemExit(f'c26: BUY page text can\'t have @: {t!r}')
+        out += bytes([2, (40 - len(codes)) // 2, CYAN]) + bytes(codes) + b'\0'
         out.append(3)
     out.append(0xFF)
     return bytes(out)

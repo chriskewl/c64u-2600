@@ -625,22 +625,25 @@ def qr_cells(s, fontpath, row, col, url, color=WHITE, error='m', bq=2):
 
 
 def buy_page(g, fontpath, n, total):
-    """HOW TO page 1 of a game still for sale (BUY in game.txt): a QR code
-    to the store on the left, what to buy on the right"""
+    """HOW TO page 1 of a game still for sale (BUY in game.txt): the QR code
+    on the left (the short link), BUY NOW (green, red right-justified), what
+    it's for and what it is on the right, the store link centered under it"""
     s = Screen()
     header(s)
     sbar(s, 1, [('HOW TO: ' + g['TITLE'], 'TITLE')])
-    col = qr_cells(s, fontpath, 3, 1, g['BUY'], error='q') + 2
+    col = qr_cells(s, fontpath, 3, 0, g['BUY'], error='q') + 1
     big_text(s, fontpath, 3, 'BUY', (LGREEN, LGREEN, GREEN, GREEN), col)
-    big_text(s, fontpath, 7, 'NOW', (LGREEN, LGREEN, GREEN, GREEN), col)
-    r = 12
-    for t, c in [(t, WHITE) for t in g['BUYNAME']] + \
-            [(t, LGREY) for t in g['BUYWHAT']] + [('', 0), ('SCAN THE CODE OR', LGREY), ('GO TO:', LGREY)] + \
-            [(t, CYAN) for t in g['BUYURL']]:
+    big_text(s, fontpath, 7, 'NOW', (LRED, LRED, RED, RED), 39 - 12)
+    r = 11
+    for t, c in [(g['BUYFOR'], YELLOW), ('', 0)] + [(t, WHITE) for t in g['BUYNAME']] + \
+            [(t, LGREY) for t in g['BUYWHAT']] + [('', 0), ('SCAN THE CODE OR VISIT:', LGREY)]:
         if t:
             assert len(t) <= 39 - col, t
             s.put(r, col, t, c)
         r += 1
+    for t in g['BUYLINK']:
+        r += 1
+        s.center(r, t, CYAN)
     sbar(s, 22, [(f'PAGE {n}/{total}', 'PLAIN')])
     s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
     s.put(24, 15, '-', BLACK, CYAN); s.put(24, 17, 'PREV PAGE', LGREY)
@@ -803,9 +806,9 @@ if __name__ == '__main__':
         pages = how_to_pages(os.path.join(here, '..', 'games', name, 'game.txt'))
         for n in range(len(pages)):
             how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
-    g = dict(SZ, BUY='HTTPS://S.CHRISKEWL.COM/8EE1',
+    g = dict(SZ, BUY='HTTPS://S.CHRISKEWL.COM/8EE1', BUYFOR='FOR THE ATARI 2600/7800',
              BUYNAME=['STRIKE ZONE BOWLING'], BUYWHAT=['CARTRIDGE, BOX, MANUAL', 'AND POSTER AT ATARIAGE'],
-             BUYURL=['S.CHRISKEWL.COM/8EE1'])
+             BUYLINK=['STORE.ATARIAGE.COM/PRODUCTS/', 'STRIKE-ZONE-BOWLING-ATARI-2600'])
     buy_page(g, sys.argv[1], 1, len(how_to_pages(os.path.join(here, '..', 'games', 'sz', 'game.txt'))) + 1) \
         .render(font, os.path.join(out, 'loader-howto-sz-buy.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer
