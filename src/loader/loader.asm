@@ -37,7 +37,8 @@ sp      = $f8                    ; string pointer
 tp      = $fa                    ; table pointer
 cnt     = $fc                    ; 16-bit counter
 
-MAXG    = 64
+MAXG    = 63                     ; (the configs' 64th: the loader's own, MI)
+MI      = 63
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
 ; +61 needs major, +62 needs minor, +63 status (0 ok, 1 newer, 2 kind)
 
@@ -141,6 +142,7 @@ start2  lda UCMD                 ; command interface there?
 +       jsr getpaths             ; this folder and screenshots/
         jsr readheads
         jsr idxread              ; the saved configs
+        jsr mapply               ; the loader's for games with none
         lda #0
         sta cur
         sta top
@@ -1033,8 +1035,11 @@ rungame lda #0                   ; (no pictures to view: play)
         jsr readhdr              ; its header again (the section table)
         bcc +
         jmp lderr
-+       jsr titlecard            ; big name, who made it, LOADING
-        jsr bldgame
++       lda cfg_sw+MI            ; big name, who made it, LOADING (unless
+        and #2                   ; the loader's config skips it)
+        bne +
+        jsr titlecard
++       jsr bldgame
         jmp launch
 
 ; bldgame: the game at tp, built in the REU ($e00801-) as it will run

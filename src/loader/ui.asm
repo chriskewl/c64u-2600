@@ -575,10 +575,10 @@ mdown   sta cur
         bcc mtop
         adc #0
         sta top
-        jmp mopen
+        jmp mrand
 mtop    lda #0
         sta top
-        jmp mopen
+        jmp mrand
 +       cmp #K_F5
         bne +
         jmp help
@@ -602,6 +602,10 @@ mopen   lda ngames
         bne +
         jmp mloop
 +       jmp gamepage
+mrand   lda cfg_sw+MI            ; F3 random: its page, or (the loader's
+        and #4                   ; config) play it
+        beq mopen
+        jmp rungame
 mpage   !byte 12
 
 random  lda $d012                ; A = a game number, 0..ngames-1
@@ -629,6 +633,7 @@ reread  lda #<sc_list            ; F2: the games folder again
         jsr listgames
         jsr readheads
         jsr idxread
+        jsr mapply
         lda #0
         sta cur
         sta top
@@ -1107,7 +1112,7 @@ gamepage
         ldy #>k_lic
         ldx #13
         jsr fprint
-        lda #MGREY               ; config box: TV, difficulty; joysticks, speed
+        lda #MGREY               ; config box: TV, difficulty; joysticks
         ldx #18                  ; (this game's settings: CONFIG)
         ldy #2
         jsr text
@@ -1182,12 +1187,7 @@ gpj12   lda #LGREY
         ldy #12
         lda #LGREY
         jsr print
-++      lda #LGREY
-        ldx #19
-        ldy #33
-        jsr text
-        !scr "full", 0
-        lda cur                  ; status: can it run here?
+++      lda cur                  ; status: can it run here?
         jsr gameptr
         ldy #63
         lda (tp),y
@@ -1278,7 +1278,7 @@ gpkeys  jsr getkey
 +       cmp #K_F7
         bne +
         lda #0
-        sta cfgfrom
+        sta cfgm
         jmp cfgpage
 +       cmp #K_BACK
         beq gpback
@@ -1824,10 +1824,14 @@ qsel    !byte 0
 ; cfgdef: game ig's defaults, from its header (TV=, DIFFICULTY=)
 cfgdef  lda #$0b
         sta cdsw
+        lda #0                   ; (which ones the game sets: $10 TV, $20
+        sta cdmask               ; the difficulties; the rest: the loader's)
         lda #<k_tv
         ldy #>k_tv
         jsr field
         bcs +
+        lda #$10
+        sta cdmask
         lda fbuf
         cmp #2                   ; B(&W): no color
         bne +
@@ -1837,6 +1841,9 @@ cfgdef  lda #$0b
         ldy #>k_diff
         jsr field
         bcs ++
+        lda cdmask
+        ora #$20
+        sta cdmask
         lda fbuf
         cmp #1                   ; A
         bne +
@@ -1854,9 +1861,51 @@ cfgdef  lda #$0b
         sta cfg_swb,x
         lda #0
         sta cfg_sw,x
+        lda cdmask
         sta cfg_st,x
-        rts
+        jmp mapp1
 cdsw    !byte 0
+cdmask  !byte 0
+
+; mapply: the loader's config (MI: TV, difficulties, player 1's port) for
+; every game without one of its own, except what the game's header sets
+mapply  lda #0
+        sta ig
+-       lda ig
+        cmp ngames
+        bcs +
+        jsr mapp1
+        inc ig
+        jmp -
++       rts
+mapp1   ldx ig
+        lda cfg_st,x
+        and #3
+        bne +++                  ; (saved, or changed here: its own)
+        ldy #$08                 ; TV
+        lda cfg_st,x
+        and #$10
+        beq +
+        ldy #0
++       lda cfg_st,x             ; difficulties
+        and #$20
+        bne +
+        tya
+        ora #$c0
+        tay
++       sty tt                   ; tt: the bits the loader's config decides
+        lda cfg_swb+MI
+        and tt
+        sta cdsw
+        lda tt
+        eor #$ff
+        and cfg_swb,x
+        ora cdsw
+        sta cfg_swb,x
+        lda cfg_sw+MI
+        and #1
+        sta cfg_sw,x
++++     rts
 
 ; the config screen: rows of settings, CRSR up/down picks, left/right
 ; changes; F1 SAVE, F3 DEFAULTS, <- BACK
@@ -1866,7 +1915,10 @@ cfshow  lda #<sc_config
         ldy #>sc_config
         jsr scrn
         jsr lbstart              ; TITLE CONFIG
-        lda cur
+        lda cfgm
+        beq +
+        jmp mshow
++       lda cur
         jsr gameptr
         lda tp
         clc
@@ -1922,7 +1974,11 @@ cfredraw
         bne ++
 +       lda #<t_defaults
         ldy #>t_defaults
-        jsr catstr
+        ldx cfgm
+        beq +
+        lda #<t_mdef
+        ldy #>t_mdef
++       jsr catstr
         lda #LBLUE
 ++      pha
         lda #<lbuf
@@ -1949,12 +2005,13 @@ cfkey   jsr getkey
         dec csel
         jmp cfredraw
 +       cmp #K_LEFT
-        beq cfchg
+        beq cfchgj
         cmp #K_RIGHT
-        beq cfchg
+        beq cfchgj
         cmp #K_RET
-        beq cfchg
-        cmp #K_F1
+        bne +
+cfchgj  jmp cfchg
++       cmp #K_F1
         bne +
         ldx cur                  ; save
         lda #1
@@ -1965,7 +2022,17 @@ cfkey   jsr getkey
 cfail2  jmp cfail
 +       cmp #K_F3
         bne +
-        lda cur                  ; the game's own defaults (header)
+        lda cfgm                 ; the loader's: back to its defaults
+        beq cfdef
+        lda #$0b
+        sta cfg_swb+MI
+        lda #0
+        sta cfg_sw+MI
+        lda cfg_st+MI
+        ora #2
+        sta cfg_st+MI
+        jmp cfredraw
+cfdef   lda cur                  ; the game's own defaults (header)
         sta ig
         jsr gameptr
         jsr readhdr
@@ -1981,19 +2048,72 @@ cfail2  jmp cfail
 +       cmp #K_BACK
         beq +
         cmp #K_F8
-        bne cfkey
-+       lda cfgfrom              ; back where it came from
         beq +
+        jmp cfkey
++       lda cfgm                 ; back where it came from
+        beq +
+        lda mcur                 ; (the loader's: for the games now)
+        sta cur
+        lda #0
+        sta cfgm
+        jsr mapply
         jmp mainpage
 +       jmp gamepage
-cfgfrom !byte 0                  ; 1: CONFIG from the list (F7 there)
-mcfg    lda ngames               ; (v0.1: no settings for the whole loader
-        bne +                    ; yet, so F7 on the list is the game's)
-        jmp mloop
-+       lda #1
-        sta cfgfrom
+cfgm    !byte 0                  ; 1: the loader's own config (F7 on the list)
+mcur    !byte 0
+mcfg    lda cur                  ; F7 on the list: the loader's config (MI)
+        sta mcur
+        lda #MI
+        sta cur
+        lda #1
+        sta cfgm
         jmp cfgpage
-cfchg   ldx cur                  ; the setting picked: to its other value
+; mshow: the loader's config page: its title, 6 settings, the hint
+mshow   lda #<t_mcfg
+        ldy #>t_mcfg
+        jsr catstr
+        lda #<lbuf
+        sta sp
+        lda #>lbuf
+        sta sp+1
+        ldx #1
+        lda #WHITE
+        jsr sbar
+        lda #DGREY               ; (row 19: whose settings these are)
+        ldx #19
+        ldy #0
+        jsr text
+        !scr "     a game's own config comes first    ", 0
+        lda #6
+        sta cnum
+        jmp cfredraw
+; mchg: the loader's setting picked: to its other value
+mchg    ldx #MI
+        lda csel
+        cmp #2
+        bcs +
+        tay                      ; title card, random game: flags in cfg_sw
+        lda mbit,y
+        eor cfg_sw,x
+        sta cfg_sw,x
+        jmp cfmark
++       cmp #5
+        beq +
+        tay                      ; TV, difficulties
+        lda mswb-2,y
+        eor cfg_swb,x
+        sta cfg_swb,x
+        jmp cfmark
++       lda cfg_sw,x             ; player 1's port
+        eor #1
+        sta cfg_sw,x
+        jmp cfmark
+mbit    !byte 2, 4
+mswb    !byte $08, $40, $80
+cfchg   lda cfgm
+        beq +
+        jmp mchg
++       ldx cur                  ; the setting picked: to its other value
         lda csel
         bne +
         lda cfg_swb,x
@@ -2040,9 +2160,14 @@ cfrow   jsr lbstart
         lda ci                   ; its name
         asl
         tax
-        lda cnames,x
+        lda cfgm
+        beq +
+        lda mnames,x
+        ldy mnames+1,x
+        jmp ++
++       lda cnames,x
         ldy cnames+1,x
-        jsr catstr
+++      jsr catstr
 -       lda lbn                  ; to column 18 of the 30
         cmp #18
         bcs +
@@ -2109,8 +2234,36 @@ cfrow   jsr lbstart
         bcs -
         rts
 cnames  !word t_tv, t_ldiff, t_rdiff, t_ljoy, t_rjoy
+mnames  !word t_tcard, t_rand, t_tv, t_ldiff, t_rdiff, t_mp1
 ; cfval: A/Y = the value of setting ci for this game
-cfval   ldx cur
+cfval   lda cfgm
+        beq cfv0
+        lda ci                   ; the loader's: title card, random game
+        cmp #2
+        bcs +
+        tay
+        lda cfg_sw+MI
+        and mbit,y
+        bne mv_on
+        lda mvoff,y              ; (0: ON / SHOW PAGE)
+        ldx mvoff+2,y
+        jmp ++
+mv_on   lda mvon,y
+        ldx mvon+2,y
+++      pha
+        txa
+        tay
+        pla
+        rts
++       dec ci                   ; the others as a game's (player 1: its
+        dec ci                   ; left joystick)
+        jsr cfv0
+        inc ci
+        inc ci
+        rts
+mvoff   !byte <t_on, <t_mpage, >t_on, >t_mpage
+mvon    !byte <t_off, <t_play, >t_off, >t_play
+cfv0    ldx cur
         lda ci
         bne +
         lda cfg_swb,x
@@ -2137,6 +2290,7 @@ cvcolor lda #<t_color
 cvjoy   sec                      ; left: port 2, right: port 1 (swapped: the
         sbc #3                   ; other way round)
         eor cfg_sw,x
+        and #1
         bne +
         lda #<t_port2
         ldy #>t_port2
@@ -2153,7 +2307,11 @@ crow    !byte 0
 ; ------------------------------------------------------------------ GAMES.IDX
 ; idxread: GAMES.IDX (if there) -> the saved configs; lines for games not
 ; here are kept for writing it back
-idxread lda #0
+idxread lda #$0b                 ; the loader's own config: its defaults
+        sta cfg_swb+MI           ; (color, B/B, player 1 port 2, title card,
+        lda #0                   ; random: the page) unless the file has it
+        sta cfg_sw+MI
+        sta cfg_st+MI
         sta idxkeep
         sta kpn
         sta kpn+1
@@ -2219,9 +2377,18 @@ irline  ldy #0                   ; a line: skip blanks and line ends
         sta ig
 irgame  lda ig
         cmp ngames
+        bcc irg1
+        cmp #MI + 1              ; (no game: the loader's own line?)
         bcs irnone
-        jsr gameptr
-        ldy #0
+        lda #MI
+        sta ig
+        lda #<s_ldr
+        sta tp
+        lda #>s_ldr
+        sta tp+1
+        jmp irg2
+irg1    jsr gameptr
+irg2    ldy #0
 -       lda (tp),y
         beq ++
         jsr upcase
@@ -2289,8 +2456,35 @@ irnext  ldy #0                   ; to the line's end
         jsr ipinc
         jmp -
 +       jmp irline
-; irkey: at ip a KEY=VALUE? (TV=C... color, LEFT=A, RIGHT=A, PORTS=1...)
-irkey   lda #<k_itv
+; irkey: at ip a KEY=VALUE? (TV=C... color, LEFT=A, RIGHT=A, PORTS=1...;
+; the loader's line also TITLECARD=S(HOW)/SKIP, RANDOM=P(AGE)/START)
+ikr     rts
+irkey   lda #<k_icard
+        ldy #>k_icard
+        jsr ipkey
+        bne +
+        cmp #"S"
+        bne ikr
+        iny                      ; (its second letter)
+        lda (ip),y
+        jsr upcase
+        cmp #"K"                 ; SKIP
+        bne ikr
+        lda cfg_sw+MI
+        ora #2
+        sta cfg_sw+MI
+        rts
++       lda #<k_irand
+        ldy #>k_irand
+        jsr ipkey
+        bne +
+        cmp #"S"                 ; START
+        bne ikr
+        lda cfg_sw+MI
+        ora #4
+        sta cfg_sw+MI
+        rts
++       lda #<k_itv
         ldy #>k_itv
         jsr ipkey
         bne +
@@ -2396,7 +2590,11 @@ idxwrite
 iwgame  lda ig
         cmp ngames
         bcc +
+        cmp #MI + 1              ; then the loader's own line (MI)
+        bcc iwmi
         jmp iwkeep
+iwmi    lda #MI
+        sta ig
 +       tax
         lda cfg_st,x
         and #1
@@ -2409,9 +2607,35 @@ iwgame  lda ig
         jsr addch
         jsr addch
         lda ig
-        jsr gameptr
+        cmp #MI
+        bne +
+        lda #<s_ldr              ; LOADER TITLECARD= RANDOM=
+        ldy #>s_ldr
+        jsr iwstr
+        lda #<i_cshow
+        ldy #>i_cshow
+        lda cfg_sw+MI
+        and #2
+        beq ++
+        lda #<i_cskip
+        ldy #>i_cskip
+        jmp +++
+++      lda #<i_cshow
+        ldy #>i_cshow
++++     jsr iwstr
+        lda cfg_sw+MI
+        and #4
+        beq ++
+        lda #<i_rstart
+        ldy #>i_rstart
+        jmp +++
+++      lda #<i_rpage
+        ldy #>i_rpage
++++     jsr iwstr
+        jmp ++++
++       jsr gameptr
         jsr addnam
-        ldx ig
+++++    ldx ig
         lda #<i_tvc               ; TV=COLOR / TV=B&W
         ldy #>i_tvc
         lda cfg_swb,x
@@ -2447,6 +2671,7 @@ iwgame  lda ig
 ++      jsr iwstr
         ldx ig
         lda cfg_sw,x
+        and #1
         bne +
         lda #<i_p21
         ldy #>i_p21
@@ -2503,6 +2728,13 @@ iwsend  lda #<junk               ; send the command; carry set if not "00"
         rts
 
 n_idx   !text "GAMES.IDX", 0
+k_icard !text "TITLECARD="
+k_irand !text "RANDOM="
+s_ldr   !text "LOADER", 0
+i_cshow !text " TITLECARD=SHOW", 0
+i_cskip !text " TITLECARD=SKIP", 0
+i_rpage !text " RANDOM=PAGE", 0
+i_rstart !text " RANDOM=START", 0
 k_itv   !text "TV="
 k_ileft !text "LEFT="
 k_iright !text "RIGHT="
@@ -2521,6 +2753,15 @@ t_notsaved !scr "not saved yet", 0
 t_defaults !scr "the game's own settings", 0
 t_nosave !scr "couldn't save games.idx", 0
 t_tv    !scr "tv", 0
+t_tcard !scr "title card", 0
+t_rand  !scr "random game", 0
+t_mp1   !scr "player 1", 0
+t_on    !scr "on", 0
+t_off   !scr "off", 0
+t_mpage !scr "show it", 0
+t_play  !scr "play it", 0
+t_mcfg  !scr "config", 0
+t_mdef  !scr "defaults", 0
 t_ldiff !scr "left difficulty", 0
 t_rdiff !scr "right difficulty", 0
 t_ljoy  !scr "left joystick", 0
@@ -2693,7 +2934,7 @@ tcline  ldx tli                  ; each line: centered, 4 columns a letter
         ldx trow
         lda #WHITE
         jsr cline
-        jsr lbstart              ; PAL60   1-2 PLAYERS   FULL SPEED
+        jsr lbstart              ; PAL60   1-2 PLAYERS
         lda #<k_region
         ldy #>k_region
         jsr field
@@ -2703,12 +2944,10 @@ tcline  ldx tli                  ; each line: centered, 4 columns a letter
         ldy #>t_3sp
         jsr catstr
 +       jsr catplayers
-        lda #<t_1sp              ; (catplayers ended with 2 spaces: one more)
-        ldy #>t_1sp
-        jsr catstr
-        lda #<t_full
-        ldy #>t_full
-        jsr catstr
+        lda lbn                  ; (catplayers ends with 2 spaces: off)
+        sec
+        sbc #2
+        sta lbn
         lda trow
         clc
         adc #2
@@ -2878,7 +3117,6 @@ tlens   !fill 3, 0
 tlines  !fill 33, 32
 t_3sp   !scr "   ", 0
 t_1sp   !scr " ", 0
-t_full  !scr "full speed", 0
 t_p1    !scr "player 1", 0, "port 2", 0
 t_p2    !scr "player 2", 0, "port 1", 0
 t_p1s   !scr "player 1", 0, "port 1", 0

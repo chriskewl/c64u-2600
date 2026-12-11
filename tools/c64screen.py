@@ -401,7 +401,7 @@ def game_page(g):
     s.put(17, 2, ' CONFIG ', MGREY)
     for r, (k1, v1, k2, v2) in enumerate((
             ('TV', 'COLOR', 'DIFFICULTY', 'B/B'),
-            ('JOYSTICKS' if g['TWO'] else 'JOYSTICK', 'PORT 2+1' if g['TWO'] else 'PORT 2', 'SPEED', 'FULL'))):
+            ('JOYSTICKS' if g['TWO'] else 'JOYSTICK', 'PORT 2+1' if g['TWO'] else 'PORT 2', '', ''))):
         s.put(18 + r, 2, k1, MGREY)                         # setting: medium grey
         s.put(18 + r, 12, v1, LGREY)                        # its value: light grey
         s.put(18 + r, 22, k2, MGREY)
@@ -588,8 +588,7 @@ def title_card(g, fontpath):
         big_text(s, fontpath, top + 4 * i, line, (WHITE, WHITE, LGREY, MGREY))
     r = top + 4 * len(lines) + 1
     s.center(r, 'BY ' + g['AUTHOR'], WHITE)
-    info = [('', g['REGION']), ('', g['PLAYERS'] + (' PLAYERS' if g['PLAYERS'] != '1' else ' PLAYER')),
-            ('', 'FULL SPEED')]
+    info = [('', g['REGION']), ('', g['PLAYERS'] + (' PLAYERS' if g['PLAYERS'] != '1' else ' PLAYER'))]
     line = '   '.join(v for _, v in info)
     s.center(r + 2, line, LGREY)
     ports = [('PLAYER 1', 'PORT 2')] + ([('PLAYER 2', 'PORT 1')] if g['TWO'] else [])

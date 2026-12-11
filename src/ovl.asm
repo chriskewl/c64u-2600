@@ -4,8 +4,9 @@
 ; Runs at $0400 (the renderer's buffers, saved in the REU meanwhile by
 ; ovcall), brought in from the REU, where start-up put it. A = what:
 ;   0 viewer (the loader's F5 SHOTS): the pictures the loader put in the REU,
-;     one at a time; joystick right / fire / F3 next, left / F1 back a
-;     picture; <-, F8 or RUN/STOP back to the loader (the input interrupt).
+;     one at a time; next: CRSR right or down, +, F3, joystick right or fire;
+;     back a picture: CRSR left or up, -, F1, joystick left; <-, F8 or
+;     RUN/STOP back to the loader (the input interrupt).
 ;   1 screenshot (F7 in a game): the picture on screen -> the REU; the
 ;     loader writes it to screenshots/ as an .fpi when the game is left.
 ; A picture slot in the REU: 80 columns, 256 bytes apart (as IMG), 192 rows
@@ -79,7 +80,9 @@ vprev   dec vcur                 ; back (before the first: the last)
 +       jmp vshow
 
 ; vinp: A = 1 next, $ff back, 0 nothing (Z, N set to match)
-vinp    lda joy                  ; (the input interrupt reads it: 0 = pressed)
+vinp    jsr vkeys                ; the cursor keys, + and -
+        bne vi_r
+        lda joy                  ; (the input interrupt reads it: 0 = pressed)
         and #$18                 ; right, fire
         cmp #$18
         bne vi_n
@@ -97,7 +100,54 @@ vinp    lda joy                  ; (the input interrupt reads it: 0 = pressed)
 vi_n    lda #1
         rts
 vi_b    lda #$ff
+vi_r    rts
+
+; vkeys: the keyboard (interrupts off for the moment it takes: the input
+; interrupt scans it too): A = 1 for CRSR right / down or +, $ff for
+; CRSR left / up (SHIFT) or -, else 0
+vkeys   sei
+        lda #$fe                 ; row 0: CRSR right (bit 2), down (bit 7)
+        sta $dc00
+        lda $dc01
+        sta vk0
+        lda #$df                 ; row 5: + (bit 0), - (bit 3)
+        sta $dc00
+        lda $dc01
+        sta vk5
+        lda #$fd                 ; row 1: left SHIFT (bit 7)
+        sta $dc00
+        lda $dc01
+        sta vks
+        lda #$bf                 ; row 6: right SHIFT (bit 4)
+        sta $dc00
+        lda $dc01
+        asl                      ; (bit 4 -> bit 7)
+        asl
+        asl
+        and vks
+        ora #$7f
+        sta vks                  ; bit 7 clear: a SHIFT is down
+        lda #$ff
+        sta $dc00
+        cli
+        lda vk5
+        and #1
+        beq vi_n
+        lda vk5
+        and #8
+        beq vi_b
+        lda vk0
+        and #$84
+        cmp #$84
+        beq vk_no                ; no cursor key
+        lda vks
+        bpl vi_b                 ; with SHIFT: left / up
+        bmi vi_n
+vk_no   lda #0
         rts
+vk0     !byte 0
+vk5     !byte 0
+vks     !byte 0
 
 ; vword: the 0-terminated text after the JSR -> vtext at Y (Y moves on)
 vword   pla                      ; (the address the JSR left: self-modified,

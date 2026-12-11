@@ -14,6 +14,9 @@ THE LOADER
   F3                         a random game
   F5                         help
   F6                         about
+  F7                         config: title card, what F3 does, and the
+                             TV, difficulties and joystick port games start
+                             with (a game's own config, F7 on its page, wins)
   F2                         read the disk again
   F8                         quit
 On a game's page: F1 or RETURN plays, F3 shows how to play, F5 shows the

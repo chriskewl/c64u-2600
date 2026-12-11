@@ -130,14 +130,34 @@ for k, pic in enumerate(pics):
     if os.environ.get('PNGDIR'):                         # the screen (picture + text rows)
         open(os.path.join(os.environ['PNGDIR'], f'view{k + 1}.bin'), 'wb').write(
             bytes(mem.ram[0x8000 + c * 256 + r] for r in range(208) for c in range(80)))
-    mem.joy2 = 0xF7                                      # right
+    how = ['joy', (0, 2), (5, 0), (0, 5), 'fire', (0, 7)][k % 6]   # right, CRSR right, +, F3, fire, CRSR down
+    if how == 'joy':
+        mem.joy2 = 0xF7
+    elif how == 'fire':
+        mem.joy2 = 0xEF
+    else:
+        mem.keys.add(how)
     run(lambda: False, 6_000_000)
+    mem.keys.discard(how) if how not in ('joy', 'fire') else None
     if os.environ.get('DEBUG'):
         cur = img()
         print('  img is slot', [j for j, q in enumerate(pics) if q == cur], 'diff to next', sum(a != b for a, b in zip(cur, pics[(k + 1) % len(pics)])))
         print('  joy', hex(mem.ram[L['joy']]), 'vcur', mem.ram[L['vcur']], 'pc', hex(cpu.pc), 'swchb', hex(mem.ram[0x25]))
     mem.joy2 = 0xFF
     run(lambda: False, 6_000_000)
+for k, how in enumerate([(5, 3), ((0, 2), (1, 7)), ((0, 7), (6, 4)), (0, 4), 'joy']):  # back: -, CRSR left, up, F1, left
+    want_pic = pics[(-1 - k) % len(pics)]
+    keys = how if isinstance(how, tuple) and isinstance(how[0], tuple) else ((how,) if how != 'joy' else ())
+    if how == 'joy':
+        mem.joy2 = 0xFB
+    for kk in keys:
+        mem.keys.add(kk)
+    run(lambda: False, 6_000_000)
+    for kk in keys:
+        mem.keys.discard(kk)
+    mem.joy2 = 0xFF
+    check(f'back a picture with {how}', run(lambda: img() == want_pic, 60_000_000, 500_000))
+    run(lambda: False, 4_000_000)
 mem.keys.add((7, 1))                                     # <-: back to the game page
 back = run(lambda: cpu.pc == 0x0810, 100_000_000)
 mem.keys.discard((7, 1))
