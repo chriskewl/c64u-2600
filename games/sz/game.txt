@@ -2,7 +2,7 @@
 ; KEY: value lines; INSTRUCTIONS runs to the end of the file.
 ; Text is shown on the C64 in 38 columns; ---- starts a new page;
 ; a line starting with # is a heading (white). The loader adds a page of
-; the in-game keys; a game still for sale gets a BUY IT NOW page first
+; the in-game keys; a game still for sale gets a BUY NOW page first
 ; (BUY: its store page, made a QR code; BUYNAME: what it's sold as;
 ; BUYWHAT: what comes with it).
 

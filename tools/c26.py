@@ -82,11 +82,15 @@ QUAD = {(0, 0, 0, 0): 32, (0, 0, 0, 1): 108, (0, 0, 1, 0): 123, (0, 0, 1, 1): 98
         (0, 1, 0, 0): 124, (0, 1, 0, 1): 225, (0, 1, 1, 0): 255, (0, 1, 1, 1): 254,
         (1, 0, 0, 0): 126, (1, 0, 0, 1): 127, (1, 0, 1, 0): 97, (1, 0, 1, 1): 252,
         (1, 1, 0, 0): 226, (1, 1, 0, 1): 251, (1, 1, 1, 0): 236, (1, 1, 1, 1): 160}
-# "BUY" in big letters (the C64 font at twice the size, in quarter blocks)
+# "BUY" and "NOW" in big letters (the C64 font at twice the size, in quarter blocks)
 BIG_BUY = [[225, 236, 251, 123, 225, 97, 225, 97, 225, 97, 225, 97],
            [225, 252, 254, 126, 225, 97, 225, 97, 124, 252, 254, 126],
            [225, 97, 225, 97, 225, 97, 225, 97, 32, 225, 97, 32],
            [124, 226, 226, 32, 32, 226, 226, 32, 32, 124, 126, 32]]
+BIG_NOW = [[225, 252, 225, 97, 108, 236, 251, 123, 225, 97, 32, 160],
+           [225, 160, 160, 97, 225, 97, 225, 97, 225, 97, 123, 160],
+           [225, 97, 251, 97, 225, 97, 225, 97, 225, 160, 251, 160],
+           [124, 126, 124, 126, 32, 226, 226, 32, 124, 126, 32, 226]]
 WHITE, CYAN, GREEN, LGREEN, LGREY = 1, 3, 5, 13, 15
 
 
@@ -126,15 +130,16 @@ def wrap(text, width, before='', after=' '):
 
 def buy_page(fields):
     """HOW TO page 1 of a game still for sale (BUY: its store page): the QR
-    code on the left, BUY IT NOW, what it is and the link on the right"""
+    code on the left; BUY NOW in big letters, what it is and the link on
+    the right"""
     url = fields['BUY']
     qr = qr_codes(url)
     if len(qr) > 19:
         raise SystemExit(f'c26: BUY link too long for the QR code ({len(qr)} rows, 19 at most)')
     col = len(qr) + 2                                  # the text's column
     width = 39 - col
-    right = [(LGREEN, BIG_BUY[0]), (LGREEN, BIG_BUY[1]), (GREEN, BIG_BUY[2]), (GREEN, BIG_BUY[3]),
-             (None, None), (WHITE, 'IT NOW!'), (None, None)]
+    right = [(c, big[r]) for big in (BIG_BUY, BIG_NOW) for r, c in enumerate((LGREEN, LGREEN, GREEN, GREEN))]
+    right.append((None, None))
     right += [(WHITE, t) for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')).upper(), width)]
     right += [(LGREY, t) for t in wrap(fields.get('BUYWHAT', '').upper(), width)]
     right += [(None, None), (LGREY, 'SCAN THE CODE OR'), (LGREY, 'GO TO:')]

@@ -632,8 +632,9 @@ def buy_page(g, fontpath, n, total):
     sbar(s, 1, [('HOW TO: ' + g['TITLE'], 'TITLE')])
     col = qr_cells(s, fontpath, 3, 1, g['BUY'], error='q') + 2
     big_text(s, fontpath, 3, 'BUY', (LGREEN, LGREEN, GREEN, GREEN), col)
-    r = 8
-    for t, c in [('IT NOW!', WHITE), ('', 0)] + [(t, WHITE) for t in g['BUYNAME']] + \
+    big_text(s, fontpath, 7, 'NOW', (LGREEN, LGREEN, GREEN, GREEN), col)
+    r = 12
+    for t, c in [(t, WHITE) for t in g['BUYNAME']] + \
             [(t, LGREY) for t in g['BUYWHAT']] + [('', 0), ('SCAN THE CODE OR', LGREY), ('GO TO:', LGREY)] + \
             [(t, CYAN) for t in g['BUYURL']]:
         if t:
