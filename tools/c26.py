@@ -76,10 +76,88 @@ def kv(lines):
 
 
 # ---------------------------------------------------------------- sections
-def sec_instructions(instr):
-    out = bytearray()
+# 2x2 pixels (top left, top right, bottom left, bottom right) -> the C64
+# screen code (upper case set, reversed ones included) that draws them
+QUAD = {(0, 0, 0, 0): 32, (0, 0, 0, 1): 108, (0, 0, 1, 0): 123, (0, 0, 1, 1): 98,
+        (0, 1, 0, 0): 124, (0, 1, 0, 1): 225, (0, 1, 1, 0): 255, (0, 1, 1, 1): 254,
+        (1, 0, 0, 0): 126, (1, 0, 0, 1): 127, (1, 0, 1, 0): 97, (1, 0, 1, 1): 252,
+        (1, 1, 0, 0): 226, (1, 1, 0, 1): 251, (1, 1, 1, 0): 236, (1, 1, 1, 1): 160}
+# "BUY" in big letters (the C64 font at twice the size, in quarter blocks)
+BIG_BUY = [[225, 236, 251, 123, 225, 97, 225, 97, 225, 97, 225, 97],
+           [225, 252, 254, 126, 225, 97, 225, 97, 124, 252, 254, 126],
+           [225, 97, 225, 97, 225, 97, 225, 97, 32, 225, 97, 32],
+           [124, 226, 226, 32, 32, 226, 226, 32, 32, 124, 126, 32]]
+WHITE, CYAN, GREEN, LGREEN, LGREY = 1, 3, 5, 13, 15
+
+
+def qr_codes(url):
+    """the QR code of url as rows of screen codes: light modules lit, two
+    modules a character each way, a 2-module quiet zone (19 x 19 characters
+    for a store link)"""
+    try:
+        import segno
+    except ImportError:
+        raise SystemExit('c26: a BUY page needs the segno module (pip install segno)')
+    m = segno.make(url, error='l', boost_error=False, micro=False).matrix
+    bq = 2
+    n = len(m) + 2 * bq + 1
+    light = [[0 if x == 0 or y == 0 else 1 for x in range(n)] for y in range(n)]
+    for y, r in enumerate(m):
+        for x, v in enumerate(r):
+            light[y + bq + 1][x + bq + 1] = 0 if v else 1
+    return [[QUAD[(light[2 * r][2 * c], light[2 * r][2 * c + 1], light[2 * r + 1][2 * c], light[2 * r + 1][2 * c + 1])]
+             for c in range(n // 2)] for r in range(n // 2)]
+
+
+def wrap(text, width, before='', after=' '):
+    """text in lines of at most width, broken before a character in before or
+    after one in after (a space is dropped), as late as it fits"""
+    lines = []
+    while len(text) > width:
+        cuts = [k for k in range(1, width + 1) if k < len(text) and
+                (text[k] in before or text[k - 1] in after or text[k] == ' ')]
+        cut = max(cuts) if cuts else width
+        lines.append(text[:cut].rstrip())
+        text = text[cut:].lstrip(' ')
+    return lines + ([text] if text else [])
+
+
+def buy_page(fields):
+    """HOW TO page 1 of a game still for sale (BUY: its store page): the QR
+    code on the left, BUY IT NOW, what it is and the link on the right"""
+    url = fields['BUY']
+    qr = qr_codes(url)
+    if len(qr) > 19:
+        raise SystemExit(f'c26: BUY link too long for the QR code ({len(qr)} rows, 19 at most)')
+    col = len(qr) + 2                                  # the text's column
+    width = 39 - col
+    right = [(LGREEN, BIG_BUY[0]), (LGREEN, BIG_BUY[1]), (GREEN, BIG_BUY[2]), (GREEN, BIG_BUY[3]),
+             (None, None), (WHITE, 'IT NOW!'), (None, None)]
+    right += [(WHITE, t) for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')).upper(), width)]
+    right += [(LGREY, t) for t in wrap(fields.get('BUYWHAT', '').upper(), width)]
+    right += [(None, None), (LGREY, 'SCAN THE CODE OR'), (LGREY, 'GO TO:')]
+    right += [(CYAN, t) for t in wrap(re.sub(r'^https?://', '', url).upper(), width, '/', '-')]
+    if len(right) > 19:
+        raise SystemExit(f'c26: BUY page text runs {len(right)} rows (19 at most): shorten BUYNAME / BUYWHAT')
+    out = bytearray([0xFD])
+    for r in range(max(len(qr), len(right))):
+        if r < len(qr):
+            out += bytes([2, 1, WHITE]) + bytes(qr[r]) + b'\0'
+        if r < len(right) and right[r][0]:
+            color, t = right[r]
+            codes = t if isinstance(t, list) else [screen_code(c) for c in t]
+            if 0 in codes:
+                raise SystemExit(f'c26: BUY page text can\'t have @: {t!r}')
+            out += bytes([2, col, color]) + bytes(codes) + b'\0'
+        out.append(3)
+    out.append(0xFF)
+    return bytes(out)
+
+
+def sec_instructions(instr, fields=None):
+    out = bytearray(buy_page(fields) if fields and fields.get('BUY') else b'')
     if not instr.strip():
-        return bytes([0xFE])
+        return bytes(out + bytes([0xFE]))
     for page in instr.split('----'):
         lines = page.strip('\n').split('\n')
         if len(lines) > 16:
@@ -94,6 +172,8 @@ def sec_instructions(instr):
             out.append(0)
         out.append(0xFF)
     out.append(0xFE)
+    if len(out) > 2048:
+        raise SystemExit(f'c26: HOW TO pages take {len(out)} bytes (2048 at most)')
     return bytes(out)
 
 
@@ -180,7 +260,7 @@ def pack(rom, bdir, gdir, out, loader='0.1', seed=0x2600):
         raise SystemExit(f'c26: no engine image for this kind of game (variant {variant}): '
                          'build the loader first (tools/release.sh)')
     secs = [(b'M', 0, meta), (b'E', 0, eng),
-            (b'I', S_PACKED | S_SCRAMBLED, scramble(lz.pack(sec_instructions(instr)), seed)),
+            (b'I', S_PACKED | S_SCRAMBLED, scramble(lz.pack(sec_instructions(instr, fields)), seed)),
             (b'P', S_PACKED | S_SCRAMBLED, sec_pictures(pics, seed)),
             (b'G', S_SCRAMBLED, scramble(sec_game(prg, base), seed))]   # chunks packed one by one
     major, minor = (int(x) for x in loader.split('.'))

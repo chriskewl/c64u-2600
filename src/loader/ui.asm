@@ -1286,13 +1286,23 @@ howto   lda cur
         jsr loadinstr
 +       lda #0
         sta hpage
-htshow  lda hpage
+htshow  lda hpage                ; which page: the keys page is page 1,
+        ldx ibuy                 ; or page 2 after a BUY page (the game's
+        beq ++                   ; first page, from game.txt's BUY line)
+        cmp #1
+        beq +++
+        cmp #0
+        bne ++
+        lda #1
         bne +
-        lda #<sc_keys
+++      cmp #0
+        bne +
++++     lda #<sc_keys
         ldy #>sc_keys
         jsr scrn
         jmp htbars
-+       lda #<sc_howto
++       sta hp2                  ; the game's page hp2 (1 = its first)
+        lda #<sc_howto
         ldy #>sc_howto
         jsr scrn
         jsr htpage
@@ -1374,19 +1384,22 @@ pagebar sta pgn
         jmp sbar
 pgn     !byte 0
 
-; htpage: the game's page hpage (1 = its first) from IBUF, rows 3 on
-htpage  lda #<IBUF
-        sta tp
-        lda #>IBUF
-        sta tp+1
-        ldx hpage
+; htpage: the game's page hp2 (1 = its first) from IBUF, rows 3 on.
+; A line: attribute, then screen codes to a 0. Attribute 0: light grey at
+; column 1, 1: a heading (white); both go down a row. 2: column, color, then
+; the codes, staying on the row (a BUY page's QR code, big letters and text
+; side by side); 3: down a row, nothing else. $ff ends a page, $fe the lot.
+htpage  jsr ibstart
+        ldx hp2
         dex
         beq hpdraw
--       ldy #0                   ; skip a page: to after its $ff
+-       ldy #0                   ; skip a page: lines to its $ff
         lda (tp),y
-        jsr tpinc
         cmp #$ff
-        bne -
+        beq +
+        jsr hskip
+        jmp -
++       jsr tpinc
         dex
         bne -
 hpdraw  lda #3
@@ -1397,42 +1410,90 @@ hpline  ldy #0
         beq hpend
         cmp #$ff
         beq hpend
-        tax                      ; attribute: 1 heading (white), else light grey
+        cmp #3
+        bne +
+        jsr tpinc                ; 3: down a row
+        jmp hpnext
++       cmp #2
+        bne +
+        jsr tpinc                ; 2: column, color, codes
+        lda (tp),y
+        sta hcolx
+        jsr tpinc
+        lda (tp),y
+        sta hcol
+        jsr tpinc
+        jsr hptext
+        jmp hpline
++       tax                      ; attribute: 1 heading (white), else light grey
         lda #LGREY
         cpx #1
         bne +
         lda #WHITE
 +       sta hcol
+        lda #1
+        sta hcolx
         jsr tpinc
-        lda tp
+        jsr hptext
+hpnext  inc hrow
+        lda hrow
+        cmp #22
+        bne hpline
+hpend   rts
+hptext  lda tp                   ; the codes at tp, at hrow / hcolx; tp past the 0
         sta sp
         lda tp+1
         sta sp+1
         ldx hrow
-        ldy #1
+        ldy hcolx
         lda hcol
         jsr print
--       ldy #0                   ; past the line's 0
+-       ldy #0
         lda (tp),y
         jsr tpinc
         cmp #0
         bne -
-        inc hrow
-        lda hrow
-        cmp #21
-        bne hpline
-hpend   rts
+        rts
+; hskip: tp past one line (its attribute, column and color, codes and 0)
+hskip   ldy #0
+        lda (tp),y
+        jsr tpinc
+        cmp #3
+        beq ++
+        cmp #2
+        bne +
+        jsr tpinc
+        jsr tpinc
++       ldy #0
+-       lda (tp),y
+        jsr tpinc
+        cmp #0
+        bne -
+++      rts
+; ibstart: tp = the game's first page (after a BUY page's $fd)
+ibstart lda #<IBUF
+        sta tp
+        lda #>IBUF
+        sta tp+1
+        lda ibuy
+        beq +
+        jsr tpinc
++       rts
 tpinc   inc tp
         bne +
         inc tp+1
 +       rts
 hrow    !byte 0
 hcol    !byte 0
+hcolx   !byte 0
+hp2     !byte 0
+ibuy    !byte 0                  ; 1: the game's first page is a BUY page
 
 ; loadinstr: the game's I section -> IBUF, ipages = its pages (0 if none)
 loadinstr
         lda #0
         sta ipages
+        sta ibuy
         lda #$fe
         sta IBUF
         lda cur
@@ -1463,10 +1524,11 @@ loadinstr
         lda #>IBUF
         sta zd+1
         jsr lzdec
-        lda #<IBUF               ; count the pages
-        sta tp
-        lda #>IBUF
-        sta tp+1
+        lda IBUF                 ; $fd first: page 1 is a BUY page
+        cmp #$fd
+        bne +
+        inc ibuy
++       jsr ibstart              ; count the pages
 -       ldy #0
         lda (tp),y
         cmp #$fe
@@ -1474,7 +1536,9 @@ loadinstr
         cmp #$ff
         bne +
         inc ipages
-+       jsr tpinc
+        jsr tpinc
+        jmp -
++       jsr hskip
         jmp -
 liend   rts
 sbload  lda #<t_reading          ; "READING" in the status bar meanwhile
