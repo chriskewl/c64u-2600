@@ -13,6 +13,7 @@
 
 ; MIXA: fingerprint h = mix(h, A) (table-driven, inline). Clobbers A, Y.
 ; The carry chain is part of the fingerprint: pass 1 starts with CLC.
+; (cxline.asm has a copy, CXMIX: change both.)
 !macro MIXA {
         eor h0
         tay
@@ -34,66 +35,9 @@ HS2     = $0580
 RREG    = $06c0          ; TIA registers as last written (64)
 MAXEV   = 63
 
-; zp
-evn     = $41
-fline   = $42            ; frame line (16-bit, $42/$43)
-vis     = $44
-drow    = $45
-h0      = $46
-h1      = $47
-h2      = $48
-chg     = $49
-rcur    = $4a            ; pixel the line has been drawn up to
-posp0   = $4b
-posp1   = $4c
-posm0   = $4d
-posm1   = $4e
-posb    = $4f
-gn0     = $50
-gn1     = $51
-go0     = $52
-go1     = $53
-enn     = $54
-eno     = $55
-hmb     = $56
-sx0     = $57            ; segment being drawn
-sx1     = $58
-cl      = $59            ; color in the low nibble
-ch      = $5a            ; color in the high nibble
-cc      = $5b            ; both
-ri      = $5c            ; replay index
-rr_     = $5d            ; register being applied
-rv      = $5e            ; value
-rxb     = $5f            ; x + 68
-fa      = $60            ; fill from
-fb      = $61            ; fill to
-bkc     = $62            ; background C64 color
-pfn     = $63            ; playfield block
-gtmp    = $64
-cpos    = $65
-cw      = $66
-ccnt    = $67
-cidx    = $68
-bitn    = $69
-kk2     = $6a
-obc     = $6b            ; object color
-nsav    = $6c
-nxs     = $6d
-nys     = $6e
-hst     = $6f
-zh0     = $70            ; state hash (Zobrist), 24-bit
-zh1     = $71
-zh2     = $72
-pfdirty = $73
-zold    = $74
-zidx    = $75
-bkcc    = $76
-pfccl   = $77
-pfccr   = $78
-pfb     = $79            ; block loop
-zx      = $7a
-bki     = $7b            ; background 2600 color index (for clash check)
-hmf     = $7c            ; HMOVE seen in this line (pass 1)
+; zero page: renderzp.asm, sourced first by whatever sources this file
+; (so code before it, such as cxline.asm in the resident helpers, gets
+; zero-page addressing: ACME makes a label used before it's defined 16-bit)
 pfdt    = $0780          ; playfield fill / map scratch (absolute)
 mkx     = $0781
 mke     = $0782
@@ -180,10 +124,13 @@ rinit   lda #0
 ; ------------------------------------------------------------------
 ; add_event: register in wreg, value in tval, cycle in pos
 add_event
-        lda rskip                ; picture skipped: apply now, no event
+!ifndef COLL {                   ; (collision games record skipped frames
+        lda rskip                ; too: cxline works the collisions out)
         beq +
         jmp ev_now
-+       ldx evn
++
+}
+        ldx evn
         cpx #MAXEV
         bcs +
         ldy pos
@@ -204,9 +151,10 @@ nextline
         stx nxs
         sty nys
         lda rskip                ; picture skipped this frame: the writes
-        beq +                    ; were applied as they happened
-!ifdef COLL {
-        jsr cxskip
+        beq +                    ; were applied as they happened (or, in a
+!ifdef COLL {                    ; collision game, are replayed now)
+        jsr cxline               ; (collisions: the line's events, cxline.asm)
+        jmp ++
 }
         inc fline
         bne ++
@@ -656,8 +604,10 @@ ap_st   ldx rr_
         beq ++
         ldy RREG,x               ; Y = old value
         sta RREG,x
+!ifndef COLL {                   ; (collision games keep it: cxline needs it)
         lda rskip                ; skipped frame: the hash is rebuilt later
         bne +
+}
         lda zon,x                ; part of the state hash?
         beq +
         stx zidx
@@ -1413,7 +1363,8 @@ copyoff !byte 0, 0, 0
 ; collisions. Each drawn player pixel is checked against the playfield,
 ; the ball and both missiles; the results are kept per line (CXLN) so
 ; lines that aren't drawn again (unchanged, or a skipped picture) count
-; with their last result. cxlat bits: 0-3 P0 with PF, BL, M0, M1;
+; with their last result; a skipped picture's changed lines are worked out
+; by cxline (cxline.asm). cxlat bits: 0-3 P0 with PF, BL, M0, M1;
 ; 4-7 the same for P1. P0-P1, M0-M1 and the missile/ball-playfield pairs
 ; aren't detected (they read as 0).
 cxl     !byte 0                  ; this line's collisions
@@ -1529,20 +1480,7 @@ pxrun   sta pxs
         adc #160
 +       cmp pxw
         rts
-; cxskip (skipped picture, nextline): the line's last collisions count
-cxskip  lda fline
-        sec
-        sbc #<TOPLINE
-        tax
-        lda fline+1
-        sbc #>TOPLINE
-        bne +
-        cpx #192
-        bcs +
-        lda CXLN,x
-        ora cxlat
-        sta cxlat
-+       rts
+; CXLN: each line's collisions when it was last drawn (unchanged lines reuse them)
 CXLN    !fill 192, 0
 }
 

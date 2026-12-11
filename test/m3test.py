@@ -2,7 +2,8 @@
 bank 0 + interpreter) in a flat 64K memory with an REU and compares each
 picture with the 2600 reference model.
 usage (in build/check-NAME): m3test.py FRAMES [SEED]
-env: REGION, LPF, TOPLINE, ROM (the 32K image), M3BIN, M3LBL, SKIPTEST"""
+env: REGION, LPF, TOPLINE, ROM (the 32K image), M3BIN, M3LBL, SKIPTEST,
+NOREF (no picture check), SCRIPTJSON (inputs per frame), RAMDUMP (RAM per frame)"""
 import os, sys, re, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
@@ -54,9 +55,11 @@ cpu = ref2600.CPU(memory=mem); cpu.cur_cycles = 0; cpu.pc = L['rt_start']
 REGION = os.environ.get('REGION', 'pal'); LPF = int(os.environ.get('LPF', '262'))
 TOP = int(os.environ.get('TOPLINE', '44'))
 pal = palette.c64_table(REGION)
-log = ref2600.run(open(os.environ['ROM'], 'rb').read(), 10**9, 76 * LPF * (NF + 2),
-                  script=script, lpf=LPF, coll_top=TOP if os.environ.get('COLL') else None)
-frames = tia.render(log)
+NOREF = os.environ.get('NOREF')          # no picture check: only run (for RAMDUMP)
+if not NOREF:
+    log = ref2600.run(open(os.environ['ROM'], 'rb').read(), 10**9, 76 * LPF * (NF + 2),
+                      script=script, lpf=LPF, coll_top=TOP if os.environ.get('COLL') else None)
+    frames = tia.render(log)
 
 
 def expect(fi):
@@ -82,7 +85,8 @@ while j < NF:
         line = mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16
         f = ((line - LINE0) & 0xFFFFFF) // LPF if LINE0 else line // LPF
         if f != lastf:
-            lastf = f; a, b, c = script(f); mem.ram[0x24] = a; mem.ram[0x25] = b; mem.ram[0x26] = c
+            lastf = f; v = script(f); mem.ram[0x24], mem.ram[0x25], mem.ram[0x26] = v[:3]
+            if len(v) > 3: mem.ram[L['inpt5']] = v[3]        # right controller's fire
     pc = cpu.pc
     if L['ienter'] <= pc < L['iwbank']:
         inint += 1
@@ -107,7 +111,7 @@ while j < NF:
         if fstart is not None: cyc.append(cpu.processorCycles - fstart)
         fstart = cpu.processorCycles
         drawn = mem.ram[L['rskip']] == 0x80 or not os.environ.get('SKIPTEST')
-        if j >= 2 and drawn:
+        if j >= 2 and drawn and not NOREF:
             got = imgnow(); exp = expect(j - 2)
             bad = sum(1 for y in range(192) for x in range(160) if got[y][x] != exp[y][x])
             badl = [y for y in range(192) if got[y] != exp[y]]

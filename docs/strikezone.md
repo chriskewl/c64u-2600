@@ -108,6 +108,23 @@ pixel.
 - **Collisions are needed by real games.** P0/P1 against the playfield,
   ball and missiles are detected per drawn pixel and kept per line, so lines
   that aren't redrawn still count.
+- **Gameplay has to match a 2600 move for move, not just look right.**
+  `test/stellacmp.py` runs Stella and our engine with the same joystick
+  inputs and compares the 2600's RAM every frame; `test/bowlbot.py` plays
+  whole games (1 or 2 players, both joysticks) to feed it. Three things made
+  our Strike Zone play differently (December 2026, after test 21):
+  a double- or quad-width player starts a pixel later; a GRP0/GRP1 write
+  shows 4 pixels after it lands, not 1 (Stella's timing); and, the big one,
+  **collisions in skipped pictures**. A PAL C64 shows 50 pictures a second
+  of a 60 Hz game, so at least 10 a second are skipped, and a skipped
+  picture used each line's collisions from the last drawn one. The ball hit
+  where it had been up to 3 frames before, so pins fell differently, balls
+  and frames went differently, and in 2-player games turns came out of
+  step. Now a skipped picture records its writes too, and `cxline`
+  (src/cxline.asm, in the resident helpers) works out the collisions of
+  every visible line that changed since it was drawn, with only the players
+  drawn. Full 2-player games (9,500 frames) now match Stella on every frame
+  with every picture drawn, every other one, and 3 of 4 skipped.
 - **Memory is the hard limit.** These are what made room: picture columns
   208 bytes apart, packed start-up data, start-up code in the temporary area,
   shared I/O-access stubs, and the stub area moved to $0380.

@@ -2,6 +2,7 @@
 ; assembled in build/check-NAME/ next to game.asm and rom.bin
         !to "m2.bin", plain
         !initmem 0
+        !source "../../src/renderzp.asm"
 IMG     = $8000
 COLSTEP = 208
         * = $1000
@@ -10,6 +11,9 @@ COLSTEP = 208
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
         !source "../../src/clock.asm"
+!ifdef COLL {
+        !source "../../src/cxline.asm"
+}
         !source "game.asm"
 snd_write rts                    ; (no SID in the test image)
 frame_hook

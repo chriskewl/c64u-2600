@@ -62,6 +62,7 @@ class Mem:
         self.tv = 0
         self.ts = 10
         self.swcha, self.swchb, self.inpt4 = swcha, swchb, inpt4
+        self.inpt5 = 0x80
 
     def switch(self, b):
         if b != self.bank:
@@ -70,7 +71,10 @@ class Mem:
 
     def inputs(self):
         if self.script:
-            self.swcha, self.swchb, self.inpt4 = self.script(self.now() // (76 * self.lpf))
+            v = self.script(self.now() // (76 * self.lpf))
+            self.swcha, self.swchb, self.inpt4 = v[:3]
+            if len(v) > 3:
+                self.inpt5 = v[3]                # right controller's fire
 
     def now(self):
         c = self.cpu
@@ -99,7 +103,7 @@ class Mem:
             if r == 0x0C:
                 return self.inpt4
             if r == 0x0D:
-                return 0x80
+                return self.inpt5
             if r < 8 and self.coll is not None:  # collisions
                 return self.coll.read(r, self.now() // 76)
             return 0                            # collisions, paddles

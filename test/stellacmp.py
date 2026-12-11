@@ -2,6 +2,8 @@
 the 2600's RAM frame by frame, side by side, and where they part.
 
 usage: stellacmp.py ROM BUILDDIR FRAMES [SEED]   (needs stella, xvfb-run, pypy3)
+env PLAN=file.json: the inputs from a file instead, one [SWCHA, SWCHB, INPT4
+(, INPT5)] per frame (test/bowlbot.py writes one: a whole game of bowling).
 Inputs: nothing for 60 frames, fire held for 5 (start), then a random
 direction and fire every 12 frames (as scripts.py, with fire for reset).
 Stella runs in its debugger: each frame the joystick is set, one frame is
@@ -35,16 +37,22 @@ for f in range(nf + 10):
         if f % 12 == 0 or blk is None:
             blk = (rng.choice(dirs), 0x00 if rng.random() < 0.3 else 0x80)
         plan.append((blk[0], 0x0B, blk[1]))
+if os.environ.get('PLAN'):
+    plan = json.load(open(os.environ['PLAN']))
+    nf = min(nf, len(plan))
 json.dump(plan, open(f'{work}/plan.json', 'w'))
 
 # Stella
 cmds = []
 last = None
 for f in range(nf):
-    a, b, c = plan[f]
-    st = (a & 0x10 == 0, a & 0x20 == 0, a & 0x40 == 0, a & 0x80 == 0, c & 0x80 == 0)
+    a, b, c = plan[f][:3]
+    d = plan[f][3] if len(plan[f]) > 3 else 0x80
+    st = (a & 0x10 == 0, a & 0x20 == 0, a & 0x40 == 0, a & 0x80 == 0, c & 0x80 == 0,
+          a & 0x01 == 0, a & 0x02 == 0, a & 0x04 == 0, a & 0x08 == 0, d & 0x80 == 0)
     if st != last:
-        for name, v in zip(('joy0Up', 'joy0Down', 'joy0Left', 'joy0Right', 'joy0Fire'), st):
+        for name, v in zip(('joy0Up', 'joy0Down', 'joy0Left', 'joy0Right', 'joy0Fire',
+                            'joy1Up', 'joy1Down', 'joy1Left', 'joy1Right', 'joy1Fire'), st):
             cmds.append(f'{name} {int(not v)}')   # (Stella: the pin's level, 0 = pressed)
         last = st
     cmds += ['frame 1', 'dump 80 ff 1']
@@ -70,7 +78,7 @@ open(f'{work}/stella.bin', 'wb').write(b''.join(stella))
 print(f'stella: {len(stella)} frames', flush=True)
 
 # ours
-env = dict(os.environ, SCRIPTJSON=f'{work}/plan.json', RAMDUMP=f'{work}/ours.bin', ROM=os.path.abspath(rom))
+env = dict(os.environ, NOREF='1', SCRIPTJSON=f'{work}/plan.json', RAMDUMP=f'{work}/ours.bin', ROM=os.path.abspath(rom))
 subprocess.run(['pypy3', os.path.join(HERE, 'm3test.py'), str(nf), '0'], cwd=bdir, env=env,
                stdout=subprocess.DEVNULL)
 d = open(f'{work}/ours.bin', 'rb').read()

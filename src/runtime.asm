@@ -494,12 +494,16 @@ iw_go   stx sxx
         ldx wreg
         lda wkind,x
         bne iw_spec
-iw_rec  lda rskip                 ; picture skipped: apply now
+iw_rec
+!ifndef COLL {                   ; (collision games record skipped frames too)
+        lda rskip                 ; picture skipped: apply now
         beq +
         sty sy
         jsr ev_now
         jmp iw_ry
-+       sty sy                   ; record: EVX = x + delay, EVR, EVV
++
+}
+        sty sy                   ; record: EVX = x + delay, EVR, EVV
         ldy evn
         cpy #MAXEV
         bcs iw_ry
@@ -526,6 +530,9 @@ iw_spec cmp #1                   ; plain register: drop if unchanged
         cmp WREG,x
         beq iw_x
         sta WREG,x
+!ifdef COLL {
+        jmp iw_rec               ; (collision games: recorded, skipped or not)
+} else {
         bit rskip                ; skipped frame: just keep the state
         bmi +
         jmp iw_rec
@@ -534,6 +541,7 @@ iw_spec cmp #1                   ; plain register: drop if unchanged
         ora pfdirty
         sta pfdirty
         jmp iw_x
+}
 iw_s2   cmp #3                   ; WSYNC
         bne iw_s4
         lda pos                  ; ended exactly on a line start:

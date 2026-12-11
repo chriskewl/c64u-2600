@@ -541,3 +541,6 @@ f7t     !byte <OVL, >OVL, <OVLREU, >OVLREU, ^OVLREU, <(OVLEND - OVL), >(OVLEND -
 }
 
         !source "clock.asm"      ; rebase (render.asm's nextline)
+!ifdef COLL {
+        !source "cxline.asm"     ; collisions in a skipped picture (nextline)
+}
