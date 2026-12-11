@@ -630,15 +630,15 @@ def buy_page(g, fontpath, n, total):
     s = Screen()
     header(s)
     sbar(s, 1, [('HOW TO: ' + g['TITLE'], 'TITLE')])
-    qr_cells(s, fontpath, 3, 1, g['BUY'], error='l')
-    big_text(s, fontpath, 3, 'BUY', (LGREEN, LGREEN, GREEN, GREEN), 21)
+    col = qr_cells(s, fontpath, 3, 1, g['BUY'], error='q') + 2
+    big_text(s, fontpath, 3, 'BUY', (LGREEN, LGREEN, GREEN, GREEN), col)
     r = 8
     for t, c in [('IT NOW!', WHITE), ('', 0)] + [(t, WHITE) for t in g['BUYNAME']] + \
             [(t, LGREY) for t in g['BUYWHAT']] + [('', 0), ('SCAN THE CODE OR', LGREY), ('GO TO:', LGREY)] + \
             [(t, CYAN) for t in g['BUYURL']]:
         if t:
-            assert len(t) <= 18, t
-            s.put(r, 21, t, c)
+            assert len(t) <= 39 - col, t
+            s.put(r, col, t, c)
         r += 1
     sbar(s, 22, [(f'PAGE {n}/{total}', 'PLAIN')])
     s.put(24, 1, '+', BLACK, CYAN); s.put(24, 3, 'NEXT PAGE', LGREY)
@@ -802,9 +802,9 @@ if __name__ == '__main__':
         pages = how_to_pages(os.path.join(here, '..', 'games', name, 'game.txt'))
         for n in range(len(pages)):
             how_to(g, pages, n).render(font, os.path.join(out, f'loader-howto-{name}-{n + 1}.png'))
-    g = dict(SZ, BUY='https://store.atariage.com/products/strike-zone-bowling-atari-2600',
-             BUYNAME=['STRIKE ZONE', 'BOWLING'], BUYWHAT=['CARTRIDGE, BOX,', 'MANUAL AND POSTER', 'AT ATARIAGE'],
-             BUYURL=['STORE.ATARIAGE.COM', '/PRODUCTS/STRIKE-', 'ZONE-BOWLING-', 'ATARI-2600'])
+    g = dict(SZ, BUY='HTTPS://S.CHRISKEWL.COM/8EE1',
+             BUYNAME=['STRIKE ZONE BOWLING'], BUYWHAT=['CARTRIDGE, BOX, MANUAL', 'AND POSTER AT ATARIAGE'],
+             BUYURL=['S.CHRISKEWL.COM/8EE1'])
     buy_page(g, sys.argv[1], 1, len(how_to_pages(os.path.join(here, '..', 'games', 'sz', 'game.txt'))) + 1) \
         .render(font, os.path.join(out, 'loader-howto-sz-buy.png'))
     if len(sys.argv) > 3:                        # 2600 frames (C64 color numbers) for the viewer

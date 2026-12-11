@@ -78,7 +78,7 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | TV | COLOR or BW | default TV switch |
 | LICENSE | free, with permission, ... | dialog, About |
 | SCREENSHOT | frame numbers | the converter captures these |
-| BUY | the store page's link | a game still for sale: HOW TO page 1 is BUY IT NOW with a QR code to it |
+| BUY | the store page's link (a short one makes a smaller QR code; all capitals smaller still, if the site takes it) | a game still for sale: HOW TO page 1 is BUY IT NOW with a QR code to it |
 | BUYNAME | what it's sold as | BUY page (default: TITLE) |
 | BUYWHAT | what comes with it | BUY page |
 | INSTRUCTIONS | text to the end of the file | paged instructions |

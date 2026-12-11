@@ -93,12 +93,14 @@ WHITE, CYAN, GREEN, LGREEN, LGREY = 1, 3, 5, 13, 15
 def qr_codes(url):
     """the QR code of url as rows of screen codes: light modules lit, two
     modules a character each way, a 2-module quiet zone (19 x 19 characters
-    for a store link)"""
+    for a long store link, 15 x 15 for a short one). The smallest code, with
+    as much error correction as fits in it. A link all in capitals (if its
+    site takes it that way) packs smaller: the QR alphanumeric mode."""
     try:
         import segno
     except ImportError:
         raise SystemExit('c26: a BUY page needs the segno module (pip install segno)')
-    m = segno.make(url, error='l', boost_error=False, micro=False).matrix
+    m = segno.make(url, error='l', boost_error=True, micro=False).matrix
     bq = 2
     n = len(m) + 2 * bq + 1
     light = [[0 if x == 0 or y == 0 else 1 for x in range(n)] for y in range(n)]
@@ -136,7 +138,7 @@ def buy_page(fields):
     right += [(WHITE, t) for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')).upper(), width)]
     right += [(LGREY, t) for t in wrap(fields.get('BUYWHAT', '').upper(), width)]
     right += [(None, None), (LGREY, 'SCAN THE CODE OR'), (LGREY, 'GO TO:')]
-    right += [(CYAN, t) for t in wrap(re.sub(r'^https?://', '', url).upper(), width, '/', '-')]
+    right += [(CYAN, t) for t in wrap(re.sub(r'^https?://', '', url, flags=re.I).upper(), width, '/', '-')]
     if len(right) > 19:
         raise SystemExit(f'c26: BUY page text runs {len(right)} rows (19 at most): shorten BUYNAME / BUYWHAT')
     out = bytearray([0xFD])
