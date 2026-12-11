@@ -78,6 +78,7 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | TV | COLOR or BW | default TV switch |
 | LICENSE | free, with permission, ... | dialog, About |
 | SCREENSHOT | frame numbers | the converter captures these (played by the game folder's shots.json when it has one: runs of frames, SWCHA, SWCHB, INPT4, INPT5, as test/bowlbot.py makes) |
+| PICTUREFILE | .fpi files in the game folder | screenshots taken on the C64U (F7) as game pictures too, after the SCREENSHOT frames |
 | PICTURES | (the converter adds it) | how many game pictures: F5 SHOTS |
 | BUY | the store page's link (a short one makes a smaller QR code; all capitals smaller still, if the site takes it) | a game still for sale: HOW TO page 1 is BUY NOW with a QR code to it |
 | BUYFOR | what it plays on | BUY page, under BUY NOW |

@@ -104,8 +104,16 @@ vi_r    rts
 
 ; vkeys: the keyboard (interrupts off for the moment it takes: the input
 ; interrupt scans it too): A = 1 for CRSR right / down or +, $ff for
-; CRSR left / up (SHIFT) or -, else 0
-vkeys   sei
+; CRSR left / up (SHIFT) or -, else 0. Only just after the input
+; interrupt (the picture's end): the CIA is slow on the turbo, and a slow
+; access when a line's interrupt comes shifts the line (test 29), so while
+; lines are drawn only RAM is read: inpt4, which the input sets each frame
+vkeys   lda #$55
+        sta inpt4
+-       lda inpt4
+        cmp #$55
+        beq -
+        sei
         lda #$fe                 ; row 0: CRSR right (bit 2), down (bit 7)
         sta $dc00
         lda $dc01

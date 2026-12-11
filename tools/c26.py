@@ -224,6 +224,18 @@ def capture(rom, frames, top, hz, region, seed=7, inputs=None, coll_top=None):
     return pics
 
 
+def fpi_picture(path):
+    """a screenshot the loader wrote (.fpi: 384 x 256, the picture at row 32,
+    column 32, each pixel twice) -> a game picture (160 x 192, row by row,
+    left pixel in the high nibble)"""
+    b = open(path, 'rb').read()
+    if b[:4] != b'FPIC' or len(b) != 16 + 49152:
+        raise SystemExit(f'c26: {path}: not a C64U 2600 screenshot (.fpi)')
+    px = b[16:]
+    return bytes((px[(32 + r) * 192 + 16 + 2 * x] & 0xF0) | (px[(32 + r) * 192 + 17 + 2 * x] >> 4)
+                 for r in range(192) for x in range(80))
+
+
 def sec_pictures(pics, seed):
     blobs = [scramble(lz.pack(p), seed) for p in pics]
     if len(blobs) > 32 or any(len(b) > 0x1100 for b in blobs):
@@ -280,6 +292,8 @@ def pack(rom, bdir, gdir, out, loader='0.1', seed=0x2600):
     shots = os.path.join(gdir, 'shots.json')
     pics = capture(rom, frames, top, hz, region, inputs=shots if os.path.exists(shots) else None,
                    coll_top=top if flags & F_COLL else None) if frames else []
+    for name in fields.get('PICTUREFILE', '').split():   # screenshots (.fpi) as game pictures too
+        pics.append(fpi_picture(os.path.join(gdir, name)))
     if pics:                                     # (the loader's F5 SHOTS: how many)
         meta += kv([('PICTURES', len(pics))])
 
