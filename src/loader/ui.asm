@@ -1255,7 +1255,8 @@ gpok    lda #0
         ldx #22
         lda #LBLUE
         jsr sbar
-gploop  jsr getkey
+gploop  jsr picinfo              ; pictures to show? (else F5 greyed out)
+gpkeys  jsr getkey
         cmp #K_F1
         beq gpplay
         cmp #K_RET
@@ -1263,6 +1264,13 @@ gploop  jsr getkey
         cmp #K_F3
         bne +
         jmp howto
++       cmp #K_F5
+        bne +
+        lda npics
+        beq gpkeys
+        lda gpbad
+        bne gpkeys
+        jmp picview
 +       cmp #K_F7
         bne +
         jmp cfgpage
@@ -1270,12 +1278,71 @@ gploop  jsr getkey
         beq gpback
         cmp #K_F8
         beq gpback
-        jmp gploop
+        jmp gpkeys
 gpplay  lda gpbad
-        bne gploop
+        bne gpkeys
         jmp rungame
 gpback  jmp mainpage
 gpbad   !byte 0
+
+; picinfo: npics = the game's own pictures (PICTURES= in M) + its
+; screenshots in screenshots/; none: F5 SHOTS greyed out
+picinfo lda #0
+        sta npics
+        lda #<k_pics
+        ldy #>k_pics
+        jsr field
+        bcs +
+        ldy #0                   ; (screen-code digits)
+-       lda fbuf,y
+        cmp #$30
+        bcc +
+        cmp #$3a
+        bcs +
+        and #$0f
+        pha
+        lda npics
+        asl
+        sta tt
+        asl
+        asl
+        adc tt
+        sta npics
+        pla
+        clc
+        adc npics
+        sta npics
+        iny
+        bne -
++       jsr shotscan
+        lda npics
+        clc
+        adc nshot
+        sta npics
+        bne pi_end
+        ldx #23                  ; F5 SHOTS greyed out
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #22
+        lda #$86                 ; reversed F5
+        ldx #DGREY
+        jsr sbput
+        iny
+        lda #$b5
+        jsr sbput
+        ldy #25
+-       lda #DGREY
+        tax
+        lda (dp),y
+        jsr sbput
+        iny
+        cpy #30
+        bne -
+pi_end  rts
+npics   !byte 0
+k_pics  !text "PICTURES="
 
 ; ------------------------------------------------------------------ HOW TO
 ; howto: page 1 the in-game keys (the loader's), then the game's own pages

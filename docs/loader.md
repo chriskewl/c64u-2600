@@ -77,7 +77,8 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | DIFFICULTY | B B | default left/right difficulty switches |
 | TV | COLOR or BW | default TV switch |
 | LICENSE | free, with permission, ... | dialog, About |
-| SCREENSHOT | frame numbers | the converter captures these |
+| SCREENSHOT | frame numbers | the converter captures these (played by the game folder's shots.json when it has one: runs of frames, SWCHA, SWCHB, INPT4, INPT5, as test/bowlbot.py makes) |
+| PICTURES | (the converter adds it) | how many game pictures: F5 SHOTS |
 | BUY | the store page's link (a short one makes a smaller QR code; all capitals smaller still, if the site takes it) | a game still for sale: HOW TO page 1 is BUY NOW with a QR code to it |
 | BUYFOR | what it plays on | BUY page, under BUY NOW |
 | BUYNAME | what it's sold as | BUY page (default: TITLE) |
@@ -152,9 +153,15 @@ format of Run Stop Restored's C64U remake of the Commodore 64 Christmas Album
 - **The game picture:** 320 x 192 C64 pixels (each 2600 pixel is two wide),
   placed where it appears on the screen, with the border color around it.
 
-Saving: the game pauses for a moment, the picture is built in the REU and
-written to `screenshots/` with DOS_CMD_SAVE_REU, a status line says SAVED and the
-file name, and the game goes on.
+Saving (v0.1): F7 copies the picture on screen to the REU (a slot of 80
+columns x 192 at $200000 + n x $8000, up to 16 a game; REU LDRFLAG + 6
+counts them) and the status line says SCREENSHOT n; the game goes on at
+once. The game has no room for file code, so the loader writes the files
+when the game is left (← or F8): SAVING SCREENSHOTS in its status bar, one
+.fpi each, the picture at row 32 and column 32 of the frame, black around
+it. A shot taken while the C64U is switched off before going back is lost.
+The engine's part (ovl.asm) is an overlay: kept in the REU from start-up,
+brought in over the renderer's buffers ($0400-$07ff) only while it works.
 
 File names: the game's file name, then the screenshot's number (no
 padding: 1, 2, ... 10, 11), then .FPI, with at most 16 characters before
@@ -279,6 +286,18 @@ with the keyboard, so the F-key scan must not run while it's read.
 Games where players take turns on one joystick work as they are.
 
 ## Screenshots viewer (F5 on the game page)
+
+v0.1: the engine shows the pictures, the way it shows a game: the loader
+builds the game as to play, puts the pictures in the REU (slots of 80
+columns x 192 from $100000, up to 32: the game's own GAME PICTUREs, then
+its screenshots from screenshots/) and starts it with the count (REU
+LDRFLAG + 5) so the overlay (ovl.asm) shows them instead of running the
+game. Its one line of text, under the picture: GAME PICTURE n OF m /
+SCREENSHOT n OF m. Joystick right, fire or F3: next; left or F1: back a
+picture; ← or F8: back to the game page. Deleting and the full design
+below wait for a later version.
+
+The plan:
 
 A still picture can be shown pixel by pixel on the C64U: Run Stop Restored's
 Christmas demo does it (its .fpi pictures have single-pixel detail, and its

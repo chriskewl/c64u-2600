@@ -58,7 +58,13 @@ warm    jsr setup
         lda $dc01
         cmp #$ff
         bne -
-        jmp mainpage
+        jsr savshots             ; its F7 screenshots -> screenshots/
+        lda wasview              ; the viewer: back to the game page
+        beq +
+        lda #0
+        sta wasview
+        jmp gamepage
++       jmp mainpage
 
 start   sei                      ; (no KERNAL interrupt with the KERNAL out)
         lda #$35                 ; the engine images -> REU ENGBANK (their
@@ -132,7 +138,8 @@ start2  lda UCMD                 ; command interface there?
 +       jsr findgames
         bcc +
         jmp nofolder
-+       jsr readheads
++       jsr getpaths             ; this folder and screenshots/
+        jsr readheads
         jsr idxread              ; the saved configs
         lda #0
         sta cur
@@ -1013,15 +1020,25 @@ asc2scr cmp #'@'
 +       rts
 
         !source "ui.asm"
+        !source "shots.asm"
 
 ; ------------------------------------------------------------------ running a game
-rungame lda cur
+rungame lda #0                   ; (no pictures to view: play)
+        sta flagc26+5
+        sta flagc26+6
+        sta flagc26+7
+        sta wasview
+        lda cur
         jsr gameptr
         jsr readhdr              ; its header again (the section table)
         bcc +
         jmp lderr
 +       jsr titlecard            ; big name, who made it, LOADING
-        jsr loadfile             ; the whole file to REU $f80000
+        jsr bldgame
+        jmp launch
+
+; bldgame: the game at tp, built in the REU ($e00801-) as it will run
+bldgame jsr loadfile             ; the whole file to REU $f80000
         bcc +
         jmp lderr
 +       lda #'G'                 ; where the game section is
@@ -1043,8 +1060,7 @@ rungame lda cur
 +       jsr basechunks
         lda #FILBANK
         sta fbank
-        jsr gamechunks
-        jmp launch
+        jmp gamechunks
 
 lderr   lda #<t_lderr
         ldy #>t_lderr
@@ -1433,10 +1449,12 @@ launch  lda #$ff                 ; (the instructions' buffer is gone)
         jmp $0200
 LDRREU  = $d80800                ; (as in main.asm)
 LDRFLAG = $d80000
-keepregs !byte <flagc26, >flagc26, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 5, 0
+keepregs !byte <flagc26, >flagc26, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 8, 0
         !byte <$0800, >$0800, <LDRREU, >LDRREU, ^LDRREU, <($d000 - $0800), >($d000 - $0800)
-flagc26 !text "C26"             ; then the game's config: SWCHB, port swap
-        !byte $0b, 0
+flagc26 !text "C26"             ; then the game's config: SWCHB, port swap;
+        !byte $0b, 0             ; then pictures to view (F5 SHOTS: no game),
+        !byte 0, 0, 0            ; screenshots taken (the game counts), the
+                                 ; game's own pictures among those to view
 stub    lda #<$0801
         sta $df02
         lda #>$0801
@@ -1499,6 +1517,7 @@ GAMES   = WORK + $1800           ; game table: 64 x 64 bytes
 BUFA    = GAMES + $1000          ; packed chunk (the converter keeps each under 4K)
 BUFB    = BUFA + $1100           ; unpacked chunk, 4K
 IBUF    = BUFB + $800            ; HOW TO pages (unpacked I section, 2K)
+        !if BUFB + $3e00 > $d000 { !error "picture buffers (shots.asm) past $d000" }
         !if BUFB + $1000 > $d000 { !error "buffers past $d000" }
 
 ; buffers

@@ -16,7 +16,9 @@ THE LOADER
   F6                         about
   F2                         read the disk again
   F8                         quit
-On a game's page: F1 or RETURN plays, F3 shows how to play, <- goes back.
+On a game's page: F1 or RETURN plays, F3 shows how to play, F5 shows the
+game's pictures and your screenshots (joystick right / fire next, left back,
+<- back), F7 sets it up (TV, difficulties, joysticks), <- goes back.
 
 IN A GAME
   Joystick 2                 player 1 (joystick 1: player 2)
@@ -24,6 +26,8 @@ IN A GAME
   F3                         game select (the 2600's switch)
   F5                         keyboard on/off: player 1 W A S D + SPACE,
                              player 2 O K L ; + RIGHT SHIFT
+  F7                         screenshot (up to 16 a game: saved to the
+                             screenshots folder when you go back)
   F8 or <-                   back to the loader
 
 THE GAME

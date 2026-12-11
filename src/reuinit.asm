@@ -4,7 +4,16 @@
 ; by Chris Kewl
 
 ; reuinit (start-up, I/O on): check for the REU, store the window banks
-reuinit ldx #127                 ; resident banks' stub area -> ITAIL
+reuinit ldx #6                   ; the overlay (viewer, screenshots) -> REU
+-       lda ovregs,x
+        sta $df02,x
+        dex
+        bpl -
+        lda #0
+        sta $df0a
+        lda #$90
+        sta $df01
+        ldx #127                 ; resident banks' stub area -> ITAIL
 -       lda TAILTMP,x
         sta ITAIL,x
         dex
@@ -158,3 +167,4 @@ noreu   ldx #15
 t_nreu1 !scr "this game needs the reu", 0
 t_nreu2 !scr "turn on ram expansion unit", 0
 t_nreu3 !scr "in the c64u menu (f2)", 0
+ovregs  !byte <OVIMG, >OVIMG, <OVREU, >OVREU, ^OVREU, <(ovend - OVRUN), >(ovend - OVRUN)

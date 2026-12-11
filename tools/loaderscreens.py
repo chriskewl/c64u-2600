@@ -57,8 +57,9 @@ def emit(f, name, s, sprites=None):
 
 
 def keys_page():
-    """HOW TO page 1 for this version: F7 saves no screenshots yet"""
-    return [x for x in C.KEYS_PAGE if not (isinstance(x, tuple) and x[0] == 'F7')]
+    """the HOW TO keys page (F7 saves a screenshot: the loader writes it to
+    screenshots/ when the game is left)"""
+    return list(C.KEYS_PAGE)
 
 
 def main():
@@ -110,7 +111,7 @@ def main():
         clear(s, r, 12, 21)
         clear(s, r, 33, 38)
     C.fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'SHOTS'), ('F7', 'CONFIG')],
-            [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')], off=('F5', '*'))
+            [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')], off=('*',))
     total += emit(f, 'sc_game', s)
 
     # a game's CONFIG: its title bar, the settings and the status for the loader

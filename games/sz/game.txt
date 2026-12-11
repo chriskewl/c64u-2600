@@ -22,7 +22,8 @@ CONTROLS: JOYSTICK
 DIFFICULTY: B B
 TV: COLOR
 LICENSE: Shared with permission
-SCREENSHOT: 100 300
+; the game pictures (F5 SHOTS), frames of the game played by shots.json
+SCREENSHOT: 50 70 90 600 760 810
 ; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;
 ; in capitals, which it takes, for a smaller QR code)
 BUY: HTTPS://S.CHRISKEWL.COM/8EE1

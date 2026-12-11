@@ -378,7 +378,8 @@ dumpr   ldx #5                   ; the F7 screen's pointers ($f7-$fc) are
         rts
 zpsv    !fill 6, 0
 
-; f7key: F7 is down. With C=: the diagnostics; with a SHIFT (F8): back.
+; f7key: F7 is down. With C=: the diagnostics; with a SHIFT (F8): back;
+; alone: a screenshot (msgchk takes it, once a press).
 f7key   lda #$7f                 ; C= (row 7 bit 5)
         sta $dc00
         lda $dc01
@@ -398,6 +399,11 @@ f7key   lda #$7f                 ; C= (row 7 bit 5)
         ora p1mask
         and #$10
         beq quit
+        lda f7dn                 ; (down a moment ago: the same press)
+        bne +
+        inc shotreq
++       lda #4
+        sta f7dn
         rts
 
 ; quit: back to the loader when it started the game (it waits in the REU,
@@ -458,7 +464,9 @@ qrti    rti
 qstubend
 qregs   !byte <$0800, >$0800, <LDRREU, >LDRREU, ^LDRREU, <($d000 - $0800), >($d000 - $0800)
 fromldr !byte 0, 0, 0, 0, 0      ; "C26": the loader started this game; then
-                                 ; its CONFIG: SWCHB (TV, difficulties), ports swapped
+                                 ; its CONFIG: SWCHB (TV, difficulties), ports swapped;
+        !byte 0, 0, 0            ; then pictures to view (F5 SHOTS: no game), screenshots
+                                 ; taken, the game's own pictures among them
 
 ; ldrflag (start-up): REU LDRFLAG -> fromldr, then clear it there (no REU:
 ; nothing happens, fromldr stays 0)
@@ -486,7 +494,7 @@ lfdma   ldy #0
         lda lft,x
         sta $df01
         rts
-lft     !byte <fromldr, >fromldr, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 5, 0, $91
+lft     !byte <fromldr, >fromldr, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 8, 0, $91
         !byte <lfzero, >lfzero, <LDRFLAG, >LDRFLAG, ^LDRFLAG, 5, 0, $90
 lfzero  !byte 0, 0, 0, 0, 0
 dkey    lda #$fe                 ; Z set while F7 is down
@@ -512,18 +520,22 @@ dscr    ldx #0                   ; (single-bank games too: the picture now
 dsv     !fill 4, 0
 
 
+; f7dma: X = which transfer in f7t (C64 address, REU address, length,
+; command: $90 C64 -> REU, $91 back, now). 0: the overlay (ovl.asm) in
+; (ovcall); single-bank games, 8: start-up, the overlay -> REU.
 !ifdef BANKED {
 ; f7in / f7out: bank-switched games keep the F7 screen's code (diag.asm) in
 ; the REU; it comes in over the screen-bank area (OVL) while it shows, the
-; screen bank waiting in the REU meanwhile. f7dma X = 24 (start-up): the
-; F7 code -> REU.
-f7in    ldx #0                   ; screen-bank area -> REU
+; screen bank waiting in the REU meanwhile. X = 32 (start-up): the F7 code
+; -> REU.
+f7in    ldx #8                   ; screen-bank area -> REU
         jsr f7dma
-        ldx #8                   ; F7 code -> screen-bank area
+        ldx #16                  ; F7 code -> screen-bank area
         jmp f7dma
-f7out   ldx #16                  ; screen-bank area back from the REU
+f7out   ldx #24                  ; screen-bank area back from the REU
+}
 f7dma   ldy #0
--       lda f7t,x                ; C64 address, REU address, length
+-       lda f7t,x
         sta $df02,y
         inx
         iny
@@ -531,13 +543,17 @@ f7dma   ldy #0
         bne -
         lda #0
         sta $df0a
-        lda f7t,x                ; command: $90 C64 -> REU, $91 back, now
+        lda f7t,x
         sta $df01
         rts
-f7t     !byte <OVL, >OVL, <OVLREU, >OVLREU, ^OVLREU, <(OVLEND - OVL), >(OVLEND - OVL), $90
+f7t     !byte <OVRUN, >OVRUN, <OVREU, >OVREU, ^OVREU, <(ovend - OVRUN), >(ovend - OVRUN), $91
+!ifdef BANKED {
+        !byte <OVL, >OVL, <OVLREU, >OVLREU, ^OVLREU, <(OVLEND - OVL), >(OVLEND - OVL), $90
         !byte <f7img, >f7img, <F7REU, >F7REU, ^F7REU, <(f7end - f7img), >(f7end - f7img), $91
         !byte <OVL, >OVL, <OVLREU, >OVLREU, ^OVLREU, <(OVLEND - OVL), >(OVLEND - OVL), $91
         !byte <f7img, >f7img, <F7REU, >F7REU, ^F7REU, <(f7end - f7img), >(f7end - f7img), $90
+} else {
+        !byte <OVIMG, >OVIMG, <OVREU, >OVREU, ^OVREU, <(ovend - OVRUN), >(ovend - OVRUN), $90
 }
 
         !source "clock.asm"      ; rebase (render.asm's nextline)

@@ -45,6 +45,8 @@ DRAW    = $e000          ; built at start; runs with the KERNAL switched out
 WAITK   = $2f00          ; per line: which check saw the raster change (phase)
 }
 NIB     = $2000
+OVREU   = $074000        ; the overlay (ovl.asm: viewer, screenshots), from start-up
+OVRUN   = $0400          ; where it runs (the renderer's buffers, saved)
 !ifdef BANKED {                  ; 32K F4 game: start-up copies in the file
 TABTMP  = $8000          ; renderer tables
 REUTMP  = $8800          ; start-up code, packed banks (REU, $d000), stubs
@@ -412,8 +414,11 @@ start   sei
         lda #$35                 ; RAM under BASIC and KERNAL, I/O on
         sta $01
 !ifdef BANKED {
-        ldx #24                  ; F7 code -> REU (the screen bank's area
+        ldx #32                  ; F7 code -> REU (the screen bank's area
         jsr f7dma                ; is free for the game from here on)
+} else {
+        ldx #8                   ; the overlay (viewer, screenshots) -> REU
+        jsr f7dma                ; (bank-switched games: reuinit)
 }
         jsr ldrflag              ; started by the loader?
 
@@ -497,7 +502,7 @@ skipturbo
         lda turbo
         beq +
         cli
-        jmp game_reset
+        jmp gm_go                ; (status.asm: the game, or the viewer)
 +       lda #<brkcatch           ; VICE test: catch a crash
         sta $fffe
         lda #>brkcatch
@@ -833,6 +838,12 @@ codeend
         !source "reuinit.asm"    ; start-up only: runs from here (below
                                  ; BASIC's ROM), then the picture overwrites it
         !if * > $a000 { !error "start-up code under BASIC" }
+OVIMG                            ; the overlay: -> REU at start-up
+        !pseudopc OVRUN {
+        !source "ovl.asm"
+ovend
+        }
+        !if ovend > $0800 { !error "overlay too big" }
 TAILTMP !binary "tail.bin"       ; -> ITAIL
 RESIOLZ !binary "resio.lz"       ; resident banks for $d000, packed
 REULZ   !binary "reu.lz"         ; window banks, packed
@@ -841,6 +852,13 @@ tmpend
 } else {
         * = ROMTMP
         !binary "game.rom"
+        * = TABTMP + $800
+OVIMG                            ; the overlay: -> REU at start-up
+        !pseudopc OVRUN {
+        !source "ovl.asm"
+ovend
+        }
+        !if ovend > $0800 { !error "overlay too big" }
 }
         * = TABTMP
         !pseudopc $e800 {

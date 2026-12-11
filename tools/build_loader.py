@@ -14,7 +14,7 @@ import engine  # noqa: E402
 ROOT = os.path.join(HERE, '..')
 B = os.path.join(ROOT, 'build', 'loader')
 os.makedirs(B, exist_ok=True)
-for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'screens.asm'):
+for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'shots.asm', 'screens.asm'):
     shutil.copy(os.path.join(ROOT, 'src', 'loader', f), B)
 for v in (0, 1):
     base = engine.load_base(v)

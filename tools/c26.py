@@ -195,16 +195,23 @@ def sec_instructions(instr, fields=None):
     return bytes(out)
 
 
-def capture(rom, frames, top, hz, region, seed=7):
-    """2600 frames from the reference model, as C64 color numbers 160 x 192"""
+def capture(rom, frames, top, hz, region, seed=7, inputs=None, coll_top=None):
+    """2600 frames from the reference model, as C64 color numbers 160 x 192;
+    the joysticks played by inputs (a JSON file of runs: frames, SWCHA, SWCHB,
+    INPT4, INPT5) when there is one, else by the random test script"""
     import ref2600
     import tia
     import palette
     import scripts
     lpf = 312 if hz == 50 else 262
     nf = max(frames) + 2
+    script = scripts.make(seed)
+    if inputs:
+        import json
+        plan = [r[1:] for r in json.load(open(inputs))['runs'] for _ in range(r[0])]
+        script = lambda f: tuple(plan[min(f, len(plan) - 1)])  # noqa: E731
     log = ref2600.run(open(rom, 'rb').read(), 10 ** 9, 76 * lpf * (nf + 2),
-                      script=scripts.make(seed), lpf=lpf)
+                      script=script, lpf=lpf, coll_top=coll_top)
     fr = tia.render(log)
     pal = palette.c64_table(region)
     pics = []
@@ -219,6 +226,8 @@ def capture(rom, frames, top, hz, region, seed=7):
 
 def sec_pictures(pics, seed):
     blobs = [scramble(lz.pack(p), seed) for p in pics]
+    if len(blobs) > 32 or any(len(b) > 0x1100 for b in blobs):
+        raise SystemExit('c26: at most 32 pictures, each packing to 4352 bytes at most')
     head = 1 + 3 * len(blobs)
     out = bytearray([len(blobs)])
     off = head
@@ -268,7 +277,11 @@ def pack(rom, bdir, gdir, out, loader='0.1', seed=0x2600):
 
     frames = [int(x) for x in re.findall(r'\d+', fields.get('SCREENSHOT', ''))] \
         if not fields.get('SCREENSHOT', 'TODO').upper().startswith('TODO') else []
-    pics = capture(rom, frames, top, hz, region) if frames else []
+    shots = os.path.join(gdir, 'shots.json')
+    pics = capture(rom, frames, top, hz, region, inputs=shots if os.path.exists(shots) else None,
+                   coll_top=top if flags & F_COLL else None) if frames else []
+    if pics:                                     # (the loader's F5 SHOTS: how many)
+        meta += kv([('PICTURES', len(pics))])
 
     import engine
     prg = open(os.path.join(bdir, 'game.prg'), 'rb').read()

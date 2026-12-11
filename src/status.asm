@@ -18,8 +18,18 @@ MSGNTSC = 198
 MSGTIME = 120                    ; frames shown (about 2 s)
 mp      = $7e                    ; zero-page pointer (renderer's spare bytes)
 
-; msgchk: notice setting changes, show their message, count it down
-msgchk  lda msgfirst             ; first call: remember, show nothing
+; msgchk: a screenshot asked for (F7); notice setting changes, show their
+; message, count it down
+msgchk  lda f7dn                 ; F7's press: over once it's been up a while
+        beq +
+        dec f7dn
++       lda shotreq
+        beq +
+        lda #0
+        sta shotreq
+        lda #1                   ; the picture -> the REU (ovl.asm)
+        jmp ovcall
++       lda msgfirst             ; first call: remember, show nothing
         bne +
         inc msgfirst
         jsr msgsave
@@ -247,6 +257,29 @@ getch   lda $ffff,y              ; character Y of the message (Z set at the end)
 ; two pixels (left bit, right bit) -> picture byte (left pixel in the low
 ; nibble), yellow (7) on black
 mpix    !byte $00, $70, $07, $77
+
+; ovcall: A = what the overlay (ovl.asm) does; it comes in over the
+; renderer's buffers ($0400-$07ff), which wait in the REU meanwhile
+ovcall  pha
+        lda #$90
+        jsr dscr
+        ldx #0
+        jsr f7dma
+        pla
+        jsr OVRUN
+        lda #$91
+        jmp dscr
+; gm_go (start-up done): the game; F5 SHOTS in the loader: its pictures
+gm_go   lda fromldr
+        cmp #"C"
+        bne +
+        lda fromldr+5
+        beq +
+        lda #0
+        jmp ovcall
++       jmp game_reset
+shotreq !byte 0                  ; F7 pressed (f7key)
+f7dn    !byte 0                  ; F7 down lately (a press counts once)
 
 nlines  !byte LINES
 msgrow  !byte MSGPAL
