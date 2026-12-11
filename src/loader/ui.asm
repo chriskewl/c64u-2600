@@ -541,8 +541,9 @@ mloop   jsr getkey
         clc
         adc #1
         cmp ngames
-        bcs mmove
-        sta cur
+        bcc mdown
+        jmp mmove
+mdown   sta cur
         sec
         sbc top
         cmp mpage
@@ -591,6 +592,9 @@ mtop    lda #0
 +       cmp #K_F8
         bne +
         jmp quit
++       cmp #K_F7                ; CONFIG: the chosen game's
+        bne +
+        jmp mcfg
 +       jmp mloop
 mmove   jsr drawlist
         jmp mloop
@@ -1273,6 +1277,8 @@ gpkeys  jsr getkey
         jmp picview
 +       cmp #K_F7
         bne +
+        lda #0
+        sta cfgfrom
         jmp cfgpage
 +       cmp #K_BACK
         beq gpback
@@ -1976,7 +1982,17 @@ cfail2  jmp cfail
         beq +
         cmp #K_F8
         bne cfkey
++       lda cfgfrom              ; back where it came from
+        beq +
+        jmp mainpage
 +       jmp gamepage
+cfgfrom !byte 0                  ; 1: CONFIG from the list (F7 there)
+mcfg    lda ngames               ; (v0.1: no settings for the whole loader
+        bne +                    ; yet, so F7 on the list is the game's)
+        jmp mloop
++       lda #1
+        sta cfgfrom
+        jmp cfgpage
 cfchg   ldx cur                  ; the setting picked: to its other value
         lda csel
         bne +
