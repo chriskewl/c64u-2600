@@ -24,8 +24,8 @@ TV: COLOR
 LICENSE: Shared with permission
 ; the game pictures (F5 SHOTS), frames of the game played by shots.json
 SCREENSHOT: 50 70 90 600 760 810
-; and screenshots taken on the C64U (F7), after those: a perfect 255
-PICTUREFILE: perfect255.fpi
+; and screenshots taken on the C64U (F7), after those: Chris's 255
+PICTUREFILE: score255.fpi
 ; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;
 ; in capitals, which it takes, for a smaller QR code)
 BUY: HTTPS://S.CHRISKEWL.COM/8EE1
