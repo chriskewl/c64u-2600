@@ -939,3 +939,6 @@ nmidump pha
 tabend
         }
         !if tabend > $f000 { !error "renderer tables too big" }
+!ifdef BANKED {
+        !if resend > TVV { !error "resident helpers run into the renderer's scratch at $e620" }
+}

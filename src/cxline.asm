@@ -12,18 +12,6 @@
 ; only the players drawn: every collision the renderer detects is a player
 ; pixel against the playfield, the ball or a missile (pxcol). The fingerprint
 ; and the line's collisions aren't stored: they belong to the drawn picture.
-; CXMIX: render.asm's MIXA (this file can come before it: same mix)
-!macro CXMIX {
-        eor h0
-        tay
-        lda PEAR,y
-        sta h0
-        adc h1
-        sta h1
-        eor h2
-        sta h2
-}
-
 cxline  lda #0
         sta cxl
         lda fline                ; drow = fline - TOPLINE
@@ -52,35 +40,7 @@ cx_appj jmp cx_app
         beq cx_fp
         inx
         bne -
-cx_fp   clc                      ; fingerprint (as finalize's pass 1)
-        lda zh0
-        sta h0
-        lda zh1
-        sta h1
-        lda zh2
-        sta h2
-        lda #0
-        sta kk2
-        sta hmf
-        ldx #0
--       cpx evn
-        beq +
-        lda EVX,x
-        +CXMIX
-        ldy EVR,x
-        lda touch,y
-        ora kk2
-        sta kk2
-        cpy #HMOVE_
-        bne ++
-        inc hmf
-++      tya
-        +CXMIX
-        lda EVV,x
-        +CXMIX
-        inx
-        jmp -
-+       jsr objmix
+cx_fp   jsr p1scan               ; the fingerprint (as finalize's pass 1)
         ldy drow
         lda h0
         cmp HS0,y

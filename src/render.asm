@@ -191,36 +191,7 @@ finalize
 fz_repj jmp fz_rep
 +       sta drow
         inc vis
-        ; pass 1: fingerprint = state at line start + the line's writes
-        clc
-        lda zh0
-        sta h0
-        lda zh1
-        sta h1
-        lda zh2
-        sta h2
-        lda #0
-        sta kk2                  ; objects touched by this line's writes
-        sta hmf                  ; HMOVE in this line
-        ldx #0
--       cpx evn
-        beq +
-        lda EVX,x
-        +MIXA
-        ldy EVR,x
-        lda touch,y
-        ora kk2
-        sta kk2
-        cpy #HMOVE_
-        bne ++
-        inc hmf
-++      tya
-        +MIXA
-        lda EVV,x
-        +MIXA
-        inx
-        jmp -
-+       jsr objmix
+        jsr p1scan               ; pass 1: the fingerprint
         lda #0
         sta chg
         ldy drow
@@ -326,6 +297,123 @@ fz_lat  lda cxl
         inc fline+1
 +       rts
 
+; p1scan: a visible line's fingerprint (h): the state at its start, its
+; writes, and the objects that can show on it (objmix). cxline uses it too.
+; The carry chain is part of the fingerprint.
+p1scan  clc
+        lda zh0
+        sta h0
+        lda zh1
+        sta h1
+        lda zh2
+        sta h2
+        lda #0
+        sta kk2                  ; objects a write in the line makes show
+        sta hmf                  ; HMOVE in this line
+        ldx #5                   ; the graphics latches, to follow the writes
+-       lda gn0,x                ; (gn0 gn1 go0 go1 enn eno)
+        sta tgl,x
+        dex
+        bpl -
+        lda RREG+VDELP0_
+        sta tvd
+        lda RREG+VDELP1_
+        sta tvd+1
+        lda RREG+VDELBL_
+        sta tvd+2
+        ldx #0
+p1_ev   cpx evn
+        beq p1_end
+        lda EVX,x
+        +MIXA
+        ldy EVR,x
+        lda touch,y
+        beq +
+        jsr vtrack
++       cpy #HMOVE_
+        bne +
+        inc hmf
++       tya
+        +MIXA
+        lda EVV,x
+        +MIXA
+        inx
+        jmp p1_ev
+p1_end  jmp objmix
+
+; vtrack: a write (register Y, value EVV,x; touch value in A) that can make
+; an object show: follow the latches; kk2 gets the objects shown by it.
+; Keeps X and Y.
+vtrack  bpl vt_k
+        and #$1f                 ; ENAM0/1: shown if the value enables it
+        sta vtb
+        lda EVV,x
+        and #2
+        beq vt_x
+        lda vtb
+        bne vt_or
+vt_k    cmp #$40
+        bcc vt_l
+        and #$1f                 ; RESMP0/1: the missile may show
+vt_or   ora kk2
+        sta kk2
+vt_x    rts
+vt_l    cmp #4
+        bcs vt_vd
+        cmp #2
+        beq vt_g1
+        bcs vt_bl
+        lda EVV,x
+        sta tgl                  ; 1: GRP0 (P0 new; P1 old <- P1 new)
+        lda tgl+1
+        sta tgl+3
+        jmp vt_sh
+vt_g1   lda EVV,x
+        sta tgl+1                ; 2: GRP1 (P1 new; P0 old <- P0 new;
+        lda tgl                  ; ball old <- ball new)
+        sta tgl+2
+        lda tgl+4
+        sta tgl+5
+        jmp vt_sh
+vt_bl   lda EVV,x
+        sta tgl+4                ; 3: ENABL
+        jmp vt_sh
+vt_vd   sbc #4                   ; 4-6: VDELP0, VDELP1, VDELBL (carry set)
+        sty vtb
+        tay
+        lda EVV,x
+        sta tvd,y
+        ldy vtb
+vt_sh   lda tvd                  ; which objects show now
+        lsr
+        lda tgl
+        bcc +
+        lda tgl+2
++       beq +
+        lda #$01
+        ora kk2
+        sta kk2
++       lda tvd+1
+        lsr
+        lda tgl+1
+        bcc +
+        lda tgl+3
++       beq +
+        lda #$02
+        ora kk2
+        sta kk2
++       lda tvd+2
+        lsr
+        lda tgl+4
+        bcc +
+        lda tgl+5
++       and #2
+        beq +
+        lda #$10
+        ora kk2
+        sta kk2
++       rts
+
 ; objmix: fingerprint the objects that can show on this line: P0, P1
 ; (graphic at line start nonzero, or a write in the line that can change
 ; that), missiles and ball (enabled, or written): their position, the
@@ -401,45 +489,19 @@ mixa    +MIXA
 omg     !byte 0
 
 objbit  !byte $01, $02, $04, $08
-; which objects a register write can bring into view (bit 0 P0 .. bit 4
-; ball): graphics, enables, vertical delays, missile locks. (Moves, sizes
-; and colors don't: an object that isn't shown stays unseen.)
+; touch: the writes that can make an object show (vtrack): 1 GRP0, 2 GRP1,
+; 3 ENABL, 4-6 VDELP0/VDELP1/VDELBL, $80 + object bit: enable (ENAM0/1,
+; when the value enables), $40 + object bit: missile lock (RESMP0/1).
+; Moves, sizes and colors don't: an object that isn't shown stays unseen.
 touch   !byte 0,0,0,0, 0,0, 0,0,0,0, 0, 0,0, 0,0,0
-        !byte 0,0,0,0,0, 0,0,0,0,0,0, $13,$13, $04,$08,$10
-        !byte 0,0,0,0,0, $01,$02,$10, $0c,$0c, 0, 0, 0
+        !byte 0,0,0,0,0, 0,0,0,0,0,0, 1, 2, $84, $88, 3
+        !byte 0,0,0,0,0, 4, 5, 6, $44, $48, 0, 0, 0
         !fill 19, 0
 
 
 
 
-; statehash: restart the fingerprint from the whole TIA state
-statehash
-        lda #0
-        sta h0
-        sta h1
-        sta h2
-        ldx #0
--       lda RREG,x
-        jsr mixa
-        inx
-        cpx #46
-        bne -
-        ldx #0
--       lda posp0,x              ; posp0 .. eno (11 bytes)
-        jsr mixa
-        inx
-        cpx #11
-        bne -
-        rts
-
 ; ------------------------------------------------------------------
-; setiv: internal variable X (0..10 = posp0..eno) := A, keeping the hash
-; setiv: set an internal object variable (positions, graphics latches).
-; These aren't part of the state hash (zon is 0 for them; objmix covers
-; them), so this is a plain store.
-setiv   sta posp0,x
-        rts
-
 ; zupd: hash variable zidx changed from zold to A (A, X, Y kept? no: X kept)
 zupd    stx zx
         pha
@@ -505,26 +567,26 @@ ap_stj  jmp ap_st
 ap_g0
         lda rv
         ldx #gn0-posp0
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         lda gn1
         ldx #go1-posp0
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         jmp ap_st
 ap_g1
         lda rv
         ldx #gn1-posp0
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         lda gn0
         ldx #go0-posp0
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         lda enn
         ldx #eno-posp0
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         jmp ap_st
 ap_en
         lda rv
         ldx #enn-posp0
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         jmp ap_st
 ap_res
         lda rxb                  ; x = rxb - 68
@@ -545,7 +607,7 @@ ap_res
         sbc #RESP0_
         tax
         pla
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
         jmp ap_st
 ap_hm
         ldx #0
@@ -573,7 +635,7 @@ ap_hm
         cmp #160
         bcc ++
         sbc #160
-++      jsr setiv
+++      sta posp0,x
         inx
         cpx #5
         bne -
@@ -616,7 +678,7 @@ ap_rmp  lda rv                   ; lock missile to the player's middle
         sbc #RESMP0_-(posm0-posp0)
         tax
         pla
-        jsr setiv
+        sta posp0,x              ; (an object's position or latch)
 ap_st   ldx rr_
         lda rv
         cmp RREG,x
@@ -1500,7 +1562,16 @@ pxrun   sta pxs
 +       cmp pxw
         rts
 ; CXLN: each line's collisions when it was last drawn (unchanged lines reuse them)
+!ifdef BANKED {                  ; (after the resident helpers, before WAITK)
+CXLN    = $e640
+TVV     = $e620
+} else {
 CXLN    !fill 192, 0
+TVV     !fill 10, 0
+}
+tgl     = TVV                    ; vtrack: graphics latches (6),
+tvd     = TVV + 6                ; vertical delays (3),
+vtb     = TVV + 9                ; scratch
 }
 
 ; column addresses in the picture
