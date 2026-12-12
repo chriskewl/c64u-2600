@@ -21,7 +21,8 @@ THE LOADER
   F8                         quit
 On a game's page: F1 or RETURN plays, F3 shows how to play, F5 shows the
 game's pictures and your screenshots (next: joystick right, fire, CRSR
-right/down, +, F3; back: joystick left, CRSR left/up, -, F1; <- leaves), F7 sets it up (TV, difficulties, joysticks), <- goes back.
+right/down, +, F3; back: joystick left, CRSR left/up, -, F1; <- leaves),
+F7 sets it up (TV, difficulties, joysticks), <- goes back.
 
 IN A GAME
   Joystick 2                 player 1 (joystick 1: player 2)
