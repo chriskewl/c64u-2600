@@ -326,46 +326,58 @@ fz_lat  lda cxl
         inc fline+1
 +       rts
 
-; objmix: fingerprint the objects that can show on this line:
-; position and graphic of P0, P1 (graphic at line start nonzero, or written
-; in the line), missiles and ball (enabled at line start, or written)
-objmix  lda hmf                  ; (kk2 and hmf come from pass 1)
-        beq +++                  ; HMOVE in this line: motion registers count
-        ldx #HMP0_
--       lda RREG,x
-        +MIXA
-        inx
-        cpx #HMBL_+1
-        bne -
-+++     ldx #0                   ; players
--       lda RREG+VDELP0_,x
+; objmix: fingerprint the objects that can show on this line: P0, P1
+; (graphic at line start nonzero, or a write in the line that can change
+; that), missiles and ball (enabled, or written): their position, the
+; graphic shown (both latches if a write may switch them), and with an
+; HMOVE in the line their motion register. Objects that can't show don't
+; count: their position or motion changing doesn't change the line.
+objmix  ldx #0                   ; players
+om_p    lda RREG+VDELP0_,x
         lsr
         lda gn0,x
         bcc +
         lda go0,x
-+       bne +
++       sta omg                  ; the graphic shown
+        bne +
         lda kk2
         and objbit,x
-        beq ++
+        beq om_pn
 +       lda posp0,x
         +MIXA
-        lda gn0,x
+        lda kk2
+        and objbit,x
+        beq +
+        lda gn0,x                ; written: both latches
         +MIXA
         lda go0,x
         +MIXA
-++      inx
+        jmp ++
++       lda omg
+        +MIXA
+++      lda hmf
+        beq om_pn
+        lda RREG+HMP0_,x
+        +MIXA
+om_pn   inx
         cpx #2
-        bne -
+        bcs +
+        jmp om_p
++
         ldx #0                   ; missiles
 -       lda RREG+ENAM0_,x
         and #2
         bne +
         lda kk2
         and objbit+2,x
-        beq ++
+        beq om_mn
 +       lda posm0,x
         +MIXA
-++      inx
+        lda hmf
+        beq om_mn
+        lda RREG+HMM0_,x
+        +MIXA
+om_mn   inx
         cpx #2
         bne -
         lda enn                  ; ball
@@ -375,19 +387,26 @@ objmix  lda hmf                  ; (kk2 and hmf come from pass 1)
         lda kk2
         and #$10
         beq ++
-+       lda posb
-        +MIXA
++       lda posb                 ; (the ball is rare: mixa, smaller)
+        jsr mixa
         lda enn
-        +MIXA
+        jsr mixa
         lda eno
-        +MIXA
+        jsr mixa
+        lda hmf
+        beq ++
+        lda RREG+HMBL_
+mixa    +MIXA
 ++      rts
+omg     !byte 0
 
 objbit  !byte $01, $02, $04, $08
-; which objects a register write can bring into view (bit 0 P0 .. bit 4 ball)
-touch   !byte 0,0,0,0, $05,$0a, 0,0,0,0, $10, 0,0, 0,0,0
-        !byte $01,$02,$04,$08,$10, 0,0,0,0,0,0, $13,$13, $04,$08,$10
-        !byte $1f,$1f,$1f,$1f,$1f, $01,$02,$10, $0c,$0c, $1f, 0, 0
+; which objects a register write can bring into view (bit 0 P0 .. bit 4
+; ball): graphics, enables, vertical delays, missile locks. (Moves, sizes
+; and colors don't: an object that isn't shown stays unseen.)
+touch   !byte 0,0,0,0, 0,0, 0,0,0,0, 0, 0,0, 0,0,0
+        !byte 0,0,0,0,0, 0,0,0,0,0,0, $13,$13, $04,$08,$10
+        !byte 0,0,0,0,0, $01,$02,$10, $0c,$0c, 0, 0, 0
         !fill 19, 0
 
 
@@ -401,13 +420,13 @@ statehash
         sta h2
         ldx #0
 -       lda RREG,x
-        +MIXA
+        jsr mixa
         inx
         cpx #46
         bne -
         ldx #0
 -       lda posp0,x              ; posp0 .. eno (11 bytes)
-        +MIXA
+        jsr mixa
         inx
         cpx #11
         bne -
