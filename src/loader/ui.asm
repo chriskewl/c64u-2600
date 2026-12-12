@@ -2380,13 +2380,20 @@ irline  ldy #0                   ; a line: skip blanks and line ends
 irgame  lda ig
         cmp ngames
         bcc irg1
-        cmp #MI + 1              ; (no game: the loader's own line?)
-        bcs irnone
+        cmp #MI + 2              ; (no game: the loader's own line? MENU,
+        bcs irnone               ; or LOADER in files before v0.1)
+        cmp #MI + 1
+        beq ir_old
         lda #MI
         sta ig
         lda #<s_ldr
         sta tp
         lda #>s_ldr
+        sta tp+1
+        jmp irg2
+ir_old  lda #<s_ldro
+        sta tp
+        lda #>s_ldro
         sta tp+1
         jmp irg2
 irg1    jsr gameptr
@@ -2406,7 +2413,11 @@ irg2    ldy #0
 ++      lda (ip),y               ; all of the name: then a space
         cmp #32
         bne +
-        jmp irfound
+        lda ig
+        cmp #MI + 1
+        bne ++
+        dec ig                   ; (LOADER: the same line)
+++      jmp irfound
 +       inc ig
         jmp irgame
 irnone  ldy #0                   ; not here: keep the line
@@ -2611,7 +2622,7 @@ iwmi    lda #MI
         lda ig
         cmp #MI
         bne +
-        lda #<s_ldr              ; LOADER TITLECARD= RANDOM=
+        lda #<s_ldr              ; MENU TITLECARD= RANDOM=
         ldy #>s_ldr
         jsr iwstr
         lda #<i_cshow
@@ -2732,7 +2743,8 @@ iwsend  lda #<junk               ; send the command; carry set if not "00"
 n_idx   !text "GAMES.IDX", 0
 k_icard !text "TITLECARD="
 k_irand !text "RANDOM="
-s_ldr   !text "LOADER", 0
+s_ldr   !text "MENU", 0
+s_ldro  !text "LOADER", 0
 i_cshow !text " TITLECARD=SHOW", 0
 i_cskip !text " TITLECARD=SKIP", 0
 i_rpage !text " RANDOM=PAGE", 0

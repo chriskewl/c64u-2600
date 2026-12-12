@@ -375,9 +375,10 @@ v0.1 has the settings that already do something, on a game config's page
 IT / PLAY IT: what F3 on the list does), then what a game starts with
 until it has its own config: TV, LEFT and RIGHT DIFFICULTY, PLAYER 1 (PORT
 2 / PORT 1). A setting the game's own header gives (TV, DIFFICULTY in its
-game.txt) stays the game's. Saved as GAMES.IDX's LOADER line:
+game.txt) stays the game's. Saved as GAMES.IDX's MENU line (files from
+before v0.1 R0 call it LOADER; it's still read):
 
-    LOADER TITLECARD=SHOW RANDOM=PAGE TV=COLOR LEFT=B RIGHT=B PORTS=2+1
+    MENU TITLECARD=SHOW RANDOM=PAGE TV=COLOR LEFT=B RIGHT=B PORTS=2+1
 
 (TITLECARD=SKIP, RANDOM=START for the others.) The full design:
 

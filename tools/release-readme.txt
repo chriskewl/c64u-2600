@@ -8,7 +8,7 @@ to 3 folders deep). On the C64 Ultimate, open the folder in the file
 browser and run c64u-2600.prg. c64u-2600.cfg next to it turns on the REU
 (16 MB), the command interface and the turbo registers while it runs.
 
-THE LOADER
+THE MENU
   CRSR up/down, joystick 2   choose a game
   RETURN, F1, fire           the game's page
   F3                         a random game
@@ -32,7 +32,7 @@ IN A GAME
                              player 2 O K L ; + RIGHT SHIFT
   F7                         screenshot (up to 16 a game: saved to the
                              screenshots folder when you go back)
-  F8 or <-                   back to the loader
+  F8 or <-                   back to the menu
 
 THE GAME
 Strike Zone Xmas (2023) by Edward Smith and Kevin Mosley, shared with
