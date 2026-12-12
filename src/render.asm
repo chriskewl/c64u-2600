@@ -539,27 +539,21 @@ ap_vs
 ap_stj  jmp ap_st
 ap_g0
         lda rv
-        ldx #gn0-posp0
-        sta posp0,x              ; (an object's position or latch)
+        sta gn0
         lda gn1
-        ldx #go1-posp0
-        sta posp0,x              ; (an object's position or latch)
+        sta go1
         jmp ap_st
 ap_g1
         lda rv
-        ldx #gn1-posp0
-        sta posp0,x              ; (an object's position or latch)
+        sta gn1
         lda gn0
-        ldx #go0-posp0
-        sta posp0,x              ; (an object's position or latch)
+        sta go0
         lda enn
-        ldx #eno-posp0
-        sta posp0,x              ; (an object's position or latch)
+        sta eno
         jmp ap_st
 ap_en
         lda rv
-        ldx #enn-posp0
-        sta posp0,x              ; (an object's position or latch)
+        sta enn
         jmp ap_st
 ap_res
         lda rxb                  ; x = rxb - 68
