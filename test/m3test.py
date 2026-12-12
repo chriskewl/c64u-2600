@@ -55,6 +55,7 @@ if READLOG:
 mem = Flat()
 HOTLOG = os.environ.get('HOTLOG')       # file: interpreted instructions (bank, 2600 address, count)
 HOT = {}
+VSYNCIN = int(os.environ.get('VSYNCIN', '0'))   # 1000 + frame offset: inputs by the game's frames
 IDEC, IBANK, IPC = L.get("idec"), L.get("ibank"), L.get("ipc")
 img = open(os.environ.get('M3BIN', 'm3.bin'), 'rb').read()
 mem.ram[0x1000:0x1000 + len(img)] = img
@@ -95,6 +96,8 @@ while j < NF:
     if script:
         line = mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16
         f = ((line - LINE0) & 0xFFFFFF) // LPF if LINE0 else line // LPF
+        if VSYNCIN:                       # inputs change at the game's own frame starts (as Stella)
+            f = max(0, j + VSYNCIN - 1000)
         if f != lastf:
             lastf = f; v = script(f); mem.ram[0x24], mem.ram[0x25], mem.ram[0x26] = v[:3]
             if len(v) > 3: mem.ram[L['inpt5']] = v[3]        # right controller's fire

@@ -807,6 +807,7 @@ resend
         !source "diag.asm"
         !source "boot.asm"
         !source "bootmsg.asm"
+        !source "vtrack.asm"
 diagend
         !if diagend > WAITK { !error "diag code runs into WAITK (the per-line phase table)" }
 }
@@ -940,5 +941,5 @@ tabend
         }
         !if tabend > $f000 { !error "renderer tables too big" }
 !ifdef BANKED {
-        !if resend > TVV { !error "resident helpers run into the renderer's scratch at $e620" }
+        !if resend > CXLN { !error "resident helpers run into CXLN at $e640" }
 }

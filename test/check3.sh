@@ -12,7 +12,7 @@ W="$HERE/build/check-$NAME"
 mkdir -p "$W"
 B="$HERE/build/$NAME"
 cp "$B/bank0.rom" "$B/game.asm" "$B/banks.asm" "$B/natdef.asm" "$B/tail.bin" "$B/resmain.bin" "$B/resio.bin" "$B/reu.bin" "$B/reu.lz" "$W/"
-cp "$HERE/src/interp_tab.asm" "$HERE/src/macros.asm" "$HERE/src/native.asm" "$HERE/test/m3sim.asm" "$W/"
+cp "$HERE/src/interp_tab.asm" "$HERE/src/macros.asm" "$HERE/src/native.asm" "$HERE/src/vtrack.asm" "$HERE/src/vtsh.asm" "$HERE/test/m3sim.asm" "$W/"
 python3 - "$W/game.asm" <<'PYEOF'
 import sys
 p = sys.argv[1]; s = open(p).read()

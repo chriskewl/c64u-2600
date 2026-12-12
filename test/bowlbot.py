@@ -14,7 +14,7 @@ import ref2600, tia
 NP, NF, SEED, OUT = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 rom = open(os.environ.get('ROM', '/home/claude/sz/in/sz.bin'), 'rb').read()
 rng = random.Random(SEED)
-mem = ref2600.Mem(rom); mem.lpf = 262; mem.coll = tia.Collisions(44)
+mem = ref2600.Mem(rom); mem.lpf = int(os.environ.get('LPF', '262')); mem.coll = tia.Collisions(int(os.environ.get('TOPLINE', '44')))
 plan = []; rams = []
 st = {'phase': 'title', 't': 0, 'wait': 0, 'fireat': 0, 'aim': 0}
 def decide(f):
@@ -69,7 +69,7 @@ def script(f):
 mem.script = script
 cpu = ref2600.CPU(memory=mem); mem.cpu = cpu; cpu.cur_cycles = 0; cpu.reset()
 cpu.pc = rom[0xFFC] | rom[0xFFD] << 8; cpu.processorCycles = 0
-end = 76 * 262 * (NF + 1)
+end = 76 * mem.lpf * (NF + 1)
 while cpu.processorCycles < end:
     cpu.step()
     if mem.wsync:

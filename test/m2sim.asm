@@ -10,6 +10,7 @@ COLSTEP = 208
         * = $3000
         !source "../../src/runtime.asm"
         !source "../../src/render.asm"
+        !source "vtrack.asm"     ; (main.asm: at $2100)
         !source "../../src/clock.asm"
 !ifdef COLL {
         !source "../../src/cxline.asm"

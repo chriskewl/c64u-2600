@@ -47,6 +47,7 @@ pfb1    = $0785
 pfe     = $0786
 rskip   = $0787          ; $80: this 2600 frame's picture is skipped (set by frame_hook)
 trapc   = $0788          ; border color: 0, or 2 (red) after a runtime trap
+TVV     = $0790          ; 10 bytes: vtrack's latches (vtrack.asm)
 PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
 WREG    = $0740          ; 64 bytes: last value written to each TIA register
 
@@ -341,78 +342,10 @@ p1_ev   cpx evn
         jmp p1_ev
 p1_end  jmp objmix
 
-; vtrack: a write (register Y, value EVV,x; touch value in A) that can make
-; an object show: follow the latches; kk2 gets the objects shown by it.
-; Keeps X and Y.
-vtrack  bpl vt_k
-        and #$1f                 ; ENAM0/1: shown if the value enables it
-        sta vtb
-        lda EVV,x
-        and #2
-        beq vt_x
-        lda vtb
-        bne vt_or
-vt_k    cmp #$40
-        bcc vt_l
-        and #$1f                 ; RESMP0/1: the missile may show
-vt_or   ora kk2
-        sta kk2
-vt_x    rts
-vt_l    cmp #4
-        bcs vt_vd
-        cmp #2
-        beq vt_g1
-        bcs vt_bl
-        lda EVV,x
-        sta tgl                  ; 1: GRP0 (P0 new; P1 old <- P1 new)
-        lda tgl+1
-        sta tgl+3
-        jmp vt_sh
-vt_g1   lda EVV,x
-        sta tgl+1                ; 2: GRP1 (P1 new; P0 old <- P0 new;
-        lda tgl                  ; ball old <- ball new)
-        sta tgl+2
-        lda tgl+4
-        sta tgl+5
-        jmp vt_sh
-vt_bl   lda EVV,x
-        sta tgl+4                ; 3: ENABL
-        jmp vt_sh
-vt_vd   sbc #4                   ; 4-6: VDELP0, VDELP1, VDELBL (carry set)
-        sty vtb
-        tay
-        lda EVV,x
-        sta tvd,y
-        ldy vtb
-vt_sh   lda tvd                  ; which objects show now
-        lsr
-        lda tgl
-        bcc +
-        lda tgl+2
-+       beq +
-        lda #$01
-        ora kk2
-        sta kk2
-+       lda tvd+1
-        lsr
-        lda tgl+1
-        bcc +
-        lda tgl+3
-+       beq +
-        lda #$02
-        ora kk2
-        sta kk2
-+       lda tvd+2
-        lsr
-        lda tgl+4
-        bcc +
-        lda tgl+5
-+       and #2
-        beq +
-        lda #$10
-        ora kk2
-        sta kk2
-+       rts
+!ifdef BANKED {
+        !source "vtrack.asm"     ; (single-bank games: at $2100, room there)
+}
+        !source "vtsh.asm"
 
 ; objmix: fingerprint the objects that can show on this line: P0, P1
 ; (graphic at line start nonzero, or a write in the line that can change
@@ -1564,15 +1497,13 @@ pxrun   sta pxs
 ; CXLN: each line's collisions when it was last drawn (unchanged lines reuse them)
 !ifdef BANKED {                  ; (after the resident helpers, before WAITK)
 CXLN    = $e640
-TVV     = $e620
 } else {
 CXLN    !fill 192, 0
-TVV     !fill 10, 0
+}
 }
 tgl     = TVV                    ; vtrack: graphics latches (6),
 tvd     = TVV + 6                ; vertical delays (3),
 vtb     = TVV + 9                ; scratch
-}
 
 ; column addresses in the picture
 imglo
