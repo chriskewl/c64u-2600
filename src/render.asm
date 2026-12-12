@@ -47,7 +47,7 @@ pfb1    = $0785
 pfe     = $0786
 rskip   = $0787          ; $80: this 2600 frame's picture is skipped (set by frame_hook)
 trapc   = $0788          ; border color: 0, or 2 (red) after a runtime trap
-TVV     = $0790          ; 11 bytes: vtrack's latches (vtrack.asm)
+TVV     = $0790          ; 5 bytes: vtrack's (vtrack.asm)
 PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
 WREG    = $0740          ; 64 bytes: last value written to each TIA register
 
@@ -301,29 +301,6 @@ fz_lat  lda cxl
 ; p1scan: a visible line's fingerprint (h): the state at its start, its
 ; writes, and the objects that can show on it (objmix). cxline uses it too.
 ; The carry chain is part of the fingerprint.
-; vtinit: vtrack's copy of the latches at the line's start
-vtinit
-        inc tgi
-        lda gn0                  ; (gn0 gn1 go0 go1 enn eno)
-        sta tgl
-        lda gn0+1
-        sta tgl+1
-        lda go0
-        sta tgl+2
-        lda go0+1
-        sta tgl+3
-        lda enn
-        sta tgl+4
-        lda eno
-        sta tgl+5
-        lda RREG+VDELP0_
-        sta tvd
-        lda RREG+VDELP1_
-        sta tvd+1
-        lda RREG+VDELBL_
-        sta tvd+2
-        rts
-
 p1scan  clc
         lda zh0
         sta h0
@@ -334,7 +311,10 @@ p1scan  clc
         lda #0
         sta kk2                  ; objects a write in the line makes show
         sta hmf                  ; HMOVE in this line
-        sta tgi                  ; (vtrack copies the latches when it's needed)
+        sta tor                  ; graphics values written (vtrack)
+        sta tor+1
+        sta tor+2
+        sta tw
         ldx #0
 p1_ev   cpx evn
         beq p1_end
@@ -349,12 +329,63 @@ p1_ev   cpx evn
         +MIXA
         inx
         jmp p1_ev
-p1_end  jmp objmix
+; which objects the writes can make show: a player with its vertical delay
+; off shows a nonzero GRP value; with it on, its delayed latch is copied
+; from the new one by the other player's GRP write (the ball: ENABL, GRP1)
+p1_end  lda tw
+        beq p1_om                ; no graphics writes
+        lda RREG+VDELP0_
+        lsr
+        bcs +
+        lda tor
+        bne p1_p0
+        beq p1_q1
++       lda tw
+        and #2
+        beq p1_q1
+        lda gn0
+        ora tor
+        beq p1_q1
+p1_p0   lda #$01
+        ora kk2
+        sta kk2
+p1_q1   lda RREG+VDELP1_
+        lsr
+        bcs +
+        lda tor+1
+        bne p1_p1
+        beq p1_qb
++       lda tw
+        and #1
+        beq p1_qb
+        lda gn0+1
+        ora tor+1
+        beq p1_qb
+p1_p1   lda #$02
+        ora kk2
+        sta kk2
+p1_qb   lda RREG+VDELBL_
+        lsr
+        bcs +
+        lda tor+2
+        and #2
+        bne p1_pb
+        beq p1_om
++       lda tw
+        and #2
+        beq p1_om
+        lda enn
+        ora tor+2
+        and #2
+        beq p1_om
+p1_pb   lda #$10
+        ora kk2
+        sta kk2
+p1_om   jmp objmix
 
 !ifdef BANKED {
         !source "vtrack.asm"     ; (single-bank games: at $2100, room there)
 }
-        !source "vtsh.asm"
 
 ; objmix: fingerprint the objects that can show on this line: P0, P1
 ; (graphic at line start nonzero, or a write in the line that can change
@@ -1510,10 +1541,9 @@ CXLN    = $e640
 CXLN    !fill 192, 0
 }
 }
-tgl     = TVV                    ; vtrack: graphics latches (6),
-tvd     = TVV + 6                ; vertical delays (3),
-vtb     = TVV + 9                ; scratch
-tgi     = TVV + 10               ; latches copied in this line
+tor     = TVV                    ; vtrack: GRP0, GRP1, ENABL values ORed (3),
+tw      = TVV + 3                ; which of them written (bits 0-2),
+vtb     = TVV + 4                ; scratch
 
 ; column addresses in the picture
 imglo

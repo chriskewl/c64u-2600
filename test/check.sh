@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 W="$HERE/build/check-$NAME"
 mkdir -p "$W"
 cp "$ROM" "$W/rom.bin"
-cp "$HERE/test/m2sim.asm" "$HERE/src/macros.asm" "$HERE/src/vtrack.asm" "$HERE/src/vtsh.asm" "$W/"
+cp "$HERE/test/m2sim.asm" "$HERE/src/macros.asm" "$HERE/src/vtrack.asm" "$W/"
 EXTRA=""
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && EXTRA="$EXTRA --extra $GAMEDIR/extra.txt"
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"
