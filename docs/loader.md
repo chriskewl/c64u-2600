@@ -72,7 +72,7 @@ Made by the converter from a ROM and its `games/NAME` folder:
 | RELEASED | 2001 | list, dialog |
 | GENRE | Puzzle | dialog |
 | PLAYERS | 1, 1-2 | dialog |
-| REGION | PAL, PAL60, NTSC | list tag; the engine's pacing |
+| REGION | PAL, PAL50, PAL60, NTSC | list tag; the engine's pacing |
 | CONTROLS | JOYSTICK or KEYBOARD | default for Configure Game |
 | DIFFICULTY | B B | default left/right difficulty switches |
 | TV | COLOR or BW | default TV switch |

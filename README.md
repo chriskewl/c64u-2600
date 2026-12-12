@@ -7,12 +7,12 @@ turbo CPU.
 
 by Chris Kewl - <https://chriskewl.com>
 
-> Status: in development. Two games run at full speed on a PAL C64U:
-> Qb (4K) and Strike Zone Xmas (32K, bank-switched, 59.9 of 60 frames a
-> second), with picture, sound, collisions, joystick or keyboard and
-> on-screen status messages. How they were built: [docs/qb.md](docs/qb.md),
-> [docs/strikezone.md](docs/strikezone.md). The disk loader menu and the
-> desktop converter are still to come.
+> Status: v0.1 Holiday Preview. The loader runs .c26 games from the SD card,
+> with game pages, pictures, screenshots and config. Strike Zone Xmas (32K,
+> bank-switched, PAL50) runs at the full 50 game frames a second on a PAL
+> C64U; Qb (4K) at full speed too. How they were built:
+> [docs/qb.md](docs/qb.md), [docs/strikezone.md](docs/strikezone.md). The
+> desktop converter is still to come.
 
 ## How it works
 
