@@ -36,7 +36,7 @@ def run(until, maxc, every=1):
     return False
 
 
-def tap(key, c=600_000):
+def tap(key, c=8_000_000):
     mem.keys.add(key); run(lambda: False, c); mem.keys.discard(key); run(lambda: False, c)
 
 

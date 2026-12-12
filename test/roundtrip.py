@@ -21,7 +21,7 @@ def run(until, maxc):
         if until(): return True
         c64sim.step_irq(mem, cpu); cpu.step()
     return False
-def tap(key, c=600_000):
+def tap(key, c=8_000_000):
     mem.keys.add(key); run(lambda: False, c); mem.keys.discard(key); run(lambda: False, c)
 def at_menu(): return cpu.pc == 0x080D + 0 and False
 want = bytes(engine.image(open(os.path.join(bdir, 'game.prg'), 'rb').read())[0x0801:0xD000])

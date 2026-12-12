@@ -105,7 +105,17 @@ setup   pla                      ; (return address: the stack is reset)
         sta $d418
         lda #$ff
         sta $d019
-        lda #<nmirti             ; RESTORE: nothing
+        lda ltset                ; the turbo: the speed it was set to, kept
+        bne +                    ; (once: back from a game it's ours)
+        inc ltset
+        lda $d031
+        sta lturbo
++       lda lturbo
+        cmp #$ff                 ; ($ff: no turbo registers)
+        beq +
+        lda #$0f                 ; full speed while the loader runs (reading
+        sta $d031                ; and writing pictures, packing, the lists)
++       lda #<nmirti             ; RESTORE: nothing
         sta $fffa
         lda #>nmirti
         sta $fffb
@@ -128,6 +138,16 @@ setup   pla                      ; (return address: the stack is reset)
         lda #1
         jmp print
 nmirti  rti
+ltset   !byte 0
+lturbo  !byte $ff                ; the speed before the loader ($d031)
+
+; slowdown: the speed back to what it was (before a game or a reset)
+slowdown
+        lda lturbo
+        cmp #$ff
+        beq +
+        sta $d031
++       rts
 
 start2  lda UCMD                 ; command interface there?
         and #$7f
@@ -1442,6 +1462,7 @@ launch  lda #$ff                 ; (the instructions' buffer is gone)
         sta $df0a
         lda #$90
         sta $df01
+        jsr slowdown             ; (the game sets its own speed)
         ldx #stubend - stub - 1
 -       lda stub,x
         sta $0200,x
@@ -1522,7 +1543,7 @@ GAMES   = WORK + $1800           ; game table: 64 x 64 bytes
 BUFA    = GAMES + $1000          ; packed chunk (the converter keeps each under 4K)
 BUFB    = BUFA + $1100           ; unpacked chunk, 4K
 IBUF    = BUFB + $800            ; HOW TO pages (unpacked I section, 2K)
-        !if BUFB + $3e00 > $d000 { !error "picture buffers (shots.asm) past $d000" }
+        !if BUFB + $4300 > $d000 { !error "picture buffers (shots.asm) past $d000" }
         !if BUFB + $1000 > $d000 { !error "buffers past $d000" }
 
 ; buffers

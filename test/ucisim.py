@@ -131,7 +131,10 @@ class UCIMem(c64sim.C64Mem):
                     if not arg[0] & 0x0c:
                         return self.answer([], '62,FILE NOT FOUND')
                     p = p0
-                if p is None or (os.path.exists(p) and not arg[0] & 0x08) or (not os.path.exists(p) and not arg[0] & 0x0c):
+                # (as FatFs on the Ultimate: $04 create-new fails on a file that's
+                # there, even with $08 create-always)
+                if p is None or (os.path.exists(p) and (arg[0] & 0x04 or not arg[0] & 0x08)) or \
+                        (not os.path.exists(p) and not arg[0] & 0x0c):
                     return self.answer([], '63,FILE EXISTS' if p and os.path.exists(p) else '62,FILE NOT FOUND')
                 self.wfile = open(p, 'wb')
                 self.file = b''

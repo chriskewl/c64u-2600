@@ -9,7 +9,8 @@ MAXSHOT  = 16
 MAXPIC   = 32                    ; slots the viewer shows
 PICBUF   = BUFB                  ; a picture: 80 columns x 192 (15360 bytes),
 ROWBUF   = PICBUF + $3c00        ; over the chunk buffer and IBUF (ilgame
-CTMP     = ROWBUF + $100         ; is cleared); one .fpi row; one column
+CTMP     = ROWBUF + $600         ; is cleared); 8 .fpi rows (a read); one
+                                 ; column or row
 FPIY     = 32                    ; the picture's first row in an .fpi (of 256)
 
 ; ------------------------------------------------------------------ paths
@@ -536,10 +537,37 @@ fpiread lda #$02                 ; OPEN_FILE, read
         jsr fread
         lda #0
         sta prow
-fr_row  lda #192
-        ldx #<ROWBUF
-        jsr fread
-        lda prow
+fr_blk  lda #$04                 ; READ_DATA: 8 rows at a time (fewer
+        jsr cmd2                 ; commands: each one waits for the C64U)
+        lda #<$600
+        jsr addch
+        lda #>$600
+        jsr addch
+        lda #<ROWBUF
+        sta dp
+        lda #>ROWBUF
+        sta dp+1
+        lda #0
+        sta cnt
+        sta cnt+1
+        jsr udo
+        lda #<ROWBUF
+        sta fsrc
+        lda #>ROWBUF
+        sta fsrc+1
+fr_row  ldy #191                 ; this row -> CTMP
+-       lda (fsrc),y
+        sta CTMP,y
+        dey
+        cpy #$ff
+        bne -
+        lda fsrc
+        clc
+        adc #192
+        sta fsrc
+        bcc +
+        inc fsrc+1
++       lda prow
         sec
         sbc #FPIY
         bcc +
@@ -547,11 +575,16 @@ fr_row  lda #192
         bcs +
         jsr cvrow
 +       inc prow
+        beq +
+        lda prow
+        and #7
         bne fr_row
-        jsr fclose
+        jmp fr_blk
++       jsr fclose
         clc
         rts
 prow    !byte 0
+fsrc    = zs                     ; (a pointer: lzdec's, free here)
 
 ; fread: A bytes of the open file -> X:page (junk's or ROWBUF's page)
 fread   pha
@@ -577,7 +610,7 @@ fread   pha
         sta cnt+1
         jmp udo
 
-; cvrow: ROWBUF (an .fpi row: 2 C64 pixels a 2600 pixel, the picture from
+; cvrow: CTMP (an .fpi row: 2 C64 pixels a 2600 pixel, the picture from
 ; byte 16) -> picture row A of PICBUF
 cvrow   clc
         adc #<PICBUF
@@ -586,13 +619,13 @@ cvrow   clc
         adc #0
         sta zd+1
         ldx #16
--       lda ROWBUF,x             ; left pixel: the first of its two
+-       lda CTMP,x             ; left pixel: the first of its two
         lsr
         lsr
         lsr
         lsr
         sta tt
-        lda ROWBUF+1,x           ; right pixel (high nibble)
+        lda CTMP+1,x           ; right pixel (high nibble)
         and #$f0
         ora tt
         ldy #0

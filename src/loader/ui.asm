@@ -218,10 +218,11 @@ getkey  jsr scankey
 -       jsr scankey
         beq -
         sta gk1
-        ldx #0                   ; a little debounce, then look again (SHIFT
-        ldy #0                   ; may have come a moment after the key)
---      dey
-        bne --
+        ldx #5                   ; a little debounce, then look again (SHIFT
+--      lda $d011                ; may have come a moment after the key):
+        bpl --                   ; 5 frames, whatever the speed
+-       lda $d011
+        bmi -
         dex
         bne --
         jsr scankey
@@ -1803,6 +1804,7 @@ qkey    jsr getkey
         bne qkey
         lda qsel
         beq qno
+        jsr slowdown
         sei                      ; YES: back to BASIC (a reset)
         lda #$37
         sta $01
@@ -2568,9 +2570,9 @@ kpn     !word 0
 ; idxwrite: GAMES.IDX again: a line for each saved game, then the kept
 ; lines; carry set if it couldn't be written
 idxwrite
-        lda #$02                 ; OPEN_FILE: write, create, overwrite
-        jsr cmd2
-        lda #$0e
+        lda #$02                 ; OPEN_FILE: write, create always (overwrite;
+        jsr cmd2                 ; not $0e: its create-new ($04) fails when
+        lda #$0a                 ; the file is there, as FatFs, test 29)
         jsr addch
         lda #<n_idx
         sta sp
