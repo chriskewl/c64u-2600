@@ -20,8 +20,8 @@ THE LOADER
   F2                         read the disk again
   F8                         quit
 On a game's page: F1 or RETURN plays, F3 shows how to play, F5 shows the
-game's pictures and your screenshots (joystick right / fire next, left back,
-<- back), F7 sets it up (TV, difficulties, joysticks), <- goes back.
+game's pictures and your screenshots (next: joystick right, fire, CRSR
+right/down, +, F3; back: joystick left, CRSR left/up, -, F1; <- leaves), F7 sets it up (TV, difficulties, joysticks), <- goes back.
 
 IN A GAME
   Joystick 2                 player 1 (joystick 1: player 2)
@@ -35,7 +35,8 @@ IN A GAME
 
 THE GAME
 Strike Zone Xmas (2023) by Edward Smith and Kevin Mosley, shared with
-their permission. The original:
+their permission, in a PAL50 version for PAL C64 Ultimates (the Xmas game
+with the timing of Strike Zone Bowling's PAL50 version). The original:
 https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
 
 Happy holidays!
