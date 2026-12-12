@@ -8,7 +8,7 @@
 ; a space starting a new line;
 ; BUYWHAT: what comes with it).
 
-TITLE: Strike Zone Xmas 50
+TITLE: Strike Zone Xmas
 VERSION: Xmas (December 2023)
 AUTHOR: Edward Smith, Kevin Mosley
 ; Xmas edition made by Kevin Mosley; posted by Edward Smith (easmith) on AtariAge:
@@ -17,13 +17,13 @@ PUBLISHER: Homebrew (AtariAge)
 RELEASED: 2023-12-08
 GENRE: Sports
 PLAYERS: 1-2
-REGION: PAL50
+REGION: PAL60
 CONTROLS: JOYSTICK
 DIFFICULTY: B B
 TV: COLOR
 LICENSE: Shared with permission
 ; the game pictures (F5 SHOTS), frames of the game played by shots.json
-SCREENSHOT: 50 70 90 550 600 700
+SCREENSHOT: 50 70 90 600 760 810
 ; and screenshots taken on the C64U (F7), after those: Chris's 255
 PICTUREFILE: score255.fpi
 ; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;

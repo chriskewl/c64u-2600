@@ -1,21 +1,38 @@
 # How Strike Zone Xmas was built (reference)
 
-Strike Zone Xmas (PAL60) is the first bank-switched game on the C64U 2600
-Loader, and the first at full speed on a PAL C64U: **59.9 of 60 game frames a
-second during play, 48.7 pictures a second (of 50 possible), title and music
-at full tempo**. That's test build 4 (commit `a2d5543`), December 2026.
+The released Strike Zone Xmas is **PAL50** (`games/sz`): the Xmas PAL60
+ROM with the regular Strike Zone PAL50 ROM's timing, made with the authors'
+permission by `games/sz/mkrom.py`. On a PAL C64U it runs at the full 50
+game frames a second (test 34/35). The PAL60 version was the first
+bank-switched game on the loader (59.9 of 60 frames during play at test
+build 4, commit `a2d5543`, before the late slowdown fixes); it's archived in
+`games/archive/sz-pal60`. The regular Strike Zone Bowling PAL50 is
+`games/sz50`.
 
-The ROM is not in this repository.
+The ROMs are not in this repository.
 
-## The ROM
+## The ROMs
 
 | Version | Size | MD5 | SHA-1 |
 |---|---|---|---|
-| Strike Zone Xmas PAL60 | 32K, F4 | `da4699a3940bb980cf5b195a49880a69` | `0234d346560885d1722a652a3b294488539340d1` |
+| Strike Zone Xmas PAL60 (archived) | 32K, F4 | `da4699a3940bb980cf5b195a49880a69` | `0234d346560885d1722a652a3b294488539340d1` |
+| Strike Zone Bowling PAL50 | 32K, F4 | `6b54c271824519bb210020d1fda404e5` | `5ca6537e7234e73c976ad68dd8a4c57437544a57` |
+| Strike Zone Xmas PAL50 (made from the two) | 32K, F4 | `b764e6e2aa6b2825ed4552fe249a7fcb` | `22b74d5fba7137f49cae94ca4d0098a0a6a1db7f` |
 
 PAL60 means PAL colors with 60 Hz timing: 262 lines a frame, picture on lines
-44-234. A PAL50 version (312 lines) would run at 50 game frames a second.
-We asked the authors whether one exists.
+44-234. PAL50: 312 lines, picture on lines 69-260.
+
+Making the Xmas PAL50:
+
+    python3 games/sz/mkrom.py Strike_Zone_Xmas_PAL60.bin StrikeZone_PAL50.bin Strike_Zone_Xmas_PAL50.bin
+
+The two ROMs' main banks (0 and 2) have the same code, differing only in
+constants: from the PAL50 come the frame timers (vertical blank and
+overscan) and the counts in frames (e.g. 120 frames is 100); the colors stay
+Xmas. The Xmas-only screen animations and sound effects count frames too
+(timers $95 and $ce): their thresholds are scaled by 5/6 as the regular
+PAL50 does its own. Checked: 312 lines every frame, full 1- and 2-player
+games run to the end and our engine matches Stella on them.
 
 ## The game's structure
 
@@ -53,7 +70,7 @@ game starts.
 
 ## Build
 
-    ./build.sh Strike_Zone_Xmas_PAL60.bin sz games/sz
+    ./build.sh Strike_Zone_Xmas_PAL50.bin sz games/sz
 
 `games/sz` holds:
 - `options` (`--topline 44 --region pal --hz 60`);
@@ -77,7 +94,7 @@ settings.
 
 ## Checks
 
-    test/check3.sh Strike_Zone_Xmas_PAL60.bin sz games/sz 700 7
+    test/check3.sh Strike_Zone_Xmas_PAL50.bin sz games/sz 700 7
 
 This runs the whole game (bank 0 + interpreter + converted screen banks + REU)
 and compares every picture with the 2600 reference model, collisions
