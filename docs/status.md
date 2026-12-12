@@ -1,0 +1,107 @@
+# C64U 2600 - where things stand (picking this up again)
+
+Written 2026-12-12, the day v0.1 R0 went out to testers. Read this first
+when coming back to the project after a break.
+
+## Released
+
+**v0.1 R0 - Holiday Preview**, 2026-12-12:
+<https://github.com/chriskewl/c64u-2600/releases/tag/v0.1R0> (the repo was
+called c64u-2600-loader before; GitHub redirects the old address).
+
+| | |
+|---|---|
+| Tag | `v0.1R0`, commit `9be3ea1` |
+| Zip | `c64u-2600-v0.1R0.zip`, 69,836 bytes, MD5 `2087a149c7193c40e016a32975c8174a` |
+| In it | `c64u-2600/`: `c64u-2600.prg`, `c64u-2600.cfg`, `README.txt`, `games/STRIKEZONEXMAS.C26`, `screenshots/README.txt` |
+| Game | Strike Zone Xmas, **PAL50** (made from two ROMs, see below); credits Edward Smith, Kevin Mosley, 2023, shared with permission |
+
+Made with `tools/release.sh 0.1R0 out/games/STRIKEZONEXMAS.C26`. The same
+.C26 is in the repo at `games/sz/STRIKEZONEXMAS.C26`.
+
+Next: testers' reports, then R1 or the final v0.1 (tag `v0.1`).
+
+## Names
+
+- The product is **C64U 2600** (always C64U: it needs a C64 Ultimate).
+- What the public sees calls the game list "the menu". Inside (code, tools,
+  docs) it's still the loader: `src/loader/`, `tools/build_loader.py`,
+  `docs/loader.md`.
+- GAMES.IDX: the menu's own settings line is `MENU ...`; `LOADER ...`
+  (files saved before R0) is still read.
+- Release candidates: tags `v0.1R0`, `v0.1R1`, ... (R, not RC), titles
+  "C64U 2600 v0.1 R0".
+
+## The ROMs (not in the repo)
+
+| File | MD5 | |
+|---|---|---|
+| Strike Zone Xmas PAL60 | `da4699a3940bb980cf5b195a49880a69` | the original Xmas edition |
+| Strike Zone Bowling PAL50 | `6b54c271824519bb210020d1fda404e5` | regular game, from the authors |
+| Strike Zone Xmas PAL50 | `b764e6e2aa6b2825ed4552fe249a7fcb` | made: `python3 games/sz/mkrom.py XMAS_PAL60.bin SZ_PAL50.bin OUT.bin` |
+| Qb | | Chris's private test copy: never distributed, never in a zip |
+
+Game folders: `games/sz` (Xmas PAL50, the released one), `games/sz50`
+(regular Strike Zone Bowling PAL50: version and release date still TODO,
+its last three pictures need better frames), `games/qb`, `games/qbpal`
+(private), `games/archive/sz-pal60` (the old PAL60 Xmas: archived, not
+built or referenced).
+
+## Building
+
+    ./build.sh SZ_XMAS_PAL50.bin sz games/sz          # -> out/sz.prg (standalone, testing only) + out/games/STRIKEZONEXMAS.C26
+    ./build.sh QB.bin qb games/qb                     # single-bank engine
+    python3 tools/engine.py save build/qb 0           # when the engine changed: the menu's engine images
+    python3 tools/engine.py save build/sz 1           #   (then rebuild the games: their .C26 hold what differs)
+    python3 tools/build_loader.py                     # -> out/c64u-2600/c64u-2600.prg
+    tools/release.sh 0.1R1 out/games/STRIKEZONEXMAS.C26
+
+Standalone .prg files are only for our testing; the public uses the menu.
+Every folder in a zip gets a .txt file (FTP programs skip empty folders).
+
+## Checking a change
+
+    test/szcheck.sh SZ_XMAS_PAL50.bin sz games/sz full   # pixel check, cycles a frame, 2 full games vs Stella, 1,600 frames pixel for pixel
+    test/check.sh QB.bin qb games/qb 400 7               # Qb pixel check
+    python3 test/loadertest.py SDDIR 0 build/sz          # the menu starts the game; memory matches
+    python3 test/shotstest.py SDDIR 0 build/sz out/games/STRIKEZONEXMAS.C26   # screenshots + picture viewer
+    python3 test/roundtrip.py SDDIR 0 build/sz           # game -> back to the menu
+
+SDDIR is a folder like the zip's: `SDDIR/c64u-2600/{c64u-2600.prg, games/*.C26}`.
+Stella 6.7.1 runs under xvfb (test/stellacmp.py). `m3test.py` options:
+PROFILE=1 (time by routine), HOTLOG (profile for the native code),
+VSYNCIN=1000 (inputs at the game's frame starts, needed to match Stella with
+PAL50).
+
+## Speed (C64 cycles per 2600 frame, simulator)
+
+| | Xmas PAL60 | Xmas PAL50 |
+|---|---|---|
+| test 32 | 734,000 | |
+| native code for banks 1, 2, 6 (test 33) | 685,000 | |
+| fingerprint only what can show (test 33) | 605,000 | 612,000 |
+| cheaper pass 1 (test 35, R0) | 573,000 | 577,000 |
+
+On the C64U (F7 screen) the Xmas PAL50 runs the full 50 game frames a second;
+test 34 showed 44.8 pictures a second of 50, test 35 looked smooth ("pictures
+work perfectly").
+
+How: `tools/native.py` converts the busiest code of the interpreted banks
+(a profile, `games/sz/hot.txt`) to native code in bank 0's unused code
+bytes; the renderer's pass 1 (`p1scan`, `vtrack.asm`) counts only objects
+that can show on a line. Details in docs/strikezone.md.
+
+## This session can't (GitHub)
+
+Pushing to main works. Tags, releases, release files, repo settings
+(visibility, name) are refused here: Chris does those in the browser.
+
+## Next (v0.2 ideas)
+
+- Strike Zone Bowling (regular) as a second game: fill in its version and
+  date, pick its pictures (SCREENSHOT frames at 50 Hz).
+- More speed: what's left is spread thin (pass 2 applying writes ~13%,
+  recording writes ~15%, pass 1 ~10%, objmix ~7%).
+- Picture viewer: key hints on screen, deleting screenshots.
+- Menu features from the mockups not built yet (favorites, F4).
+- More games; the desktop converter.

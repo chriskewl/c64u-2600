@@ -12,7 +12,8 @@ by Chris Kewl - <https://chriskewl.com>
 > bank-switched, PAL50) runs at the full 50 game frames a second on a PAL
 > C64U; Qb (4K) at full speed too. How they were built:
 > [docs/qb.md](docs/qb.md), [docs/strikezone.md](docs/strikezone.md). The
-> desktop converter is still to come.
+> desktop converter is still to come. Where things stand and how to pick
+> the work up again: [docs/status.md](docs/status.md).
 
 ## How it works
 

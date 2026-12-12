@@ -3,7 +3,10 @@ bank 0 + interpreter) in a flat 64K memory with an REU and compares each
 picture with the 2600 reference model.
 usage (in build/check-NAME): m3test.py FRAMES [SEED]
 env: REGION, LPF, TOPLINE, ROM (the 32K image), M3BIN, M3LBL, SKIPTEST,
-NOREF (no picture check), SCRIPTJSON (inputs per frame), RAMDUMP (RAM per frame)"""
+NOREF (no picture check), SCRIPTJSON (inputs per frame), RAMDUMP (RAM per frame),
+VSYNCIN=1000 (inputs change at the game's own frame starts, as in Stella),
+PROFILE=1 (C64 time by routine; redrawn lines that came out the same),
+HOTLOG (interpreted 2600 instructions, for tools/native.py), READLOG"""
 import os, sys, re, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
@@ -55,6 +58,8 @@ if READLOG:
 mem = Flat()
 HOTLOG = os.environ.get('HOTLOG')       # file: interpreted instructions (bank, 2600 address, count)
 HOT = {}
+PROFILE = bool(os.environ.get('PROFILE'))
+PROF = {}; PK = {}
 VSYNCIN = int(os.environ.get('VSYNCIN', '0'))   # 1000 + frame offset: inputs by the game's frames
 IDEC, IBANK, IPC = L.get("idec"), L.get("ibank"), L.get("ipc")
 img = open(os.environ.get('M3BIN', 'm3.bin'), 'rb').read()
@@ -104,10 +109,18 @@ while j < NF:
     pc = cpu.pc
     if L['ienter'] <= pc < L['iwbank']:
         inint += 1
+    if PROFILE:
+        _pc, _c0 = cpu.pc, cpu.processorCycles
+        if _pc == L['pack']:            # a redrawn line: was it the same as before?
+            y = cpu.y
+            same = all(mem.ram[0x2c0 + c] == mem.ram[0x8000 + c * 256 + y] for c in range(80))
+            PK[same] = PK.get(same, 0) + 1
     if HOTLOG and cpu.pc == IDEC:
         k = (mem.ram[IBANK], mem.ram[IPC] | mem.ram[IPC + 1] << 8)
         HOT[k] = HOT.get(k, 0) + 1
     cpu.step(); steps += 1
+    if PROFILE:
+        PROF[_pc] = PROF.get(_pc, 0) + cpu.processorCycles - _c0
     if cpu.pc == L['rt_trap']:
         print('TRAP at 2600', hex(mem.ram[0x1a] << 8 | mem.ram[0x19]), 'bank', mem.ram[L['ibank']] if 'ibank' in L else '?',
               'line', mem.ram[8] | mem.ram[9] << 8)
@@ -147,3 +160,21 @@ if HOTLOG:
     with open(HOTLOG, 'w') as f:
         for (b, p), c in sorted(HOT.items()):
             f.write(f'{b} {p:04x} {c}\n')
+if PROFILE:
+    import bisect
+    labs = sorted((v, k) for k, v in L.items() if 0x3000 <= v < 0x10000 and not re.match(r'(L_|T_|IOS_|rh_)', k))
+    vals = [v for v, k in labs]
+    tot = sum(PROF.values()) or 1
+    agg = {}
+    for a, c in PROF.items():
+        i = bisect.bisect_right(vals, a) - 1
+        n = labs[i][1] if i >= 0 else '?'
+        agg[n] = agg.get(n, 0) + c
+    for k, c in sorted(agg.items(), key=lambda x: -x[1])[:40]:
+        print(f'{k:20s} {100 * c / tot:5.1f}%')
+    for g, (a, b) in {'runtime': (0x3000, L['rinit']), 'render': (L['rinit'], L['rebase']),
+                      'interp': (L.get('ienter', 0), L['game_reset'] - 0x200),
+                      'game+banks': (L['game_reset'] - 0x200, 0x8000)}.items():
+        print(f'{g:12s} {100 * sum(c for p, c in PROF.items() if a <= p < b) / tot:5.1f}%')
+    print(f'{"below $3000":12s} {100 * sum(c for p, c in PROF.items() if p < 0x3000) / tot:5.1f}%')
+    print('redrawn lines: same as before', PK.get(True, 0), 'changed', PK.get(False, 0))
