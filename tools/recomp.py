@@ -96,6 +96,8 @@ BANKED = False            # F4 bank 0: hotspot accesses hand over to the interpr
 OVERLAY = False           # a converted screen bank: ROM pointers read the window
 CURBANK = 0               # the bank being translated
 HOT0, HOT1 = 0x1FF4, 0x1FFB
+ROMHOOK = None            # native.py: f(op, mnemonic, value, comment) -> line, for ROM accesses
+RTSJMP = 'rt_rts'         # where a translated RTS goes
 
 
 def trace(rom, entries):
@@ -286,7 +288,7 @@ def translate(rom, insts, extra_starts=()):
         elif m == 'RTS':
             pend += 6
             flush()
-            e(f"        jmp rt_rts   {src}")
+            e(f"        jmp {RTSJMP}   {src}")
         elif m in ('RTI', 'BRK'):
             pend += cyc
             flush()
@@ -326,7 +328,10 @@ def translate(rom, insts, extra_starts=()):
         elif BANKED and md == 'abs' and HOT0 <= (val & 0x1FFF) <= HOT1:
             # bank switch: do the access, then continue in the interpreter
             nb = (val & 0x1FFF) - HOT0
-            if m not in STORES:
+            if m not in STORES and ROMHOOK:
+                pend += cyc
+                e(ROMHOOK(op, m, val, src))
+            elif m not in STORES:
                 plain([op, (ROMBASE | (val & 0xFFF)) & 0xFF, (ROMBASE | (val & 0xFFF)) >> 8])
             else:
                 pend += cyc
@@ -344,7 +349,10 @@ def translate(rom, insts, extra_starts=()):
                 kind, v = 'rom', 0xE000 | (val & 0xFFF)
             if md in ('zp', 'zpx', 'zpy'):
                 kind, v = ('tia', val) if val < 0x80 else ('ram', val)
-            if kind == 'rom':
+            if kind == 'rom' and ROMHOOK:
+                pend += cyc
+                e(ROMHOOK(op, m, val, src))
+            elif kind == 'rom':
                 plain([op, v & 0xFF, v >> 8])
             elif kind == 'ram':
                 plain([op, v & 0xFF, 0])

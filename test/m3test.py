@@ -44,7 +44,18 @@ class Flat:
                 self.reu[e:e + n] = r[c:c + n]
 
 
+READLOG = os.environ.get('READLOG')     # file: bank 0 image addresses read as data
+if READLOG:
+    class Flat(Flat):
+        rd = set()
+        def __getitem__(self, a):
+            if 0x1000 <= a < 0x2000:
+                self.rd.add(a)
+            return self.ram[a]
 mem = Flat()
+HOTLOG = os.environ.get('HOTLOG')       # file: interpreted instructions (bank, 2600 address, count)
+HOT = {}
+IDEC, IBANK, IPC = L.get("idec"), L.get("ibank"), L.get("ipc")
 img = open(os.environ.get('M3BIN', 'm3.bin'), 'rb').read()
 mem.ram[0x1000:0x1000 + len(img)] = img
 resio = open('resio.bin', 'rb').read()
@@ -90,6 +101,9 @@ while j < NF:
     pc = cpu.pc
     if L['ienter'] <= pc < L['iwbank']:
         inint += 1
+    if HOTLOG and cpu.pc == IDEC:
+        k = (mem.ram[IBANK], mem.ram[IPC] | mem.ram[IPC + 1] << 8)
+        HOT[k] = HOT.get(k, 0) + 1
     cpu.step(); steps += 1
     if cpu.pc == L['rt_trap']:
         print('TRAP at 2600', hex(mem.ram[0x1a] << 8 | mem.ram[0x19]), 'bank', mem.ram[L['ibank']] if 'ibank' in L else '?',
@@ -124,3 +138,9 @@ print('line now', hex(mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16), 'shifte
 print(f'checked {checked} frames, bad pixels {bad_total} in {nbad} frames; window loads {mem.loads}; '
       f'interpreter {100 * inint // max(1, steps)}% of steps; C64 cycles per 2600 frame avg '
       f'{sum(cyc[2:]) // max(1, len(cyc[2:]))}; {time.time() - t0:.0f}s')
+if READLOG:
+    open(READLOG, 'w').write(' '.join('%04x' % a for a in sorted(mem.rd)) + '\n')
+if HOTLOG:
+    with open(HOTLOG, 'w') as f:
+        for (b, p), c in sorted(HOT.items()):
+            f.write(f'{b} {p:04x} {c}\n')

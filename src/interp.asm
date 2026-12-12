@@ -220,7 +220,8 @@ idec    ldx iop
         pha
         rts                      ; (handlers end with jmp inext / inewpc)
 
-inewpc  jsr imapc                ; ipc changed: point ifp at it
+inewpc  jmp NATLOOK               ; native code there? (tools/native.py; else inewpc0)
+inewpc0 jsr imapc                ; ipc changed: point ifp at it
 inext   lda inewb
         bpl +
         jmp iloop

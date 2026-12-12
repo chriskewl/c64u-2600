@@ -149,6 +149,7 @@ def main():
         L.append(f"{name:8s}!byte " + ", ".join(str(f(wseg[b])) for b in win))
     L.append("wn_zl   !byte " + ", ".join(str(z & 0xFF) for z in zoff))
     L.append("wn_zh   !byte " + ", ".join(str(z >> 8) for z in zoff))
+    L.append('        !source "natdef.asm"     ; native code for these banks (tools/native.py prep)')
     open(os.path.join(a.out, 'banks.asm'), 'w').write("\n".join(L) + "\n")
     print(f"banks: resident {res} ({len(resio)} bytes under I/O, {len(resmain)} in main), "
           f"window {win} ({len(reu)} bytes in the REU, {len(packed)} packed; code {sorted((b, len(c)) for b, c in code.items())}), exits {sorted(hex(x) for x in exits)}")

@@ -44,11 +44,15 @@ if [ "$SIZE" -eq 32768 ]; then
   [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && cat "$GAMEDIR/rts.txt" >> "$B/x_rts.txt"
   python3 "$HERE/tools/recomp.py" "$B/bank0.rom" "$B/game.asm" --extra "$B/x_extra.txt" \
     --rts "$B/x_rts.txt" --banked --rombase 1000 --hashsize 64 --compact $OPTS
+  python3 "$HERE/tools/native.py" prep "$B" "${GAMEDIR:-/nonexistent}"
   (cd "$B" && acme -DBANKED=1 $DEFS -l game.lbl main.asm)
   # screen banks: converted against these labels, then the program again
   # with their sizes in its tables (nothing moves: same labels)
   python3 "$HERE/tools/ovlbuild.py" "$ROM" "$B" "$B/game.lbl" $BANKS -- $OPTS
   cp "$B/syms.asm" "$B/syms1.asm"
+  # the busiest code of the interpreted banks, native, in bank 0's code bytes
+  RES=$(echo "$BANKS" | sed -n 's/.*--resident \([0-9,]*\).*/\1/p')
+  python3 "$HERE/tools/native.py" build "$ROM" "$B" "$B/game.lbl" "${GAMEDIR:-/nonexistent}" "$B/game.rom" --resident "$RES"
   (cd "$B" && acme -DBANKED=1 $DEFS -l game.lbl main.asm)
   python3 - "$B" <<'PYEOF'
 import sys, os
