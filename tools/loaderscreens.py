@@ -96,7 +96,7 @@ def main():
     C.sbar(s, 1, [('GAME LIST', 'TITLE')])
     C.box(s, 16, 0, 5, 40)
     C.fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
-            [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')], off=('F4', 'F7'))
+            [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')], off=('F4',))
     total += emit(f, 'sc_list', s)
 
     # the game page: title, author, values, config values, status for the loader
