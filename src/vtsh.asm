@@ -1,7 +1,11 @@
 ; C64U 2600 LOADER - vtrack's end: which objects show now (render.asm)
 ; by Chris Kewl
 
-vt_sh   lda tvd                  ; which objects show now
+vt_sh   lda kk2                  ; all of them showing already?
+        and #$13
+        cmp #$13
+        beq vt_shx
+        lda tvd                  ; which objects show now
         lsr
         lda tgl
         bcc +
@@ -29,5 +33,5 @@ vt_sh   lda tvd                  ; which objects show now
         lda #$10
         ora kk2
         sta kk2
-+       rts
-
++
+vt_shx  rts

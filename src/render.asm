@@ -47,7 +47,7 @@ pfb1    = $0785
 pfe     = $0786
 rskip   = $0787          ; $80: this 2600 frame's picture is skipped (set by frame_hook)
 trapc   = $0788          ; border color: 0, or 2 (red) after a runtime trap
-TVV     = $0790          ; 10 bytes: vtrack's latches (vtrack.asm)
+TVV     = $0790          ; 11 bytes: vtrack's latches (vtrack.asm)
 PFB     = $0700          ; 40 bytes: playfield block on ($ff) / off (0)
 WREG    = $0740          ; 64 bytes: last value written to each TIA register
 
@@ -301,6 +301,29 @@ fz_lat  lda cxl
 ; p1scan: a visible line's fingerprint (h): the state at its start, its
 ; writes, and the objects that can show on it (objmix). cxline uses it too.
 ; The carry chain is part of the fingerprint.
+; vtinit: vtrack's copy of the latches at the line's start
+vtinit
+        inc tgi
+        lda gn0                  ; (gn0 gn1 go0 go1 enn eno)
+        sta tgl
+        lda gn0+1
+        sta tgl+1
+        lda go0
+        sta tgl+2
+        lda go0+1
+        sta tgl+3
+        lda enn
+        sta tgl+4
+        lda eno
+        sta tgl+5
+        lda RREG+VDELP0_
+        sta tvd
+        lda RREG+VDELP1_
+        sta tvd+1
+        lda RREG+VDELBL_
+        sta tvd+2
+        rts
+
 p1scan  clc
         lda zh0
         sta h0
@@ -311,17 +334,7 @@ p1scan  clc
         lda #0
         sta kk2                  ; objects a write in the line makes show
         sta hmf                  ; HMOVE in this line
-        ldx #5                   ; the graphics latches, to follow the writes
--       lda gn0,x                ; (gn0 gn1 go0 go1 enn eno)
-        sta tgl,x
-        dex
-        bpl -
-        lda RREG+VDELP0_
-        sta tvd
-        lda RREG+VDELP1_
-        sta tvd+1
-        lda RREG+VDELBL_
-        sta tvd+2
+        sta tgi                  ; (vtrack copies the latches when it's needed)
         ldx #0
 p1_ev   cpx evn
         beq p1_end
@@ -331,12 +344,8 @@ p1_ev   cpx evn
         lda touch,y
         beq +
         jsr vtrack
-+       cpy #HMOVE_
-        bne +
-        inc hmf
-+       tya
-        +MIXA
-        lda EVV,x
++       lda EVV,x                ; the value, mixed with its register
+        eor PEAR,y
         +MIXA
         inx
         jmp p1_ev
@@ -422,13 +431,13 @@ mixa    +MIXA
 omg     !byte 0
 
 objbit  !byte $01, $02, $04, $08
-; touch: the writes that can make an object show (vtrack): 1 GRP0, 2 GRP1,
-; 3 ENABL, 4-6 VDELP0/VDELP1/VDELBL, $80 + object bit: enable (ENAM0/1,
-; when the value enables), $40 + object bit: missile lock (RESMP0/1).
+; touch: the writes vtrack looks at: 1 GRP0, 2 GRP1, 3 ENABL, 4-6
+; VDELP0/VDELP1/VDELBL, 7 HMOVE, $80 + object bit: enable (ENAM0/1, when
+; the value enables), $40 + object bit: missile lock (RESMP0/1).
 ; Moves, sizes and colors don't: an object that isn't shown stays unseen.
 touch   !byte 0,0,0,0, 0,0, 0,0,0,0, 0, 0,0, 0,0,0
         !byte 0,0,0,0,0, 0,0,0,0,0,0, 1, 2, $84, $88, 3
-        !byte 0,0,0,0,0, 4, 5, 6, $44, $48, 0, 0, 0
+        !byte 0,0,0,0,0, 4, 5, 6, $44, $48, 7, 0, 0
         !fill 19, 0
 
 
@@ -1504,6 +1513,7 @@ CXLN    !fill 192, 0
 tgl     = TVV                    ; vtrack: graphics latches (6),
 tvd     = TVV + 6                ; vertical delays (3),
 vtb     = TVV + 9                ; scratch
+tgi     = TVV + 10               ; latches copied in this line
 
 ; column addresses in the picture
 imglo

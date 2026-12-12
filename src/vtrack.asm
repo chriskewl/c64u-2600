@@ -18,7 +18,16 @@ vt_k    cmp #$40
 vt_or   ora kk2
         sta kk2
 vt_x    rts
-vt_l    cmp #4
+vt_l    cmp #7
+        bne +
+        inc hmf                  ; 7: HMOVE
+        rts
++       pha
+        lda tgi                  ; first such write in the line: the latches
+        bne +
+        jsr vtinit
++       pla
+        cmp #4
         bcs vt_vd
         cmp #2
         beq vt_g1
