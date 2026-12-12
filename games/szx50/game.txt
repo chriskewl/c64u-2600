@@ -1,0 +1,74 @@
+; C64U 2600 Loader - game metadata (the converter packs this into the game file)
+; KEY: value lines; INSTRUCTIONS runs to the end of the file.
+; Text is shown on the C64 in 38 columns; ---- starts a new page;
+; a line starting with # is a heading (white). The loader adds a page of
+; the in-game keys; a game still for sale gets a BUY NOW page first
+; (BUY: its store page, made a QR code; BUYFOR: what it plays on;
+; BUYNAME: what it's sold as; BUYLINK: the link as shown under the code,
+; a space starting a new line;
+; BUYWHAT: what comes with it).
+
+TITLE: Strike Zone Xmas 50
+VERSION: Xmas (December 2023)
+AUTHOR: Edward Smith, Kevin Mosley
+; Xmas edition made by Kevin Mosley; posted by Edward Smith (easmith) on AtariAge:
+; https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
+PUBLISHER: Homebrew (AtariAge)
+RELEASED: 2023-12-08
+GENRE: Sports
+PLAYERS: 1-2
+REGION: PAL50
+CONTROLS: JOYSTICK
+DIFFICULTY: B B
+TV: COLOR
+LICENSE: Shared with permission
+; the game pictures (F5 SHOTS), frames of the game played by shots.json
+SCREENSHOT: 50 70 90 550 600 700
+; and screenshots taken on the C64U (F7), after those: Chris's 255
+PICTUREFILE: score255.fpi
+; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;
+; in capitals, which it takes, for a smaller QR code)
+BUY: HTTPS://S.CHRISKEWL.COM/8EE1
+BUYFOR: For the Atari 2600/7800
+BUYNAME: Strike Zone Bowling
+BUYWHAT: Cartridge, box, manual and poster at AtariAge
+BUYLINK: store.atariage.com/products/ strike-zone-bowling-atari-2600
+
+INSTRUCTIONS:
+#THROWING
+Push left or right to line up your
+bowler, then up to start the approach.
+
+Press fire once the shot meter has
+filled up and begins to shrink:
+
+ AT 0    STRAIGHT (TINY HOOK LEFT)
+ EARLY   SPIN RIGHT
+ LATE    SPIN LEFT
+
+The further from 0, the more spin.
+Every ball rolls at the same speed.
+----
+#SWITCHES (F7 CONFIG ON GAME PAGE)
+TV: player 1 bowls as a man on COLOR,
+as a woman on B&W.
+
+LEFT / RIGHT DIFFICULTY: player 1 / 2.
+B is novice, A is advanced (the shot
+meter moves faster).
+
+F3 SELECT changes the back wall color.
+On the title screen, up and down pick
+1 or 2 players.
+----
+#SCORING
+A spare in frame 10 gives 1 bonus
+ball (+), a strike gives 2 (++).
+
+Three strikes in a row puts you in
+the zone. Stay in it for a perfect
+300 game.
+
+Down on the joystick shows the frame
+number. Fire skips the strike and
+spare scenes; left pauses them.
