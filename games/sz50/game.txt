@@ -8,13 +8,13 @@
 ; a space starting a new line;
 ; BUYWHAT: what comes with it).
 
-TITLE: Strike Zone Xmas 50
-VERSION: Xmas (December 2023)
-AUTHOR: Edward Smith, Kevin Mosley
-; Xmas edition made by Kevin Mosley; posted by Edward Smith (easmith) on AtariAge:
+TITLE: Strike Zone Bowling
+VERSION: TODO (the PAL50 version Chris got, December 2026)
+AUTHOR: Edward Smith
+; Strike Zone Bowling (formerly Pro Bowling 2) on AtariAge:
 ; https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
 PUBLISHER: Homebrew (AtariAge)
-RELEASED: 2023-12-08
+RELEASED: TODO
 GENRE: Sports
 PLAYERS: 1-2
 REGION: PAL50
@@ -25,7 +25,7 @@ LICENSE: Shared with permission
 ; the game pictures (F5 SHOTS), frames of the game played by shots.json
 SCREENSHOT: 50 70 90 600 760 810
 ; and screenshots taken on the C64U (F7), after those: Chris's 255
-PICTUREFILE: score255.fpi
+; (score255.fpi is from the Xmas version)
 ; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;
 ; in capitals, which it takes, for a smaller QR code)
 BUY: HTTPS://S.CHRISKEWL.COM/8EE1
