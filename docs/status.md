@@ -56,6 +56,12 @@ built or referenced).
     python3 tools/build_loader.py                     # -> out/c64u-2600/c64u-2600.prg
     tools/release.sh 0.1R1 out/games/STRIKEZONEXMAS.C26
 
+Test builds for Chris go **unzipped into `M:\cbm\2600`** on his PC
+(desktop-iqnqmg5, a connected folder): the contents of the zip's
+`c64u-2600` folder right in that base folder (`c64u-2600.prg`, `.cfg`,
+`README.txt`, `games\`, `screenshots\`), overwriting the last build, no
+version subfolders.
+
 Standalone .prg files are only for our testing; the public uses the menu.
 Every folder in a zip gets a .txt file (FTP programs skip empty folders).
 
