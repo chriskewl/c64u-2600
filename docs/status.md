@@ -19,7 +19,8 @@ called c64u-2600-loader before; GitHub redirects the old address).
 Made with `tools/release.sh 0.1R0 out/games/STRIKEZONEXMAS.C26`. The same
 .C26 is in the repo at `games/sz/STRIKEZONEXMAS.C26`.
 
-Next: testers' reports, then R1 or the final v0.1 (tag `v0.1`).
+Next: testers' reports, then the next build. Version numbers change only
+when Chris says to cut a new version.
 
 ## Names
 
@@ -29,8 +30,8 @@ Next: testers' reports, then R1 or the final v0.1 (tag `v0.1`).
   `docs/loader.md`.
 - GAMES.IDX: the menu's own settings line is `MENU ...`; `LOADER ...`
   (files saved before R0) is still read.
-- Release candidates: tags `v0.1R0`, `v0.1R1`, ... (R, not RC), titles
-  "C64U 2600 v0.1 R0".
+- Tags: R tags (`v1.0R0`, `v1.0R1`, R not RC) only for candidates of a
+  1.0; before 1.0, plain tags like `v0.2` (v0.1R0 came before that rule).
 
 ## The ROMs (not in the repo)
 
