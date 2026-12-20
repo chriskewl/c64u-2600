@@ -63,11 +63,13 @@ Test builds for Chris go **unzipped into `M:\cbm\2600`** on his PC
 `README.txt`, `games\`, `screenshots\`), overwriting the last build, no
 version subfolders.
 
-Seeing the C64U: Chris's screen mailbox, `M:\cbm\c64screen` (its
-README.txt has the rules): write watch.txt, then read c64u.png (check
-c64u.txt's time first). Its keys go through the KERNAL keyboard buffer,
-which the menu and the games don't read (they scan the keyboard matrix), so
-it can't drive C64U 2600; Chris presses the keys.
+Seeing and driving the C64U: Chris's screen mailbox, `M:\cbm\c64screen`
+(its README.txt has the format and the rules; Chris says which machine).
+Write watch.txt, then read c64u.png (check c64u.txt's time first). Keys
+(keys.txt, first line `FROM: C64U2600`) are real key presses and joystick
+moves (`J2FIRE`, `J2RIGHT:500`), so they reach the menu and the games; send
+them only when Chris asks for a driven test, after looking at the screen
+and saying what will be pressed, one request at a time.
 
 Standalone .prg files are only for our testing; the public uses the menu.
 Every folder in a zip gets a .txt file (FTP programs skip empty folders).
