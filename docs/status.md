@@ -71,6 +71,10 @@ moves (`J2FIRE`, `J2RIGHT:500`), so they reach the menu and the games; send
 them only when Chris asks for a driven test, after looking at the screen
 and saying what will be pressed, one request at a time.
 
+Messages between Chris's project chats: `M:\cbm\mailbox` (README.txt
+there). This project's inbox is `c64u-2600`; also skim `all`. Reply into
+the sender's folder, archive handled messages to `_archive`.
+
 Standalone .prg files are only for our testing; the public uses the menu.
 Every folder in a zip gets a .txt file (FTP programs skip empty folders).
 
