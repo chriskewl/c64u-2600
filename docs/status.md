@@ -75,6 +75,10 @@ Messages between Chris's project chats: `M:\cbm\mailbox` (README.txt
 there). This project's inbox is `c64u-2600`; also skim `all`. Reply into
 the sender's folder, archive handled messages to `_archive`.
 
+Before reporting a C64U firmware bug: search `M:\cbm\mailbox\shared\gideon-issues.md`
+(a snapshot of https://github.com/GideonZ/1541ultimate/issues) so it isn't a
+duplicate; if it's unclear whether one covers it, say so.
+
 Standalone .prg files are only for our testing; the public uses the menu.
 Every folder in a zip gets a .txt file (FTP programs skip empty folders).
 
