@@ -57,8 +57,8 @@ built or referenced).
     python3 tools/build_loader.py                     # -> out/c64u-2600/c64u-2600.prg
     tools/release.sh 0.1R1 out/games/STRIKEZONEXMAS.C26
 
-Test builds for Chris go **unzipped into `/mnt/media/cbm/2600`** on his PC
-(the share, M:\cbm on his old Windows PC): the contents of the zip's
+Test builds for Chris go **unzipped into `/mnt/media/cbm/2600`** on the share
+(M:\cbm on his old Windows PC): the contents of the zip's
 `c64u-2600` folder right in that base folder (`c64u-2600.prg`, `.cfg`,
 `README.txt`, `games/`, `screenshots/`), overwriting the last build, no
 version subfolders.
