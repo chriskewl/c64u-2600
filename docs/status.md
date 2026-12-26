@@ -57,13 +57,13 @@ built or referenced).
     python3 tools/build_loader.py                     # -> out/c64u-2600/c64u-2600.prg
     tools/release.sh 0.1R1 out/games/STRIKEZONEXMAS.C26
 
-Test builds for Chris go **unzipped into `M:\cbm\2600`** on his PC
-(desktop-iqnqmg5, a connected folder): the contents of the zip's
+Test builds for Chris go **unzipped into `/mnt/media/cbm/2600`** on his PC
+(the share, M:\cbm on his old Windows PC): the contents of the zip's
 `c64u-2600` folder right in that base folder (`c64u-2600.prg`, `.cfg`,
-`README.txt`, `games\`, `screenshots\`), overwriting the last build, no
+`README.txt`, `games/`, `screenshots/`), overwriting the last build, no
 version subfolders.
 
-Seeing and driving the C64U: Chris's screen mailbox, `M:\cbm\c64screen`
+Seeing and driving the C64U: Chris's screen mailbox, `/mnt/media/cbm/c64screen`
 (its README.txt has the format and the rules; Chris says which machine).
 Write watch.txt, then read c64u.png (check c64u.txt's time first). Keys
 (keys.txt, first line `FROM: C64U2600`) are real key presses and joystick
@@ -71,11 +71,11 @@ moves (`J2FIRE`, `J2RIGHT:500`), so they reach the menu and the games; send
 them only when Chris asks for a driven test, after looking at the screen
 and saying what will be pressed, one request at a time.
 
-Messages between Chris's project chats: `M:\cbm\mailbox` (README.txt
+Messages between Chris's project chats: `/mnt/media/cbm/mailbox` (README.txt
 there). This project's inbox is `c64u-2600`; also skim `all`. Reply into
 the sender's folder, archive handled messages to `_archive`.
 
-Before reporting a C64U firmware bug: search `M:\cbm\mailbox\shared\gideon-issues.md`
+Before reporting a C64U firmware bug: search `/mnt/media/cbm/mailbox/shared/gideon-issues.md`
 (a snapshot of https://github.com/GideonZ/1541ultimate/issues) so it isn't a
 duplicate; if it's unclear whether one covers it, say so.
 
