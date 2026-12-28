@@ -419,7 +419,7 @@ def thanks():
                     ('AtariAge', 'The Atari 2600 community', YELLOW)):
         s.put(r, 1, n, c)
         s.put(r + 1, 3, t, LT)
-        r += 3
+        r += 2 if n == 'Aleksi Eeben' else 3
     s.put(20, 1, '...and you, for playing!', WHITE)
     return s
 
