@@ -5,8 +5,8 @@ project after a break.
 
 ## Released
 
-**v0.11 - Holiday Preview**, 2026-12-27 (tag `v0.11`; Chris publishes it in
-the browser). Zip `c64u-2600-v0.11.zip`, 71,159 bytes, MD5
+**v0.11 - Holiday Preview**, 2026-12-27 (tag `v0.11`, commit `ee40aa7`:
+<https://github.com/chriskewl/c64u-2600/releases/tag/v0.11>). Zip `c64u-2600-v0.11.zip`, 71,159 bytes, MD5
 `d24350f122537be506aadbef2e8a63e5`, made with `tools/release.sh 0.11
 out/games/STRIKEZONEXMAS.C26`; the same files in it as R0, the game's .C26
 unchanged. New: turbo turned on by the .cfg on an Ultimate 64 too; SETUP
@@ -132,10 +132,13 @@ How: `tools/native.py` converts the busiest code of the interpreted banks
 bytes; the renderer's pass 1 (`p1scan`, `vtrack.asm`) counts only objects
 that can show on a line. Details in docs/strikezone.md.
 
-## This session can't (GitHub)
+## Publishing a release
 
-Pushing to main works. Tags, releases, release files, repo settings
-(visibility, name) are refused here: Chris does those in the browser.
+Only after Chris's clear yes in this project's chat to the exact version,
+title, notes and zip (MD5). Then push release/vX/ (zip, notes.md; the zip
+needs `git add -f`), and after it release/publish.txt: pushing that file
+publishes (.github/workflows/publish-release.yml). First used for v0.11.
+Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
 
 ## Next (v0.2 ideas)
 
