@@ -151,7 +151,9 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Found names that folder (findgames and the search screen come out).
    * marks a favorite on the list, Favorites and the game page (there F4 too).
    Favorites: title Games: Favorites, no hearts, * asks Remove / Keep (07b);
-   Config > Confirm Unfav turns the question off. Parts 1-3 (screens 1-9) approved;
+   Config > Confirm Unfav turns the question off. The
+   Buy page says ORDER. + Next / - Prev on the key bar of page screens: asked
+   SIDAmp (mail 2026-12-28 23:53Z), drawn that way meanwhile. Parts 1-3 (screens 1-9) approved;
    no holiday scene.
 2. After the GUI changes: test as many games as we can for compatibility.
 

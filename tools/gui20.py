@@ -283,8 +283,8 @@ def config():
 
 def help_page():
     s = Scr()
-    top(s)
-    bar(s, 1, ('Help: Strike Zone Xmas', 'Title'))
+    pages(s, 'Help: Strike Zone Xmas', 2, 5)
+    back_key(s, 31, 'F7')
     s.put(3, 1, 'Keys While You Play', WHITE)
     for i, (k, t) in enumerate((('F1', 'Game Reset'), ('F3', 'Game Select'), ('F5', 'Play With the Keyboard'),
                                 ('F7', 'Take a Screenshot'), ('F8 or ←', 'Back to the Menu'))):
@@ -295,11 +295,6 @@ def help_page():
                                 ('R SHIFT', 'Player 2 Button'))):
         s.put(13 + i, 3, k, YELLOW)
         s.put(13 + i, 13, t, LT)
-    hint(s, '+ and - or cursor keys turn the page.')
-    bar(s, 22, ('Page 2/5', 'Info'))
-    keys(s, (None, None, None, 'Back'), (None, None, None, None))
-    s.put(23, 1, '←', YELLOW)
-    s.put(23, 4, 'Back', WHITE)
     return s
 
 
@@ -335,10 +330,12 @@ def big(s, r, c, text, col):
 def pages(s, title, page, of):
     top(s)
     bar(s, 1, (title, 'Title'))
-    hint(s, '+ and - or cursor keys turn the page.')
     bar(s, 22, (f'Page {page}/{of}', 'Info'))
     s.put(23, 1, '←', YELLOW)
     s.put(23, 4, 'Back', WHITE)
+    for c, k, t, on in ((11, '+', 'Next', page < of), (21, '-', 'Prev', page > 1)):
+        s.put(23, c, k, CYAN if on else DK, rev=True)
+        s.put(23, c + 3, t, WHITE if on else DK)
 
 
 def back_key(s, col, cap):
@@ -395,15 +392,15 @@ def buy_page():
     back_key(s, 31, 'F7')
     s.romrows = set(range(3, 18))
     qr(s, 3, 1, 'HTTPS://S.CHRISKEWL.COM/8EE1')
-    big(s, 3, 17, 'BUY', LGREEN)
-    big(s, 7, 25, 'NOW', LRED)
-    s.put(12, 17, 'FOR ATARI 2600 & 7800', YELLOW)
-    s.put(14, 17, 'STRIKE ZONE BOWLING', WHITE)
-    s.put(15, 17, 'CARTRIDGE, BOX, MANUAL', LT)
-    s.put(16, 17, 'AND POSTER AT ATARIAGE', LT)
-    s.put(18, 3, 'Scan the code or visit:', LT)
-    s.put(19, 3, 'store.atariage.com/products/', CYAN)
-    s.put(20, 3, 'strike-zone-bowling-atari-2600', CYAN)
+    big(s, 3, 18, 'ORDER', LGREEN)
+    s.put(8, 17, 'FOR ATARI 2600 & 7800', YELLOW)
+    s.put(10, 17, 'STRIKE ZONE BOWLING', WHITE)
+    s.put(11, 17, 'CARTRIDGE, BOX, MANUAL', LT)
+    s.put(12, 17, 'AND POSTER AT ATARIAGE', LT)
+    s.put(15, 17, 'SCAN THE CODE', LT)
+    s.put(16, 17, 'OR VISIT:', LT)
+    s.put(19, 5, 'store.atariage.com/products/', CYAN)
+    s.put(20, 5, 'strike-zone-bowling-atari-2600', CYAN)
     return s
 
 
@@ -447,7 +444,7 @@ def thanks():
     s = Scr()
     pages(s, 'Thanks', 3, 3)
     back_key(s, 21, 'F6')
-    r = 2
+    r = 3
     for n, t, c in (("The Games' Authors", 'Every game is theirs: see its page', LBLUE),
                     ('Gideon Zweijtzer', 'The Ultimate 64 and C64 Ultimate', CYAN),
                     ('Aleksi Eeben', 'Upic, the full-color picture mode', YELLOW),
@@ -456,7 +453,7 @@ def thanks():
         s.put(r, 1, n, c)
         s.put(r + 1, 3, t, LT)
         r += 3
-    s.put(20, 1, '...and you, for playing!', WHITE)
+    s.put(21, 1, '...and you, for playing!', WHITE)
     return s
 
 
