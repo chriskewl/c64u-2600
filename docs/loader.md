@@ -227,8 +227,11 @@ cartridge has no turbo, so it stays out.) What differs:
   paces itself either way; heavy games like Strike Zone may show fewer
   pictures a second on a 48 MHz board. Needs a hardware test.
 - The .cfg: on the C64U the setting is "Turbo Control=C64U Turbo Registers";
-  on the Ultimate 64 the same option is called "U64 Turbo Registers". Either
-  ship two .cfg files or check whether one file can carry both.
+  on the Ultimate 64 the same option is called "U64 Turbo Registers". The
+  .cfg has both lines: a machine skips the value it doesn't know. Tested
+  2026-12-27 on an Ultimate 64-II (3.16) and a C64 Ultimate (1.2.1), starting
+  with Turbo Control Off; v0.1 R0 has only the C64U line, so it gets no turbo
+  on an Ultimate 64 unless it's already on (the game stays black then).
 - Hardware check: the command interface's identify answer, plus $D031 not
   reading $FF, instead of looking for a C64U specifically.
 
@@ -543,8 +546,8 @@ entries at its end, never moving or removing one.
   kinds get converted first to widen compatibility.
 - No .d81 version.
 - Folders next to c64u-2600.prg: games/ and screenshots/.
-- One .cfg for the C64U and the Ultimate 64 (same firmware). Check on the
-  U64 that its turbo setting takes the same value.
+- One .cfg for the C64U and the Ultimate 64 (same firmware), with both
+  names of the turbo setting (see "Ultimate 64 too").
 - First release packages Strike Zone Xmas only, as v0.1 (the holiday
   preview).
 - The game list rows show the title only for v0.1 (the year and region are

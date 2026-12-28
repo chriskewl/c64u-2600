@@ -68,7 +68,7 @@ The build writes `out/NAME.prg` and `out/NAME.cfg`. The `.cfg` (from
 `tools/c64u.cfg`) sets two things while the game runs; neither is saved to
 flash:
 
-- `Turbo Control=C64U Turbo Registers`
+- `Turbo Control=C64U Turbo Registers` (Ultimate 64: `U64 Turbo Registers`; the .cfg has both)
 - `Bus Operation Mode=Quiet`
 
 The test zips (`qb-c64u-testNN.zip`) hold one folder each for PAL and NTSC,
