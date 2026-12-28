@@ -148,6 +148,11 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    approves them.
 2. After the GUI changes: test as many games as we can for compatibility.
 
+Release package (GUI Standard v1.11, Ultimate-only programs): only
+`c64u-2600-v0.2-softiec.zip`, with a README.txt that explains every file. The
+release page says which Ultimate models it runs on, and that this is why
+there's one package.
+
 ## Other ideas
 
 - Strike Zone Bowling (regular) as a second game: fill in its version and
