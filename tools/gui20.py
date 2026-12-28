@@ -28,7 +28,7 @@ class Scr:
         self.rom = rom
         self.c = [[(0x20, BLACK)] * 40 for _ in range(25)]
         self.logo = False
-        self.romrows = set()            # rows in the C64's own uppercase font (one font a row)
+        self.romrows = set()            # rows in the C64's own font, lowercase set (one font a row)
 
     def ch(self, r, c, code, col):
         assert 0 <= r < 25 and 0 <= c < 40, (r, c)
@@ -36,8 +36,9 @@ class Scr:
 
     def put(self, r, c, text, col, rev=False):
         for i, x in enumerate(text):
-            rom = self.rom or r in self.romrows
-            if x in SPECIAL and not (rom and x not in '[]←@↑'):
+            rom = self.rom
+            low = r in self.romrows     # the C64's own font, its lowercase set
+            if x in SPECIAL and not ((rom or low) and x not in '[]←@↑'):
                 code = SPECIAL[x]
             elif rom or x.islower():
                 code = ord(x.upper()) & 0x3F if x.isalpha() else ord(x)
@@ -59,7 +60,7 @@ class Scr:
         im.putpalette([v for p in PAL for v in p])
         px = im.load()
         for r in range(25):
-            f = fonts[1 if self.rom or r in self.romrows else 0]
+            f = fonts[1 if self.rom else 2 if r in self.romrows else 0]
             for c in range(40):
                 code, col = self.c[r][c]
                 for y in range(8):
@@ -393,12 +394,12 @@ def buy_page():
     s.romrows = set(range(3, 18))
     qr(s, 3, 1, 'HTTPS://S.CHRISKEWL.COM/8EE1')
     big(s, 3, 18, 'ORDER', LGREEN)
-    s.put(8, 17, 'FOR ATARI 2600 & 7800', YELLOW)
-    s.put(10, 17, 'STRIKE ZONE BOWLING', WHITE)
-    s.put(11, 17, 'CARTRIDGE, BOX, MANUAL', LT)
-    s.put(12, 17, 'AND POSTER AT ATARIAGE', LT)
-    s.put(15, 17, 'SCAN THE CODE', LT)
-    s.put(16, 17, 'OR VISIT:', LT)
+    s.put(8, 17, 'For Atari 2600 & 7800', YELLOW)
+    s.put(10, 17, 'Strike Zone Bowling', WHITE)
+    s.put(11, 17, 'Cartridge, box, manual', LT)
+    s.put(12, 17, 'and poster at AtariAge', LT)
+    s.put(15, 17, 'Scan the code', LT)
+    s.put(16, 17, 'or visit:', LT)
     s.put(19, 5, 'store.atariage.com/products/', CYAN)
     s.put(20, 5, 'strike-zone-bowling-atari-2600', CYAN)
     return s
@@ -412,10 +413,10 @@ def about():
     qr(s, 3, 1, 'HTTPS://CHRISKEWL.COM')
     big(s, 3, 20, 'C64U', WHITE)
     big(s, 7, 20, '2600', YELLOW)
-    s.put(12, 19, 'V0.2 BY CHRIS KEWL', WHITE)
-    s.put(14, 19, 'ATARI 2600 GAMES', LT)
-    s.put(15, 19, 'ON THE C64 ULTIMATE', LT)
-    s.put(17, 19, 'CHRISKEWL.COM', CYAN)
+    s.put(12, 19, 'v0.2 by Chris Kewl', WHITE)
+    s.put(14, 19, 'Atari 2600 games', LT)
+    s.put(15, 19, 'on the C64 Ultimate', LT)
+    s.put(17, 19, 'chriskewl.com', CYAN)
     s.put(19, 1, 'Build 01  2026-12-28 05:00', DK)
     return s
 
@@ -558,7 +559,7 @@ def boot(fail=False):
 def main():
     rom = open(sys.argv[1], 'rb').read()
     ck = open(os.path.join(HERE, 'fonts', 'ck.fnt'), 'rb').read()[2:]
-    fonts, out = (ck, rom[:2048]), sys.argv[2]
+    fonts, out = (ck, rom[:2048], rom[2048:4096]), sys.argv[2]
     os.makedirs(out, exist_ok=True)
     one = [GAMES[0]]
     favs = [(n, g, y, 1) for n, g, y, _ in (GAMES[0], GAMES[4], GAMES[7], GAMES[13])]
