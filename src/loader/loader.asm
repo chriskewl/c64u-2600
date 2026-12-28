@@ -1464,9 +1464,9 @@ stubend
 rowlo   !for r, 0, 24 { !byte <($0400 + r * 40) }
 rowhi   !for r, 0, 24 { !byte >($0400 + r * 40) }
 
-t_head  !scr "c64u 2600 v0.1", 0
+t_head  !scr "c64u 2600 v0.11", 0
 t_newer !scr "requires a newer c64u 2600", 0
-t_kind  !scr "this kind of game isn't in v0.1", 0
+t_kind  !scr "this kind of game isn't in v0.11", 0
 t_load  !scr "loading...", 0
 t_lderr !scr "could not load the game", 0
 s_games !text "games", 0

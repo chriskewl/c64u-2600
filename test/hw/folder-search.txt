@@ -1,0 +1,13 @@
+TEST    Folder search on a big card, stopped with RUN/STOP
+# Started over FTP the program has no games folder next to it, so it searches.
+# Needs a machine with many folders on its SD card and no c64u-2600 folder.
+# LOOKING FOR GAMES is only in builds from 2026-12-27 on (proves the build).
+RUN     /ftp/CBM Folder/2600/c64u-2600.prg
+EXPECT  "LOOKING FOR GAMES" WITHIN 20
+WAIT    12
+SHOT    searching
+KEYS    STOP
+EXPECT  "FOLDER FOUND" WITHIN 20
+SHOT    stopped
+KEYS    SPACE
+EXPECT  "READY." WITHIN 15

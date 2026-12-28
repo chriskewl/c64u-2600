@@ -7,7 +7,7 @@ turbo CPU.
 
 by Chris Kewl - <https://chriskewl.com>
 
-> Status: v0.1 Holiday Preview. Its menu runs .c26 games from the SD card,
+> Status: v0.11 Holiday Preview. Its menu runs .c26 games from the SD card,
 > with game pages, pictures, screenshots and config. Strike Zone Xmas (32K,
 > bank-switched, PAL50) runs at the full 50 game frames a second on a PAL
 > C64U; Qb (4K) at full speed too. How they were built:
@@ -46,7 +46,7 @@ assembler.
 ```
 
 This writes `out/mygame.prg` and `out/mygame.cfg`. Put both on the C64U; the
-`.cfg` switches on the C64U turbo registers while the game runs. Currently
+`.cfg` switches on the turbo registers while the game runs. Currently
 plain 4K ROMs and 32K F4 bank-switched ROMs are supported (F4 needs the REU).
 
 ## Testing

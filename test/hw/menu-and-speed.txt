@@ -1,0 +1,19 @@
+TEST    Menu, Strike Zone Xmas, speed
+# Before: put 2600/games in the machine's /Temp/c64u-2600/games (a program
+# started over FTP can't see its own folder). Turbo Control Off first tests
+# the .cfg too. Change the version here with each release.
+RUN     /ftp/CBM Folder/2600/c64u-2600.prg
+EXPECT  "V0.11" WITHIN 20
+EXPECT  "1 GAME" WITHIN 60
+SHOT    menu
+KEYS    RETURN
+WAIT    2
+SHOT    game-page
+KEYS    RETURN
+WAIT    20
+SHOT    game
+KEYS    CBM+F7
+EXPECT  "pictures:" WITHIN 10
+SHOT    speed
+KEYS    RESET
+EXPECT  "READY." WITHIN 15

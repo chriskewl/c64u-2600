@@ -1,9 +1,18 @@
 # C64U 2600 - where things stand (picking this up again)
 
-Written 2026-12-12, the day v0.1 R0 went out to testers. Read this first
-when coming back to the project after a break.
+Updated 2026-12-27 for v0.11. Read this first when coming back to the
+project after a break.
 
 ## Released
+
+**v0.11 - Holiday Preview**, 2026-12-27 (tag `v0.11`; Chris publishes it in
+the browser). Zip `c64u-2600-v0.11.zip`, 71,159 bytes, MD5
+`d24350f122537be506aadbef2e8a63e5`, made with `tools/release.sh 0.11
+out/games/STRIKEZONEXMAS.C26`; the same files in it as R0, the game's .C26
+unchanged. New: turbo turned on by the .cfg on an Ultimate 64 too; SETUP
+NEEDED (turbo, 16 MB REU, command interface); the folder search fixed, with
+its own screen. Checked on a C64 Ultimate (1.2.1) and an Ultimate 64-II
+(3.16), Turbo Control Off before: 50.0 game frames, 49.9 pictures a second.
 
 **v0.1 R0 - Holiday Preview**, 2026-12-12:
 <https://github.com/chriskewl/c64u-2600/releases/tag/v0.1R0> (the repo was
@@ -55,7 +64,7 @@ built or referenced).
     python3 tools/engine.py save build/qb 0           # when the engine changed: the menu's engine images
     python3 tools/engine.py save build/sz 1           #   (then rebuild the games: their .C26 hold what differs)
     python3 tools/build_loader.py                     # -> out/c64u-2600/c64u-2600.prg
-    tools/release.sh 0.1R1 out/games/STRIKEZONEXMAS.C26
+    tools/release.sh 0.11 out/games/STRIKEZONEXMAS.C26
 
 Test builds for Chris go **unzipped into `/mnt/media/cbm/2600`** on the share
 (M:\cbm on his old Windows PC): the contents of the zip's
@@ -95,6 +104,15 @@ Stella 6.7.1 runs under xvfb (test/stellacmp.py). `m3test.py` options:
 PROFILE=1 (time by routine), HOTLOG (profile for the native code),
 VSYNCIN=1000 (inputs at the game's frame starts, needed to match Stella with
 PAL50).
+
+On the real machines: test/hw/*.txt, kept in `/mnt/media/cbm/2600/tests` for
+the hub (rules: c64screen/README.txt; reserve the machine, put its settings
+back). A program started over FTP can't see its own folder, so
+menu-and-speed.txt needs the games in the machine's /Temp/c64u-2600/games.
+
+A new version: `V0.11` is in tools/c64screen.py (twice), loader.asm (t_head,
+t_kind), README.md, tools/release-readme.txt and test/hw/menu-and-speed.txt;
+then tools/loaderscreens.py and tools/build_loader.py.
 
 ## Speed (C64 cycles per 2600 frame, simulator)
 

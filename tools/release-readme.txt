@@ -1,6 +1,14 @@
-C64U 2600 V0.1 - HOLIDAY PREVIEW
+C64U 2600 V0.11 - HOLIDAY PREVIEW
 Atari 2600 games on the C64 Ultimate and Ultimate 64
 by Chris Kewl - chriskewl.com
+
+NEW IN V0.11
+- Turbo comes on by itself on an Ultimate 64 too (in V0.1 a game could stay
+  black there).
+- At the start the program checks that turbo, the REU and the command
+  interface are on, and says what's missing.
+- The search for the games folder works properly, shows where it's looking,
+  and RUN/STOP or <- ends it.
 
 WHAT IT NEEDS
 A C64 Ultimate or Ultimate 64 with turbo, a 16 MB REU and the command
@@ -9,9 +17,9 @@ c64u-2600.cfg turns them on, so keep it next to c64u-2600.prg.
 
 SETTING UP
 Copy the whole c64u-2600 folder to the SD card or a USB stick (anywhere up
-to 3 folders deep). On the C64 Ultimate, open the folder in the file
-browser and run c64u-2600.prg. c64u-2600.cfg next to it turns on the REU
-(16 MB), the command interface and the turbo registers while it runs.
+to 3 folders deep). On the C64 Ultimate or Ultimate 64, open the folder in
+the file browser and run c64u-2600.prg. c64u-2600.cfg next to it turns on the
+REU (16 MB), the command interface and the turbo registers while it runs.
 
 THE MENU
   CRSR up/down, joystick 2   choose a game
