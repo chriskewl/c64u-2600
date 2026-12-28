@@ -200,7 +200,7 @@ def game_list(total=54, games=None, name='All Games'):
     if total > 18:
         scrollbar(s, 39, 2, 18, total, 18, 0)
     hint(s, 'Strike Zone Xmas', '1-2 Players', details=True)
-    bar(s, 22, (name, 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
+    bar(s, 22, (f'1 of {total}', 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
     keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs' if name == 'All Games' else 'All', 'About', 'Quit'))
     return s
 
@@ -223,7 +223,7 @@ def game_page():
     s.put(19, 1, '♥', RED)
     s.put(19, 3, 'A favorite', LT)
     hint(s, 'RETURN plays. ← goes back to the list.')
-    bar(s, 22, ('7 Pictures', 'Info'), ('Game 1/54', 'Info'))
+    bar(s, 22, ('7 Pictures', 'Info'), ('1 of 54', 'Info'))
     keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, 'Unfav', 'About', 'Quit'))
     return s
 
