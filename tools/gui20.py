@@ -393,12 +393,12 @@ def buy_page():
     back_key(s, 31, 'F7')
     s.romrows = set(range(3, 18))
     qr(s, 3, 1, 'HTTPS://S.CHRISKEWL.COM/8EE1')
-    big(s, 3, 18, 'BUY', LGREEN)
-    big(s, 7, 26, 'NOW', LRED)
-    s.put(12, 18, 'FOR ATARI 2600 & 7800', YELLOW)
-    s.put(14, 18, 'STRIKE ZONE BOWLING', WHITE)
-    s.put(15, 18, 'CARTRIDGE, BOX, MANUAL', LT)
-    s.put(16, 18, 'AND POSTER AT ATARIAGE', LT)
+    big(s, 3, 17, 'BUY', LGREEN)
+    big(s, 7, 25, 'NOW', LRED)
+    s.put(12, 17, 'FOR ATARI 2600 & 7800', YELLOW)
+    s.put(14, 17, 'STRIKE ZONE BOWLING', WHITE)
+    s.put(15, 17, 'CARTRIDGE, BOX, MANUAL', LT)
+    s.put(16, 17, 'AND POSTER AT ATARIAGE', LT)
     s.put(18, 3, 'Scan the code or visit:', LT)
     s.put(19, 3, 'store.atariage.com/products/', CYAN)
     s.put(20, 3, 'strike-zone-bowling-atari-2600', CYAN)
@@ -445,7 +445,7 @@ def thanks():
     s = Scr()
     pages(s, 'Thanks', 3, 3)
     back_key(s, 21, 'F6')
-    r = 3
+    r = 2
     for n, t, c in (("The Games' Authors", 'Every game is theirs: see its page', LBLUE),
                     ('Gideon Zweijtzer', 'The Ultimate 64 and C64 Ultimate', CYAN),
                     ('Aleksi Eeben', 'Upic, the full-color picture mode', YELLOW),
@@ -453,7 +453,7 @@ def thanks():
                     ('AtariAge', 'The Atari 2600 community', YELLOW)):
         s.put(r, 1, n, c)
         s.put(r + 1, 3, t, LT)
-        r += 2 if n == 'Aleksi Eeben' else 3
+        r += 3
     s.put(20, 1, '...and you, for playing!', WHITE)
     return s
 
