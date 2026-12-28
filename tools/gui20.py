@@ -7,8 +7,9 @@ by Chris Kewl
 usage: gui20.py CHARGEN OUTDIR     (CHARGEN: the C64 character ROM, 4 KB)
 """
 import os
+import random
 import sys
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAL = [(0, 0, 0), (247, 247, 247), (141, 47, 52), (106, 212, 205), (152, 53, 164), (76, 180, 66),
@@ -26,6 +27,7 @@ class Scr:
     def __init__(self, rom=False):
         self.rom = rom
         self.c = [[(0x20, BLACK)] * 40 for _ in range(25)]
+        self.logo = False
         self.romrows = set()            # rows in the C64's own uppercase font (one font a row)
 
     def ch(self, r, c, code, col):
@@ -65,7 +67,39 @@ class Scr:
                     for x in range(8):
                         if b & (0x80 >> x):
                             px[32 + c * 8 + x, 35 + r * 8 + y] = col
-        im.convert('RGB').resize((768, 544), Image.NEAREST).save(path)
+        im = im.convert('RGB')
+        if self.logo:
+            sprites(im)
+        im.resize((768, 544), Image.NEAREST).save(path)
+
+
+STRIPES = [RED, ORANGE, YELLOW, GREEN, BLUE]
+
+
+def sprites(im):
+    """five wide sprites (one a stripe, 24 double-width dots) and two for the A"""
+    px, ox, oy = im.load(), 32 + 12, 35 + 8
+    rnd = random.Random(2600)
+    big = Image.new('L', (24 * 8, 38 * 8), 0)
+    d = ImageDraw.Draw(big)
+    P = lambda *v: [(x * 8, y * 8) for x, y in v]
+    d.polygon(P((9, 0), (15, 0), (24, 38), (18, 38), (16, 29), (8, 29), (6, 38), (0, 38)), fill=255)
+    d.polygon(P((12, 7), (15.5, 23), (8.5, 23)), fill=0)
+    a = big.resize((24, 38), Image.BOX).point(lambda v: 255 if v > 127 else 0).load()
+    on = lambda x, y: 0 <= x < 24 and 0 <= y < 38 and a[min(x, 23 - x), y]
+    for i, col in enumerate(STRIPES):
+        for y in range(6):
+            for w in range(24):
+                if not 8 <= w < 16 and rnd.random() < (.30 if y in (0, 5) else .05):
+                    continue
+                X, Y = w * 2, i * 8 + y
+                if any(on(X - 12 + dx, Y + dy) for dx in range(-2, 4) for dy in (-1, 0, 1)):
+                    continue
+                px[ox + X, oy + Y] = px[ox + X + 1, oy + Y] = PAL[col]
+    for y in range(38):
+        for x in range(24):
+            if on(x, y):
+                px[ox + 12 + x, oy + y] = PAL[WHITE]
 
 
 ROLE = {'Title': WHITE, 'Info': LBLUE, 'Alert': YELLOW, 'Warn': LRED, 'Done': LGREEN}
@@ -496,10 +530,7 @@ def searching():
 
 def boot(fail=False):
     s = Scr(rom=True)
-    # the logo: the beam drawing a picture, a line at a time
-    for i, (k, n) in enumerate(((PURPLE, 6), (BLUE, 6), (GREEN, 6), (YELLOW, 6), (ORANGE, 3))):
-        s.fill(1 + i, 2, n, 0xA0, k)
-    s.ch(5, 5, 0xA0, WHITE)
+    s.logo = True               # five wide sprites and two for the A
     s.put(1, 10, 'C64U', WHITE)
     s.put(1, 15, '2600', YELLOW)
     s.put(1, 20, 'V0.2', LT)
