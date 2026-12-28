@@ -185,7 +185,7 @@ def game_list(total=54, games=None, name='All Games'):
     s = Scr()
     top(s)
     favs = name == 'Favorites'
-    bar(s, 1, ('Games: Favorites' if favs else 'Games', 'Title'))
+    bar(s, 1, ('Games: Favorites' if favs else 'Games: All', 'Title'))
     games = games or GAMES
     for i, (n, g, y, fav) in enumerate(games):
         r = 2 + i
@@ -503,8 +503,7 @@ def no_games():
     return s
 
 
-def unfav_box(favs):
-    s = game_list(4, favs, 'Favorites')
+def unfav_box(s):
     box(s, 7, 10, 'Remove Favorite', WHITE)
     s.put(9, 5, 'Strike Zone Xmas', WHITE)
     s.put(11, 5, 'Are you sure you wish to', LT)
@@ -566,7 +565,7 @@ def main():
     for name, s in (
             ('01-boot', boot()), ('02-halt', boot(True)), ('04-no-games', no_games()),
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
-            ('07b-remove', unfav_box(favs)),
+            ('07b-remove', unfav_box(game_list(4, favs, 'Favorites'))), ('07c-remove-all', unfav_box(game_list())),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
             ('12-game-text', text_page()), ('13-config', config()), ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('17-about', about()),

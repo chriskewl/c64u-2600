@@ -150,7 +150,8 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    more searching the drives: only games/ next to the program, else No Games
    Found names that folder (findgames and the search screen come out).
    * marks a favorite on the list, Favorites and the game page (there F4 too).
-   Favorites: title Games: Favorites, no hearts, * asks Remove / Keep (07b);
+   Favorites: title Games: Favorites, no hearts. The full list's title: Games: All.
+   Removing a favorite asks Remove / Keep everywhere (07b, 07c); adding doesn't;
    Config > Confirm Unfav turns the question off. The
    Buy page says ORDER. + Next / - Prev on the key bar of page screens: asked
    SIDAmp (mail 2026-12-28 23:53Z), drawn that way meanwhile. Parts 1-3 (screens 1-9) approved;
