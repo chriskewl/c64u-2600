@@ -197,7 +197,8 @@ def game_list(total=54, games=None, name='All Games'):
         s.put(r, 33, y, b, rev)
     if total > 18:
         scrollbar(s, 39, 2, 18, total, 18, 0)
-    hint(s, 'Strike Zone Xmas', '1-2 Players', details=True)
+    hint(s, 'Strike Zone Xmas', '* Favorite', details=True)
+    s.put(21, 29, '*', YELLOW)
     bar(s, 22, (name, 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
     keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs' if name == 'All Games' else 'All', 'About', 'Quit'))
     return s
@@ -551,7 +552,7 @@ def main():
     fonts, out = (ck, rom[:2048]), sys.argv[2]
     os.makedirs(out, exist_ok=True)
     one = [GAMES[0]]
-    favs = [(n, g, y, 0) for n, g, y, _ in (GAMES[0], GAMES[4], GAMES[7], GAMES[13])]
+    favs = [(n, g, y, 1) for n, g, y, _ in (GAMES[0], GAMES[4], GAMES[7], GAMES[13])]
     for name, s in (
             ('01-boot', boot()), ('02-halt', boot(True)), ('04-no-games', no_games()),
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),

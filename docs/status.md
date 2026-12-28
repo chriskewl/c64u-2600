@@ -149,6 +149,10 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Decided by Chris: logo C (white A on worn rainbow stripes, 7 sprites); no
    more searching the drives: only games/ next to the program, else No Games
    Found names that folder (findgames and the search screen come out).
+   * marks a favorite on the list, Favorites and the game page (there F4 too);
+   the hint line on the lists says * Favorite. In Favorites an unmarked game
+   stays, without its heart, until you leave. Parts 1-3 (screens 1-9) approved;
+   no holiday scene.
 2. After the GUI changes: test as many games as we can for compatibility.
 
 Release package (GUI Standard v1.11, Ultimate-only programs): only
