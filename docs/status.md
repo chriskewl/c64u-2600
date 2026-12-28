@@ -140,7 +140,15 @@ needs `git add -f`), and after it release/publish.txt: pushing that file
 publishes (.github/workflows/publish-release.yml). First used for v0.11.
 Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
 
-## Next (v0.2 ideas)
+## Next: v0.2 (Chris, 2026-12-28)
+
+1. Move the menu to the Chris Kewl CBM Text-Based GUI Standard v1.0
+   (`/mnt/media/cbm/mailbox/shared/gui-standard/`). Mockups first:
+   docs/mockups/v0.2, drawn by tools/gui20.py. Nothing built until he
+   approves them.
+2. After the GUI changes: test as many games as we can for compatibility.
+
+## Other ideas
 
 - Strike Zone Bowling (regular) as a second game: fill in its version and
   date, pick its pictures (SCREENSHOT frames at 50 Hz).
