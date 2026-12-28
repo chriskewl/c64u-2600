@@ -1,0 +1,7 @@
+tag: v0.11
+title: C64U 2600 v0.11 - Holiday Preview
+commit: ee40aa76875265b3a58e33a66612991636b8fb7e
+notes: release/v0.11/notes.md
+zip: release/v0.11/c64u-2600-v0.11.zip
+md5: d24350f122537be506aadbef2e8a63e5
+prerelease: no
