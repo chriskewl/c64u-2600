@@ -68,8 +68,11 @@ warm    jsr setup
 +       jmp mainpage
 
 start   sei                      ; (no KERNAL interrupt with the KERNAL out)
-        lda #$35                 ; the engine images -> REU ENGBANK (their
-        sta $01                  ; place here becomes the buffers)
+        lda #$35
+        sta $01
+        jsr needchk              ; turbo, REU and command interface there? (or no return)
+                                 ; the engine images -> REU ENGBANK (their
+                                 ; place here becomes the buffers)
         ldx #6
 -       lda engregs,x
         sta $df02,x
@@ -149,14 +152,7 @@ slowdown
         sta $d031
 +       rts
 
-start2  lda UCMD                 ; command interface there?
-        and #$7f
-        cmp #$49
-        beq +
-        lda #<t_nouci
-        ldy #>t_nouci
-        jmp fatal
-+       jsr findgames
+start2  jsr findgames
         bcc +
         jmp nofolder
 +       jsr getpaths             ; this folder and screenshots/
@@ -229,86 +225,6 @@ clrrow  lda rowlo,x
         bpl -
         rts
 
-fatal   sta sp
-        sty sp+1
-        ldx #12
-        ldy #1
-        lda #7
-        jsr print
--       jmp -
-
-; nofolder: no games folder: say so, and show what the search saw (the
-; volumes and the last status text), to help find out why
-nofolder
-        lda #<t_nogames
-        sta sp
-        lda #>t_nogames
-        sta sp+1
-        ldx #10
-        ldy #1
-        lda #7
-        jsr print
-        lda #<t_started
-        sta sp
-        lda #>t_started
-        sta sp+1
-        ldx #12
-        ldy #1
-        lda #11
-        jsr print
-        lda #<startp
-        sta sp
-        lda #>startp
-        sta sp+1
-        jsr toscr
-        ldx #13
-        ldy #3
-        lda #15
-        jsr print
-        lda #<t_drives
-        sta sp
-        lda #>t_drives
-        sta sp+1
-        ldx #15
-        ldy #1
-        lda #11
-        jsr print
-        lda #0
-        sta depth
-        sta ivol
--       lda ivol
-        cmp lvln
-        bcs +
-        cmp #6
-        bcs +
-        jsr name32
-        clc
-        adc #<lists
-        sta sp
-        tya
-        adc #>lists
-        sta sp+1
-        jsr toscr
-        lda ivol
-        clc
-        adc #16
-        tax
-        ldy #3
-        lda #15
-        jsr print
-        inc ivol
-        jmp -
-+       lda #<stat
-        sta sp
-        lda #>stat
-        sta sp+1
-        jsr toscr
-        ldx #23
-        ldy #1
-        lda #11
-        jsr print
--       jmp -
-
 ; toscr: the 0-terminated ASCII text at sp to screen codes, in place
 toscr   ldy #0
 -       lda (sp),y
@@ -342,16 +258,29 @@ ucmd    lda UCTL
         bne -
         lda #$01                 ; push
         sta UCTL
-uwait   lda UCTL
+uwait   jsr pollst
+        lda UCTL
         and #$01                 ; command still pending
         bne uwait
 ; unext: wait for the next answer: data there, or Data Last / Data More
-unext   lda UCTL
+unext   jsr pollst
+        lda UCTL
         bmi +                    ; data available
         and #$30
         cmp #$20                 ; Data Last (nothing more)
         bne unext                ; (busy, or Data More not yet refilled)
 +       rts
+
+; pollst: RUN/STOP or <- pressed while waiting: noted in stopk (the search)
+pollst  lda #$7f
+        sta $dc00
+        lda $dc01
+        and #$82
+        eor #$82
+        ora stopk
+        sta stopk
+        rts
+stopk   !byte 0
 
 ; uread: the data of this answer to (dp), the status text to stat; cnt =
 ; bytes read (adds to cnt)
@@ -452,8 +381,10 @@ addch   ldx cmdlen
 ; ------------------------------------------------------------------ finding games/
 ; findgames: carry clear when the current directory is a games/ folder with
 ; .c26 files in it. Tries games/ where it starts; then walks the folders,
-; one CHANGE_DIR per folder name: from / (the drives) down to 3 folders
-; deep on each drive, looking in each folder for c64u-2600/games.
+; one CHANGE_DIR per folder name: from / (the drives), looking in each folder
+; for c64u-2600/games: first at the top of every drive, then down to 3
+; folders deep (a big card takes minutes: the search screen shows where it
+; is, RUN/STOP or <- ends it).
 MAXD    = 4                      ; drive + 3 folders
 NAMEL   = 32                     ; bytes a name (31 + 0)
 MAXN    = 32                     ; folders kept a level
@@ -466,17 +397,10 @@ findgames
         lda #>startp
         sta dp+1
         jsr udo
-        lda #0
-        ldy #63
-        sta startp,y
-        ldy #0                   ; (0-terminated: the answer has no 0)
--       lda startp,y
-        beq +
-        iny
-        cpy #63
-        bne -
-+       lda #0
-        sta startp,y
+        lda #0                   ; (0-terminated: the answer has no 0)
+        tay
+        sta (dp),y
+        sta startp + 63
         lda #$11                 ; CHANGE_DIR games (here)
         jsr cmd2
         lda #<s_games
@@ -487,19 +411,32 @@ findgames
         jsr cdtry
         bcs +
         rts
-+       lda #0
++       jsr srchscr              ; (startup.asm)
+        lda #1
+        sta maxd
+fpass   lda #0
         sta depth
-        sta tries
-fvisit  lda depth                ; in the folder at this depth (cwd = path)
-        beq +                    ; (/ has drives, not our folder)
+fvisit  jsr cdto                 ; into the folder at this depth
+        bcc +
+        jmp fback
++       lda #0
+        sta moved
+        lda depth
+        beq fdeep                ; (/ has drives, not our folder)
         jsr tryhere
         bcs +
         rts                      ; found
++       lda stopk
+        beq +
+        jmp fstop
 +       lda depth
-        cmp #MAXD
+        cmp maxd
         bcs fback
-        jsr cdto                 ; back to this folder, list its folders
+        lda moved                ; back to this folder, if tryhere left it
+        beq fdeep
+        jsr cdto
         bcs fback
+fdeep                            ; list its folders
         jsr lvlptr               ; tp = this depth's list
         jsr dirlist1
         ldy depth
@@ -510,8 +447,9 @@ fvisit  lda depth                ; in the folder at this depth (cwd = path)
 floop   ldy depth
         lda lvli,y
         cmp lvln,y
-        bcs fback
-        pha
+        bcc +
+        jmp fback
++        pha
         clc
         adc #1
         sta lvli,y
@@ -546,10 +484,18 @@ floop   ldy depth
         jmp fvisit
 fback   lda depth
         bne +
-        sec                      ; searched everywhere
-        rts
+        lda maxd
+        cmp #MAXD
+        beq fstop                ; searched everywhere
+        lda #MAXD
+        sta maxd
+        jmp fpass
 +       dec depth
         jmp floop
+fstop   sec
+        rts
+maxd    !byte 0
+moved   !byte 0                  ; tryhere went into a c64u-2600 without games
 
 ; lvlptr: tp = the folder list for this depth (lists + depth * MAXN * NAMEL)
 lvlptr  lda depth
@@ -600,7 +546,7 @@ cdsend  lda #<junk
         jmp uok
 
 ; tryhere: c64u-2600, then games, then .c26 files? (cwd = this folder)
-tryhere inc tries
+tryhere jsr srchnow              ; (startup.asm: show the folder, count it)
         lda #$11
         jsr cmd2
         lda #<s_ours
@@ -610,6 +556,7 @@ tryhere inc tries
         jsr addstr
         jsr cdsend
         bcs +
+        inc moved
         lda #$11
         jsr cmd2
         lda #<s_games
@@ -723,7 +670,6 @@ keepname
         rts
 
 depth   !byte 0
-tries   !byte 0
 lvln    !fill MAXD, 0
 lvli    !fill MAXD, 0
 
@@ -1089,7 +1035,13 @@ bldgame jsr loadfile             ; the whole file to REU $f80000
 
 lderr   lda #<t_lderr
         ldy #>t_lderr
-        jmp fatal
+fatal   sta sp
+        sty sp+1
+        ldx #12
+        ldy #1
+        lda #7
+        jsr print
+-       jmp -
 
 ; secent: A = section id -> goff (3 bytes), glen (3) from hdr's table
 secent  sta sid
@@ -1513,10 +1465,6 @@ rowlo   !for r, 0, 24 { !byte <($0400 + r * 40) }
 rowhi   !for r, 0, 24 { !byte >($0400 + r * 40) }
 
 t_head  !scr "c64u 2600 v0.1", 0
-t_nouci !scr "turn on the command interface", 0
-t_nogames !scr "no c64u-2600/games folder found", 0
-t_started !scr "started in:", 0
-t_drives !scr "drives:", 0
 t_newer !scr "requires a newer c64u 2600", 0
 t_kind  !scr "this kind of game isn't in v0.1", 0
 t_load  !scr "loading...", 0
@@ -1537,7 +1485,9 @@ cmdlen  !byte 0
 base0   !binary "base0.bin"      ; engine images (tools/build_loader.py): to
 base1   !binary "base1.bin"      ; the REU at the start, then this is WORK
 progend
-        !if progend > $d000 { !error "loader too big" }
+        !source "startup.asm"    ; start-up only: buffers later
+        !source "screens2.asm"
+        !if * > $d000 { !error "loader too big" }
 WORK    = base0                  ; buffers: see below
 GAMES   = WORK + $1800           ; game table: 64 x 64 bytes
 BUFA    = GAMES + $1000          ; packed chunk (the converter keeps each under 4K)

@@ -210,22 +210,47 @@ def header(s):
     s.put(0, 23, 'V0.1', LGREY)
 
 
-def needs(c64u=False, reu=False, cmd=False):
-    """shown instead of the list when the machine can't run the games:
-    each requirement with OK (green) or MISSING (yellow)"""
+def needs(turbo=False, reu=False, cmd=False):
+    """shown instead of the list when the machine can't run the games (all
+    three are required): each with OK (green) or MISSING (yellow), and where
+    to turn on the first one missing"""
     s = Screen()
     header(s)
     sbar(s, 1, [('SETUP NEEDED', 'ALERT')])
-    s.center(5, 'THE GAMES NEED AN', LGREY)
-    s.center(6, 'ULTIMATE 64 OR C64 ULTIMATE', WHITE)
-    box(s, 9, 4, 7, 32)
-    for i, (name, ok) in enumerate((('ULTIMATE 64 / C64U', c64u), ('REU ENABLED', reu), ('COMMAND INTERFACE', cmd))):
-        s.put(11 + i, 7, name, LGREY)
-        s.put(11 + i, 33 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
-    s.center(18, 'TURN ON IN THE ULTIMATE MENU (F2):', LGREY)
-    s.center(19, 'C64 AND CARTRIDGE SETTINGS', WHITE)
-    s.center(22, 'OR USE C64U-2600.CFG FROM THE ZIP', DGREY)
+    s.center(4, 'THE GAMES NEED A C64 ULTIMATE OR', LGREY)
+    s.center(5, 'ULTIMATE 64 WITH ALL OF THESE ON:', LGREY)
+    box(s, 7, 4, 7, 32)
+    for i, (name, ok) in enumerate((('TURBO', turbo), ('REU (16 MB)', reu), ('COMMAND INTERFACE', cmd))):
+        s.put(9 + i, 7, name, LGREY)
+        s.put(9 + i, 33 - (2 if ok else 7), 'OK' if ok else 'MISSING', 5 if ok else YELLOW)
+    if not turbo:
+        s.center(15, 'SET TURBO CONTROL TO:', LGREY)
+        s.put(16, 4, 'C64U', LGREY)
+        s.put(16, 10, 'C64U TURBO REGISTERS', WHITE)
+        s.put(17, 4, 'U64', LGREY)
+        s.put(17, 10, 'U64 TURBO REGISTERS', WHITE)
+    else:
+        s.center(15, 'TURN ON IN THE ULTIMATE MENU:', LGREY)
+        s.center(16, 'RAM EXPANSION UNIT, 16 MB' if not reu else 'COMMAND INTERFACE', WHITE)
+    s.center(20, 'OR KEEP C64U-2600.CFG NEXT TO', LGREY)
+    s.center(21, 'C64U-2600.PRG: IT TURNS THEM ON', LGREY)
     sbar(s, 24, [('PRESS ANY KEY TO RESET', 'INFO')])
+    return s
+
+
+def searching(path, looked):
+    """start-up, when games/ isn't next to the program: the folder being
+    looked in, so a big card doesn't look like a hang"""
+    s = Screen()
+    header(s)
+    sbar(s, 1, [('LOOKING FOR GAMES', 'TITLE')])
+    s.center(6, 'NO GAMES FOLDER NEXT TO THE PROGRAM,', LGREY)
+    s.center(7, 'SO THE DRIVES ARE BEING SEARCHED FOR', LGREY)
+    s.center(8, 'C64U-2600/GAMES', WHITE)
+    box(s, 11, 1, 5, 38)
+    s.put(13, 3, path[:34], WHITE)
+    s.put(18, 8, f'FOLDERS SEARCHED: {looked:4d}', LGREY)
+    sbar(s, 24, [('RUN/STOP: STOP LOOKING', 'INFO')])
     return s
 
 
@@ -825,6 +850,7 @@ if __name__ == '__main__':
                             ('full', [('NOT SAVED: CARD FULL', 10)]),
                             ('locked', [('CARD WRITE-PROTECTED', 10)])):
             shot_view(shots[1], parts).render(font, os.path.join(out, f'loader-ingame-{name}.png'))
+    needs(False, True, True).render(font, os.path.join(out, 'loader-needs-turbo.png'))
     needs(True, False, True).render(font, os.path.join(out, 'loader-needs-reu.png'))
-    needs(False, False, False).render(font, os.path.join(out, 'loader-needs-c64u.png'))
+    searching('/SD/NTSC & PAL/BOMBERLAND', 117).render(font, os.path.join(out, 'loader-searching.png'))
     print('written', out)

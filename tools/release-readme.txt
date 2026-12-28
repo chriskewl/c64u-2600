@@ -2,6 +2,11 @@ C64U 2600 V0.1 - HOLIDAY PREVIEW
 Atari 2600 games on the C64 Ultimate and Ultimate 64
 by Chris Kewl - chriskewl.com
 
+WHAT IT NEEDS
+A C64 Ultimate or Ultimate 64 with turbo, a 16 MB REU and the command
+interface on. All three are required: the games can't run without turbo.
+c64u-2600.cfg turns them on, so keep it next to c64u-2600.prg.
+
 SETTING UP
 Copy the whole c64u-2600 folder to the SD card or a USB stick (anywhere up
 to 3 folders deep). On the C64 Ultimate, open the folder in the file

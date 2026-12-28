@@ -210,10 +210,22 @@ font from chriskewl/sidamp-android (pass the font's path):
 ## Setup check
 
 The top line shows no CPU speed or REU size. At start-up the loader checks
-the machine instead, and if anything is missing it shows a SETUP NEEDED
-screen (docs/mockups/loader-needs-*.png) listing ULTIMATE 64 / C64U, REU ENABLED
-and COMMAND INTERFACE as OK or MISSING, with where to turn them on. Any key
-resets. The game list only appears when all three are OK.
+the machine instead (needchk, src/loader/startup.asm). All three are required:
+
+- Turbo: $D031 doesn't read $FF.
+- REU, 16 MB: a byte in bank $f8 survives writes to the banks a smaller REU
+  would wrap around to.
+- Command interface: $DF1D reads $C9.
+
+If anything is missing it shows SETUP NEEDED (docs/mockups/loader-needs-*.png)
+with OK or MISSING for each and how to turn on the first one missing. Any key
+resets; the menu never appears. (v0.1 R0 only checked the command interface:
+without turbo a game stayed black.)
+
+When games/ isn't where the loader starts it searches the drives for
+c64u-2600/games: the top of every drive first, then 3 folders deep, with
+LOOKING FOR GAMES (loader-searching.png) showing the folder and a count.
+RUN/STOP or ← ends the search.
 
 ## Ultimate 64 too
 

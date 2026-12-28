@@ -1,6 +1,10 @@
 """C64 memory with a 16 MB REU and the Ultimate command interface's DOS
 target, over a folder on this machine, for testing the loader.
 
+Tests of the setup check: MISSING=turbo,reu,uci (any of them) in the environment
+leaves that out; REUMB=2 makes the REU smaller (it wraps around).
+UCIWAIT=n: every command takes n cycles (a slow card).
+
 Follows 1541u-documentation (Core UCI Architecture, Ultimate DOS target):
 $DF1C status/control, $DF1D command data (reads $C9), $DF1E response data,
 $DF1F status text. Answers come as packets; the state is Data More while
@@ -35,9 +39,14 @@ class UCIMem(c64sim.C64Mem):
         self.log = []
         self.keys = set()           # (row, bit) held down
         self.joy2 = 0xFF
+        self.missing = os.environ.get('MISSING', '').split(',')
+        self.uciwait, self.ready = int(os.environ.get('UCIWAIT', '0')), 0
+        self.reumask = (int(os.environ.get('REUMB', '16')) << 20) - 1
 
     # ---- REU: 16 MB, all 8 bits of the bank register
     def reu_go(self, cmd):
+        if 'reu' in self.missing:
+            return
         r = self.reg
         c = r[2] | r[3] << 8
         e = r[4] | r[5] << 8 | r[6] << 16
@@ -46,9 +55,9 @@ class UCIMem(c64sim.C64Mem):
         for i in range(n):
             ca = c if fixc else (c + i) & 0xFFFF
             if cmd & 3 == 1:
-                self[ca] = self.reu[(e + i) & 0xFFFFFF]
+                self[ca] = self.reu[(e + i) & self.reumask]
             elif cmd & 3 == 0:
-                self.reu[(e + i) & 0xFFFFFF] = self[ca]
+                self.reu[(e + i) & self.reumask] = self[ca]
         if not fixc:
             c = (c + n) & 0xFFFF
         e = (e + n) & 0xFFFFFF
@@ -166,6 +175,8 @@ class UCIMem(c64sim.C64Mem):
         return self.answer([], '99,FUNCTION NOT IMPLEMENTED')
 
     def ustatus(self):
+        if self.uciwait and self.cpu.processorCycles < self.ready:
+            return BUSY | 0x01
         v = self.state
         if self.packets and self.pos < len(self.packets[0]):
             v |= 0x80
@@ -178,7 +189,11 @@ class UCIMem(c64sim.C64Mem):
         return (p & 3) and p & 4
 
     def __getitem__(self, a):
+        if a == 0xD031 and self.io_on():                 # turbo registers
+            return 0xFF if 'turbo' in self.missing else self.io[0x31]
         if 0xDF1C <= a <= 0xDF1F and self.io_on():
+            if 'uci' in self.missing:
+                return 0xFF
             if a == 0xDF1C:
                 return self.ustatus()
             if a == 0xDF1D:
@@ -215,6 +230,7 @@ class UCIMem(c64sim.C64Mem):
                     self.packets, self.state = [], IDLE
                 if v & 0x01:                             # push
                     self.run_cmd()
+                    self.ready = self.cpu.processorCycles + self.uciwait if self.uciwait else 0
                 if v & 0x02:                             # data accepted
                     if len(self.packets) > 1:
                         self.packets.pop(0)

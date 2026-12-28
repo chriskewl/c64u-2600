@@ -1,7 +1,8 @@
 """Runs the loader in the simulator and saves what's on the screen as PNG
 (as the mockups are drawn), after each step of a key script.
 usage: loadershot.py SDDIR FONT OUTPREFIX KEYS...
-KEYS: down up ret f1 f3 f5 f7 f2 f4 f6 f8 back star plus minus left right"""
+KEYS: down up ret f1 f3 f5 f7 f2 f4 f6 f8 back star plus minus left right stop
+LONG=n: cycles before the first picture (60000000)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
@@ -9,7 +10,7 @@ import ucisim, ref2600
 K = {'down': [(0, 7)], 'up': [(0, 7), (1, 7)], 'ret': [(0, 1)], 'f1': [(0, 4)], 'f3': [(0, 5)],
      'f5': [(0, 6)], 'f7': [(0, 3)], 'f2': [(0, 4), (1, 7)], 'f4': [(0, 5), (1, 7)], 'f6': [(0, 6), (1, 7)],
      'f8': [(0, 3), (1, 7)], 'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)],
-     'right': [(0, 2)], 'left': [(0, 2), (1, 7)]}
+     'right': [(0, 2)], 'left': [(0, 2), (1, 7)], 'stop': [(7, 7)]}
 if sys.argv[1] == '--render':                 # (CPython: PIL)
     import c64screen as C
     from PIL import Image, ImageFont
@@ -57,7 +58,7 @@ def shot(name):
     os.system(f'python3 {os.path.abspath(__file__)} --render {fontp} {p}')
 
 
-run(60_000_000)
+run(int(os.environ.get('LONG', '60000000')))
 shot('0')
 for i, k in enumerate(sys.argv[4:]):
     for key in K[k]: mem.keys.add(key)
