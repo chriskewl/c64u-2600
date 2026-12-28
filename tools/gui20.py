@@ -291,11 +291,11 @@ def help_page():
                                 ('F7', 'Take a Screenshot'), ('F8 or ←', 'Back to the Menu'))):
         s.put(5 + i, 3, k, YELLOW)
         s.put(5 + i, 13, t, LT)
-    s.put(11, 1, 'On the Keyboard', WHITE)
-    for i, (k, t) in enumerate((('W A S D', 'Player 1 Moves'), ('SPACE', 'Player 1 Button'), ('O K L ;', 'Player 2 Moves'),
-                                ('R SHIFT', 'Player 2 Button'))):
-        s.put(13 + i, 3, k, YELLOW)
-        s.put(13 + i, 13, t, LT)
+    s.put(11, 1, 'On the Keyboard (F5)', WHITE)
+    for i, row in enumerate((('', 'Player 1', 'Player 2'), ('Move', 'W A S D', 'O K L ;'),
+                             ('Button', 'SPACE', 'RIGHT SHIFT'))):
+        for c, t in zip((3, 13, 26), row):
+            s.put(13 + i, c, t, YELLOW if i and c > 3 else MD)
     return s
 
 
