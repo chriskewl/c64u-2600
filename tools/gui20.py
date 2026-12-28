@@ -546,4 +546,5 @@ def main():
         s.save(fonts, os.path.join(out, name + '.png'))
 
 
-main()
+if __name__ == '__main__':
+    main()
