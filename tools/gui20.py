@@ -26,6 +26,7 @@ class Scr:
     def __init__(self, rom=False):
         self.rom = rom
         self.c = [[(0x20, BLACK)] * 40 for _ in range(25)]
+        self.romrows = set()            # rows in the C64's own uppercase font (one font a row)
 
     def ch(self, r, c, code, col):
         assert 0 <= r < 25 and 0 <= c < 40, (r, c)
@@ -33,9 +34,10 @@ class Scr:
 
     def put(self, r, c, text, col, rev=False):
         for i, x in enumerate(text):
-            if x in SPECIAL and not (self.rom and x not in '[]←@↑'):
+            rom = self.rom or r in self.romrows
+            if x in SPECIAL and not (rom and x not in '[]←@↑'):
                 code = SPECIAL[x]
-            elif self.rom or x.islower():
+            elif rom or x.islower():
                 code = ord(x.upper()) & 0x3F if x.isalpha() else ord(x)
             else:
                 code = ord(x)
@@ -51,11 +53,11 @@ class Scr:
                 self.c[r][c] = (self.c[r][c][0], DK)
 
     def save(self, fonts, path):
-        f = fonts[1 if self.rom else 0]
         im = Image.new('P', (384, 272), 0)
         im.putpalette([v for p in PAL for v in p])
         px = im.load()
         for r in range(25):
+            f = fonts[1 if self.rom or r in self.romrows else 0]
             for c in range(40):
                 code, col = self.c[r][c]
                 for y in range(8):
@@ -144,11 +146,12 @@ GAMES = [('Strike Zone Xmas', 'Sports', '2023', 1)] + [(n, g, y, 0) for n, g, y 
     ('Orbit Four', 'Puzzle', '2024'), ('Pixel Pinball', 'Pinball', '2021'))]
 
 
-def game_list(total=54):
+def game_list(total=54, games=None, name='All Games'):
     s = Scr()
     top(s)
     bar(s, 1, ('Games', 'Title'))
-    for i, (n, g, y, fav) in enumerate(GAMES):
+    games = games or GAMES
+    for i, (n, g, y, fav) in enumerate(games):
         r = 2 + i
         if i == 0:
             s.fill(r, 1, 38, 0xA0, CYAN)
@@ -158,10 +161,11 @@ def game_list(total=54):
         s.put(r, 3, n, a, rev)
         s.put(r, 23, g, b, rev)
         s.put(r, 33, y, b, rev)
-    scrollbar(s, 39, 2, 18, total, 18, 0)
+    if total > 18:
+        scrollbar(s, 39, 2, 18, total, 18, 0)
     hint(s, 'Strike Zone Xmas', '1-2 Players', details=True)
-    bar(s, 22, ('All Games', 'Info'), ('Page 1/3', 'Info'))
-    keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs', 'About', 'Quit'))
+    bar(s, 22, (name, 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
+    keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs' if name == 'All Games' else 'All', 'About', 'Quit'))
     return s
 
 
@@ -256,10 +260,212 @@ def help_page():
         s.put(13 + i, 3, k, YELLOW)
         s.put(13 + i, 13, t, LT)
     hint(s, '+ and - or cursor keys turn the page.')
-    bar(s, 22, ('Page 2/4', 'Info'))
+    bar(s, 22, ('Page 2/5', 'Info'))
     keys(s, (None, None, None, 'Back'), (None, None, None, None))
     s.put(23, 1, '←', YELLOW)
     s.put(23, 4, 'Back', WHITE)
+    return s
+
+
+QUART = {0: 0x20, 1: 0x7E, 2: 0x7C, 4: 0x7B, 8: 0x6C, 5: 0x61, 10: 0xE1, 3: 0xE2, 12: 0x62, 9: 0x7F, 6: 0xFF,
+         7: 0xEC, 11: 0xFB, 13: 0xFC, 14: 0xFE, 15: 0xA0}     # bits: UL UR LL LR, the ROM font's quarter blocks
+
+
+def cells(s, r, c, bits, col):
+    """a bitmap (rows of 0/1) as quarter blocks; col: a color or one per cell row"""
+    h, w = len(bits), len(bits[0])
+    get = lambda y, x: bits[y][x] if y < h and x < w else 0
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            k = get(y, x) | get(y, x + 1) << 1 | get(y + 1, x) << 2 | get(y + 1, x + 1) << 3
+            s.ch(r + y // 2, c + x // 2, QUART[k], col if isinstance(col, int) else col[y // 2])
+
+
+def qr(s, r, c, text):
+    import segno
+    m = [[1 - v for v in row] for row in segno.make(text, micro=False, error='l').matrix]
+    n = len(m)
+    m = [[1] * (n + 4)] * 2 + [[1, 1] + row + [1, 1] for row in m] + [[1] * (n + 4)] * 2
+    cells(s, r, c, m, WHITE)
+
+
+def big(s, r, c, text, col):
+    rom = open(sys.argv[1], 'rb').read()
+    for i, x in enumerate(text):
+        g = rom[(ord(x) & 0x3F) * 8:][:8]
+        cells(s, r, c + 4 * i, [[b >> (7 - k) & 1 for k in range(8)] for b in g], col)
+
+
+def pages(s, title, page, of):
+    top(s)
+    bar(s, 1, (title, 'Title'))
+    hint(s, '+ and - or cursor keys turn the page.')
+    bar(s, 22, (f'Page {page}/{of}', 'Info'))
+    s.put(23, 1, '←', YELLOW)
+    s.put(23, 4, 'Back', WHITE)
+
+
+def back_key(s, col, cap):
+    s.put(23 if cap in 'F1F3F5F7' else 24, col, cap, CYAN, rev=True)
+    s.put(23 if cap in 'F1F3F5F7' else 24, col + 3, 'Back', WHITE)
+
+
+def key_page(title, page, of, groups):
+    s = Scr()
+    pages(s, title, page, of)
+    back_key(s, 31, 'F7')
+    r = 3
+    for head, rows in groups:
+        s.put(r, 1, head, WHITE)
+        r += 1
+        for k, t in rows:
+            s.put(r, 3, k, YELLOW)
+            s.put(r, 14, t, LT)
+            r += 1
+        r += 1
+    return s
+
+
+def help_list():
+    return key_page('Help', 1, 3, (
+        ('Game List', (('CRSR', 'Move Up and Down'), ('RETURN F1', 'Open the Game'), ('+ -', 'Turn the Page'),
+                       ('A-Z 0-9', 'Jump to a Name'), ('*', 'Favorite On / Off'))),
+        ('More Keys', (('F3', 'Pick a Random Game'), ('F5', 'Config'), ('F7', 'Help'), ('F2', 'Read the Disk Again'),
+                       ('F4', 'Favorites / All Games'), ('F6', 'About'), ('F8', 'Quit')))))
+
+
+def help_gamepage():
+    return key_page('Help', 2, 3, (
+        ('Game Page', (('RETURN F1', 'Play'), ('F3', 'Pictures and Screenshots'), ('F5', "This Game's Config"),
+                       ('F7', "This Game's Help"), ('F4 *', 'Favorite On / Off'), ('← RUN/STOP', 'Back to the List'))),))
+
+
+def text_page():
+    s = Scr()
+    pages(s, 'Help: Strike Zone Xmas', 3, 5)
+    back_key(s, 31, 'F7')
+    s.put(3, 1, 'Throwing', WHITE)
+    for i, t in enumerate(('Push left or right to line up your', 'bowler, then up to start the approach.', '',
+                           'Press fire once the shot meter has', 'filled up and begins to shrink:', '',
+                           '  At 0     Straight (tiny hook left)', '  Early    Spin right', '  Late     Spin left', '',
+                           'The further from 0, the more spin.', 'Every ball rolls at the same speed.')):
+        s.put(4 + i, 1, t, LT)
+    return s
+
+
+def buy_page():
+    s = Scr()
+    pages(s, 'Help: Strike Zone Xmas', 1, 5)
+    back_key(s, 31, 'F7')
+    s.romrows = set(range(3, 18))
+    qr(s, 3, 1, 'HTTPS://S.CHRISKEWL.COM/8EE1')
+    big(s, 3, 18, 'BUY', LGREEN)
+    big(s, 7, 26, 'NOW', LRED)
+    s.put(12, 18, 'FOR ATARI 2600 & 7800', YELLOW)
+    s.put(14, 18, 'STRIKE ZONE BOWLING', WHITE)
+    s.put(15, 18, 'CARTRIDGE, BOX, MANUAL', LT)
+    s.put(16, 18, 'AND POSTER AT ATARIAGE', LT)
+    s.put(18, 3, 'Scan the code or visit:', LT)
+    s.put(19, 3, 'store.atariage.com/products/', CYAN)
+    s.put(20, 3, 'strike-zone-bowling-atari-2600', CYAN)
+    return s
+
+
+def about():
+    s = Scr()
+    pages(s, 'About', 1, 3)
+    back_key(s, 21, 'F6')
+    s.romrows = set(range(3, 18))
+    qr(s, 3, 1, 'HTTPS://CHRISKEWL.COM')
+    big(s, 3, 20, 'C64U', WHITE)
+    big(s, 7, 20, '2600', YELLOW)
+    s.put(12, 19, 'V0.2 BY CHRIS KEWL', WHITE)
+    s.put(14, 19, 'ATARI 2600 GAMES', LT)
+    s.put(15, 19, 'ON THE C64 ULTIMATE', LT)
+    s.put(17, 19, 'CHRISKEWL.COM', CYAN)
+    s.put(19, 1, 'Build 01  2026-12-28 05:00', DK)
+    return s
+
+
+def about_machine():
+    s = Scr()
+    pages(s, 'About', 2, 3)
+    back_key(s, 21, 'F6')
+    r = 3
+    for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', 'v0.2 Build 01'), ('Built', '2026-12-28 05:00'),
+                                         ('By', 'Chris Kewl'))),
+                       ('This Machine', (('Computer', 'C64 Ultimate'), ('CPU Speed', '64 MHz'), ('REU', '16 MB'),
+                                         ('SID 1', '$D400, 8580'), ('TV', 'PAL'), ('Games In', '/SD/c64u-2600/games/')))):
+        s.put(r, 1, head, WHITE)
+        r += 1
+        for a, b in rows:
+            s.put(r, 3, a, MD)
+            s.put(r, 15, b, LT)
+            r += 1
+        r += 1
+    s.put(19, 1, 'Shown in crash and bug reports.', DK)
+    return s
+
+
+def thanks():
+    s = Scr()
+    pages(s, 'Thanks', 3, 3)
+    back_key(s, 21, 'F6')
+    r = 3
+    for n, t, c in (("The Games' Authors", 'Every game is theirs: see its page', LBLUE),
+                    ('Gideon Zweijtzer', 'The Ultimate 64 and C64 Ultimate', CYAN),
+                    ('Aleksi Eeben', 'Upic, the full-color picture mode', YELLOW),
+                    ('Run Stop Restored', 'The .fpi picture format', LGREEN), ('SIDAmp', 'The look and feel of the menus', LRED),
+                    ('AtariAge', 'The Atari 2600 community', YELLOW)):
+        s.put(r, 1, n, c)
+        s.put(r + 1, 3, t, LT)
+        r += 3
+    s.put(20, 1, '...and you, for playing!', WHITE)
+    return s
+
+
+def game_config():
+    s = Scr()
+    top(s)
+    bar(s, 1, ('Config: Strike Zone Xmas', 'Title'))
+    options(s, ('The 2600\'s Switches', ('TV', 'drop', 'Color', 0), ('Left Difficulty', 'drop', 'B (Easy)', 0),
+                ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
+                'Joysticks', ('Player 1', 'drop', 'Port 2', 0), ('Player 2', 'drop', 'Port 1', 0)), 0)
+    s.put(12, 20, ' Default Settings ', LT, rev=True)
+    hint(s, 'RETURN opens the choices.')
+    bar(s, 22, ('This Game Only', 'Info'), ('Group 1/2', 'Info'))
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, 'About', 'Quit'), off=('Undo',))
+    return s
+
+
+def dropdown():
+    s = config()
+    box(s, 7, 9, 'TV', WHITE)
+    s.put(9, 5, '( )', MD)
+    s.put(9, 9, 'Color', LT)
+    s.put(10, 5, '(', CYAN, rev=True)
+    s.ch(10, 6, 0xDD, CYAN)
+    s.put(10, 7, ')', CYAN, rev=True)
+    s.put(10, 9, 'B & W', WHITE)
+    button(s, 13, 6, 13, 'OK', False)
+    button(s, 13, 21, 13, 'Cancel', False)
+    s.put(21, 1, 'RETURN Picks One.                     ', LT)
+    return s
+
+
+def no_games():
+    s = Scr()
+    top(s)
+    bar(s, 1, ('Games', 'Title'))
+    bar(s, 22, ('No Games', 'Warn'))
+    keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs', 'About', 'Quit'))
+    box(s, 6, 11, 'No Games Found', LRED)
+    s.put(8, 5, 'No c64u-2600/games folder on', WHITE)
+    s.put(9, 5, 'any drive.', WHITE)
+    s.put(11, 5, 'Copy the whole c64u-2600', LT)
+    s.put(12, 5, 'folder to your SD card or USB.', LT)
+    button(s, 14, 6, 13, 'Look Again', True)
+    button(s, 14, 21, 13, 'Quit', False)
     return s
 
 
@@ -328,8 +534,15 @@ def main():
     ck = open(os.path.join(HERE, 'fonts', 'ck.fnt'), 'rb').read()[2:]
     fonts, out = (ck, rom[:2048]), sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    for name, s in (('1-boot', boot()), ('2-halt', boot(True)), ('3-list', game_list()), ('4-game', game_page()),
-                    ('5-config', config()), ('6-help', help_page()), ('7-quit', quit_box()), ('8-searching', searching())):
+    one = [GAMES[0]]
+    favs = [(n, g, y, 0) for n, g, y, _ in (GAMES[0], GAMES[4], GAMES[7], GAMES[13])]
+    for name, s in (
+            ('01-boot', boot()), ('02-halt', boot(True)), ('03-searching', searching()), ('04-no-games', no_games()),
+            ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
+            ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
+            ('12-game-text', text_page()), ('13-config', config()), ('14-drop-down', dropdown()),
+            ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('17-about', about()),
+            ('18-machine', about_machine()), ('19-thanks', thanks()), ('20-quit', quit_box())):
         s.save(fonts, os.path.join(out, name + '.png'))
 
 
