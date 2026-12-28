@@ -183,22 +183,22 @@ GAMES = [('Strike Zone Xmas', 'Sports', '2023', 1)] + [(n, g, y, 0) for n, g, y 
 def game_list(total=54, games=None, name='All Games'):
     s = Scr()
     top(s)
-    bar(s, 1, ('Games', 'Title'))
+    favs = name == 'Favorites'
+    bar(s, 1, ('Games: Favorites' if favs else 'Games', 'Title'))
     games = games or GAMES
     for i, (n, g, y, fav) in enumerate(games):
         r = 2 + i
         if i == 0:
             s.fill(r, 1, 38, 0xA0, CYAN)
         rev, a, b = i == 0, CYAN if i == 0 else LT, CYAN if i == 0 else MD
-        if fav:
+        if fav and not favs:
             s.ch(r, 1, 0xF4 if rev else 0x74, CYAN if rev else RED)
         s.put(r, 3, n, a, rev)
         s.put(r, 23, g, b, rev)
         s.put(r, 33, y, b, rev)
     if total > 18:
         scrollbar(s, 39, 2, 18, total, 18, 0)
-    hint(s, 'Strike Zone Xmas', '* Favorite', details=True)
-    s.put(21, 29, '*', YELLOW)
+    hint(s, 'Strike Zone Xmas', '1-2 Players', details=True)
     bar(s, 22, (name, 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
     keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs' if name == 'All Games' else 'All', 'About', 'Quit'))
     return s
@@ -268,12 +268,13 @@ def config():
     top(s)
     bar(s, 1, ('Config', 'Title'))
     options(s, ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0),
-                ('Screensaver', 'num', '2 Min', 0), ('Sounds', 'drop', 'Alerts', 0), None,
+                ('Screensaver', 'num', '2 Min', 0), ('Sounds', 'drop', 'Alerts', 0),
+                ('Confirm Unfav', 'check', 1, 0), None,
                 'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
                 ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
                 'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0),
-                ('Hold To Go Back', 'num', '2 Sec', 0)), 4)
-    s.put(19, 20, ' Test Joystick ', LT, rev=True)
+                ('Hold To Go Back', 'num', '2 Sec', 0)), 5)
+    s.put(20, 20, ' Test Joystick ', LT, rev=True)
     hint(s, 'A game\'s own Config wins over this.')
     bar(s, 22, ('Unsaved Changes', 'Warn'), ('Group 2/3', 'Info'))
     keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, 'About', 'Quit'))
@@ -504,6 +505,17 @@ def no_games():
     return s
 
 
+def unfav_box(favs):
+    s = game_list(4, favs, 'Favorites')
+    box(s, 7, 10, 'Remove Favorite', WHITE)
+    s.put(9, 5, 'Strike Zone Xmas', WHITE)
+    s.put(11, 5, 'Are you sure you wish to', LT)
+    s.put(12, 5, 'remove this from Favorites?', LT)
+    button(s, 14, 6, 13, 'Remove', False)
+    button(s, 14, 21, 13, 'Keep', True)
+    return s
+
+
 def quit_box():
     s = game_list()
     box(s, 8, 7, 'Quit', WHITE)
@@ -556,6 +568,7 @@ def main():
     for name, s in (
             ('01-boot', boot()), ('02-halt', boot(True)), ('04-no-games', no_games()),
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
+            ('07b-remove', unfav_box(favs)),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
             ('12-game-text', text_page()), ('13-config', config()), ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('17-about', about()),
