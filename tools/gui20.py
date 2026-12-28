@@ -494,10 +494,10 @@ def no_games():
     bar(s, 22, ('No Games', 'Warn'))
     keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs', 'About', 'Quit'))
     box(s, 6, 11, 'No Games Found', LRED)
-    s.put(8, 5, 'No c64u-2600/games folder on', WHITE)
-    s.put(9, 5, 'any drive.', WHITE)
-    s.put(11, 5, 'Copy the whole c64u-2600', LT)
-    s.put(12, 5, 'folder to your SD card or USB.', LT)
+    s.put(8, 5, 'No games in this folder:', LT)
+    s.put(9, 5, '/SD/c64u-2600/games/', WHITE)
+    s.put(11, 5, 'Copy .c26 games there, then', LT)
+    s.put(12, 5, 'pick Look Again.', LT)
     button(s, 14, 6, 13, 'Look Again', True)
     button(s, 14, 21, 13, 'Quit', False)
     return s
@@ -510,21 +510,6 @@ def quit_box():
     s.put(11, 5, 'The C64 will reset to BASIC.', LT)
     button(s, 13, 6, 13, 'Quit', False)
     button(s, 13, 21, 13, 'Stay', True)
-    return s
-
-
-def searching():
-    s = Scr()
-    top(s)
-    bar(s, 1, ('Games', 'Title'))
-    bar(s, 22, ('Looking For Games', 'Alert'))
-    keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs', 'About', 'Quit'))
-    box(s, 7, 10, 'Looking For Games', YELLOW)
-    s.put(9, 5, '…/NTSC & PAL/Bomberland/', WHITE)
-    for i in range(30):
-        s.ch(11, 5 + i, CHECKER, LGREEN)
-    s.put(12, 5, 'Folders 117', LGREEN)
-    button(s, 14, 13, 13, 'Cancel', True)
     return s
 
 
@@ -568,7 +553,7 @@ def main():
     one = [GAMES[0]]
     favs = [(n, g, y, 0) for n, g, y, _ in (GAMES[0], GAMES[4], GAMES[7], GAMES[13])]
     for name, s in (
-            ('01-boot', boot()), ('02-halt', boot(True)), ('03-searching', searching()), ('04-no-games', no_games()),
+            ('01-boot', boot()), ('02-halt', boot(True)), ('04-no-games', no_games()),
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
             ('12-game-text', text_page()), ('13-config', config()), ('14-drop-down', dropdown()),

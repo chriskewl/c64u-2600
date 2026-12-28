@@ -146,6 +146,9 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    (`/mnt/media/cbm/mailbox/shared/gui-standard/`). Mockups first:
    docs/mockups/v0.2, drawn by tools/gui20.py. Nothing built until he
    approves them.
+   Decided by Chris: logo C (white A on worn rainbow stripes, 7 sprites); no
+   more searching the drives: only games/ next to the program, else No Games
+   Found names that folder (findgames and the search screen come out).
 2. After the GUI changes: test as many games as we can for compatibility.
 
 Release package (GUI Standard v1.11, Ultimate-only programs): only
