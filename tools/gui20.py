@@ -215,17 +215,15 @@ def game_page():
             ('Genre', 'Sports'), ('Players', '1-2'), ('Controls', 'Joystick'), ('Region', 'PAL50'),
             ('License', 'Shared with permission'))
     for i, (a, b) in enumerate(rows):
-        s.put(5 + i, 3, a, MD)
-        s.put(5 + i, 15, b, LT)
-    s.put(14, 1, 'This Game Starts With', WHITE)
+        s.put(6 + i, 3, a, MD)
+        s.put(6 + i, 15, b, LT)
+    s.put(15, 1, 'This Game Starts With', WHITE)
     for i, (a, b) in enumerate((('TV', 'Color'), ('Difficulty', 'B / B'), ('Player 1', 'Joystick Port 2'))):
-        s.put(15 + i, 3, a, MD)
-        s.put(15 + i, 15, b, LT)
-    s.put(19, 1, '♥', RED)
-    s.put(19, 3, 'A favorite', LT)
+        s.put(17 + i, 3, a, MD)
+        s.put(17 + i, 15, b, LT)
     hint(s, 'RETURN plays. ← goes back to the list.')
-    bar(s, 22, ('7 Pictures', 'Info'), ('1 of 54', 'Info'))
-    keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, 'Unfav', None, None))
+    bar(s, 22, ('7 Shots', 'Info'), ('♥ Favorite', 'Info'), ('1 of 54', 'Info'))
+    keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, None, None, None))
     return s
 
 
@@ -237,7 +235,7 @@ def options(s, rows, sel, col=20, w=16, r=3):
             continue
         if isinstance(row, str):
             s.put(r, 1, row, WHITE)
-            r += 1
+            r += 2              # a blank row under each heading
             continue
         name, kind, val, changed = row
         on = n == sel
@@ -264,21 +262,27 @@ def options(s, rows, sel, col=20, w=16, r=3):
         r += 1
 
 
-def config():
+CONFIG = (('Menu', (('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0), ('Screensaver', 'num', '2 Min', 0),
+                    ('Sounds', 'drop', 'Alerts', 0)), 'Default Settings', 'RETURN or fire turns it on or off.'),
+          ('Favorites', (('Ask to Remove', 'check', 1, 0),), '', 'Ask before * removes a favorite.'),
+          ('New Games Start With', (('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
+                                    ('Right Difficulty', 'drop', 'B (Easy)', 0)), '', "A game's own Config wins over this."),
+          ('Joystick', (('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0),
+                        ('Hold To Go Back', 'num', '2 Sec', 0)), 'Test Joystick', 'RETURN opens the choices.'))
+
+
+def config(g):
+    name, rows, btn, tip = CONFIG[g]
     s = Scr()
     top(s)
     bar(s, 1, ('Config', 'Title'))
-    options(s, ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0),
-                ('Screensaver', 'num', '2 Min', 0), ('Sounds', 'drop', 'Alerts', 0), None,
-                'Favorites', ('Ask to Remove', 'check', 1, 0), None,
-                'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
-                ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
-                'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0),
-                ('Hold To Go Back', 'num', '2 Sec', 0)), 5, r=2)
-    s.put(20, 20, ' Test Joystick ', LT, rev=True)
-    hint(s, 'A game\'s own Config wins over this.')
-    bar(s, 22, ('Unsaved Changes', 'Warn'), ('Group 3/4', 'Info'))
-    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None))
+    options(s, (name,) + rows, 0)
+    if btn:
+        s.put(6 + len(rows), 20, f' {btn} ', LT, rev=True)
+    hint(s, tip)
+    changed = any(r[3] for r in rows)
+    bar(s, 22, ('Unsaved Changes', 'Warn') if changed else (name, 'Info'), (f'Group {g + 1}/4', 'Info'))
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=() if changed else ('Undo',))
     return s
 
 
@@ -465,7 +469,7 @@ def game_config():
     options(s, ('The 2600\'s Switches', ('TV', 'drop', 'Color', 0), ('Left Difficulty', 'drop', 'B (Easy)', 0),
                 ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
                 'Joysticks', ('Player 1', 'drop', 'Port 2', 0), ('Player 2', 'drop', 'Port 1', 0)), 0)
-    s.put(12, 20, ' Default Settings ', LT, rev=True)
+    s.put(14, 20, ' Default Settings ', LT, rev=True)
     hint(s, 'This game only. RETURN opens choices.')
     bar(s, 22, ('The 2600\'s Switches', 'Info'), ('Group 1/2', 'Info'))
     keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',))
@@ -473,7 +477,7 @@ def game_config():
 
 
 def dropdown():
-    s = config()
+    s = config(2)
     box(s, 7, 9, 'TV', WHITE)
     s.put(9, 5, '( )', MD)
     s.put(9, 9, 'Color', LT)
@@ -567,7 +571,8 @@ def main():
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
             ('07b-remove', unfav_box(game_list(4, favs, 'Favorites'))), ('07c-remove-all', unfav_box(game_list())),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
-            ('12-game-text', text_page()), ('13-config', config()), ('14-drop-down', dropdown()),
+            ('12-game-text', text_page()), ('13-config', config(0)), ('13b-config', config(1)), ('13c-config', config(2)),
+            ('13d-config', config(3)), ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('17-about', about()),
             ('18-machine', about_machine()), ('19-thanks', thanks()), ('20-quit', quit_box())):
         s.save(fonts, os.path.join(out, name + '.png'))
