@@ -157,7 +157,8 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Removing a favorite asks Remove / Keep everywhere (07b, 07c); adding doesn't;
    Config > Confirm Unfav turns the question off. The
    Buy page says ORDER. + Next / - Prev on the key bar of page screens: asked
-   SIDAmp (mail 2026-12-28 23:53Z), drawn that way meanwhile. Parts 1-3 (screens 1-9) approved;
+   SIDAmp (mail 2026-12-28 23:53Z), drawn that way meanwhile. One Back on the key bar (F7, or F6 in About);
+   ← and RUN/STOP still go back. Parts 1-3 (screens 1-9) approved;
    no holiday scene.
 2. After the GUI changes: test as many games as we can for compatibility.
 

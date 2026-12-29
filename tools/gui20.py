@@ -333,9 +333,7 @@ def pages(s, title, page, of):
     top(s)
     bar(s, 1, (title, 'Title'))
     bar(s, 22, (f'Page {page}/{of}', 'Info'))
-    s.put(23, 1, '←', YELLOW)
-    s.put(23, 4, 'Back', WHITE)
-    for c, k, t, on in ((11, '+', 'Next', page < of), (21, '-', 'Prev', page > 1)):
+    for c, k, t, on in ((1, '+', 'Next', page < of), (11, '-', 'Prev', page > 1)):
         s.put(23, c, k, CYAN if on else DK, rev=True)
         s.put(23, c + 3, t, WHITE if on else DK)
 
