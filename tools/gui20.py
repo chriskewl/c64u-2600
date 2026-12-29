@@ -466,8 +466,8 @@ def game_config():
                 ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
                 'Joysticks', ('Player 1', 'drop', 'Port 2', 0), ('Player 2', 'drop', 'Port 1', 0)), 0)
     s.put(12, 20, ' Default Settings ', LT, rev=True)
-    hint(s, 'RETURN opens the choices.')
-    bar(s, 22, ('This Game Only', 'Info'), ('Group 1/2', 'Info'))
+    hint(s, 'This game only. RETURN opens choices.')
+    bar(s, 22, ('The 2600\'s Switches', 'Info'), ('Group 1/2', 'Info'))
     keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',))
     return s
 
