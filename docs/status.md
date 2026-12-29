@@ -159,7 +159,8 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Buy page says ORDER. Standard v1.12 (approved by Chris): - Prev
    column 1, + Next column 11, one Back (F7, or F6 in About).
    Game instructions: heading at column 1, text indented to column 3 (36 wide:
-   rewrap game.txt pages). A blank row under every heading
+   rewrap game.txt pages). One row of keys: status bar row 23, keys row 24 (F6 Back
+   too), hint row 22; v1.12 has the bar on 22 always. A blank row under every heading
    (Help, game page, Config). Game page: Favorite is a status bar label (heart),
    F4 and * work but aren't shown. Config: one group at a time (13, 13b-13d).
    About and Quit only on the main lists, not on the game page, Config or Help; ← and RUN/STOP still go back. Parts 1-3 (screens 1-9) approved;

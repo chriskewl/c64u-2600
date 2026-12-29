@@ -158,6 +158,11 @@ def hint(s, main, fact='', details=False):
         s.put(21, 39 - len(fact), fact, LT)
 
 
+def settle(s):
+    """one row of keys: the hint, the status bar and the keys sit on rows 22-24"""
+    s.c[21:25] = [[(0x20, BLACK)] * 40] + s.c[21:24]
+
+
 def scrollbar(s, col, r0, h, total, shown, t):
     th = max(1, (h * shown + total // 2) // total)
     tp = h - th if t + shown >= total else (h - th) * t // (total - shown)
@@ -236,6 +241,7 @@ def game_page():
     hint(s, 'RETURN plays. ← goes back to the list.')
     bar(s, 22, ('7 Shots', 'Info'), ('♥ Favorite', 'Info'), ('1 of 54', 'Info'))
     keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, None, None, None))
+    settle(s)
     return s
 
 
@@ -295,6 +301,7 @@ def config(g):
     changed = any(r[3] for r in rows)
     bar(s, 22, ('Unsaved Changes', 'Warn') if changed else (name, 'Info'), (f'Group {g + 1}/4', 'Info'))
     keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=() if changed else ('Undo',))
+    settle(s)
     return s
 
 
@@ -303,7 +310,7 @@ def help_page():
     pages(s, 'Help: Strike Zone Xmas', 2, 5)
     back_key(s, 31, 'F7')
     s.put(3, 1, 'Keys While You Play', WHITE)
-    for i, (k, t) in enumerate((('F1', 'Game Reset'), ('F3', 'Game Select'), ('F5', 'Play With the Keyboard'),
+    for i, (k, t) in enumerate((('F1', 'Game Reset'), ('F3', 'Game Select'), ('F5', 'Joysticks / Keyboard'),
                                 ('F7', 'Take a Screenshot'), ('F8 or ←', 'Back to the Menu'))):
         s.put(5 + i, 3, k, YELLOW)
         s.put(5 + i, 13, t, LT)
@@ -347,15 +354,15 @@ def big(s, r, c, text, col):
 def pages(s, title, page, of):
     top(s)
     bar(s, 1, (title, 'Title'))
-    bar(s, 22, (f'Page {page}/{of}', 'Info'))
+    bar(s, 23, (f'Page {page}/{of}', 'Info'))
     for c, k, t, on in ((1, '-', 'Prev', page > 1), (11, '+', 'Next', page < of)):
-        s.put(23, c, k, CYAN if on else DK, rev=True)
-        s.put(23, c + 3, t, WHITE if on else DK)
+        s.put(24, c, k, CYAN if on else DK, rev=True)
+        s.put(24, c + 3, t, WHITE if on else DK)
 
 
 def back_key(s, col, cap):
-    s.put(23 if cap in 'F1F3F5F7' else 24, col, cap, CYAN, rev=True)
-    s.put(23 if cap in 'F1F3F5F7' else 24, col + 3, 'Back', WHITE)
+    s.put(24, col, cap, CYAN, rev=True)
+    s.put(24, col + 3, 'Back', WHITE)
 
 
 def key_page(title, page, of, groups):
@@ -485,6 +492,7 @@ def game_config():
     hint(s, 'This game only. RETURN opens choices.')
     bar(s, 22, ('The 2600\'s Switches', 'Info'), ('Group 1/2', 'Info'))
     keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',))
+    settle(s)
     return s
 
 
@@ -499,7 +507,7 @@ def dropdown():
     s.put(10, 9, 'B & W', WHITE)
     button(s, 13, 6, 13, 'OK', False)
     button(s, 13, 21, 13, 'Cancel', False)
-    s.put(21, 1, 'RETURN Picks One.                     ', LT)
+    s.put(22, 1, 'RETURN Picks One.                     ', LT)
     return s
 
 
