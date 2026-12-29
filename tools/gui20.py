@@ -377,11 +377,13 @@ def text_page():
     pages(s, 'Help: Strike Zone Xmas', 3, 5)
     back_key(s, 31, 'F7')
     s.put(3, 1, 'Throwing', WHITE)
-    for i, t in enumerate(('Push left or right to line up your', 'bowler, then up to start the approach.', '',
+    for i, t in enumerate(('Push left or right to line up your', 'bowler, then up to start the', 'approach.', '',
                            'Press fire once the shot meter has', 'filled up and begins to shrink:', '',
-                           '  At 0     Straight (tiny hook left)', '  Early    Spin right', '  Late     Spin left', '',
+                           '  At 0   Straight (tiny hook left)',
+                           '  Early  Spin right', '  Late   Spin left', '',
                            'The further from 0, the more spin.', 'Every ball rolls at the same speed.')):
-        s.put(4 + i, 1, t, LT)
+        assert len(t) <= 36, t
+        s.put(4 + i, 3, t, LT)
     return s
 
 
