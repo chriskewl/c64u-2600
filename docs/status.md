@@ -152,6 +152,8 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    * marks a favorite on the list, Favorites and the game page (there F4 too).
    Favorites: title Games: Favorites, no hearts. The full list's title: Games: All.
    Bottom left of the lists: 1 of 54 (the picked game's place).
+   Game page: By A & B centered under the title in light green, then About This
+   Game (the .c26 field stays A, B; the menu swaps the last comma for &).
    Removing a favorite asks Remove / Keep everywhere (07b, 07c); adding doesn't;
    Config > Confirm Unfav turns the question off. The
    Buy page says ORDER. + Next / - Prev on the key bar of page screens: asked
