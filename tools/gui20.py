@@ -77,6 +77,9 @@ class Scr:
 STRIPES = [RED, ORANGE, YELLOW, GREEN, BLUE]
 
 
+LOGO = 'bar'            # the A: 'bar', 'open' (no crossbar), 'split' (two strokes)
+
+
 def sprites(im):
     """five wide sprites (one a stripe, 24 double-width dots) and two for the A"""
     px, ox, oy = im.load(), 32 + 12, 35 + 8
@@ -84,8 +87,13 @@ def sprites(im):
     big = Image.new('L', (24 * 8, 38 * 8), 0)
     d = ImageDraw.Draw(big)
     P = lambda *v: [(x * 8, y * 8) for x, y in v]
-    d.polygon(P((9, 0), (15, 0), (24, 38), (18, 38), (16, 29), (8, 29), (6, 38), (0, 38)), fill=255)
-    d.polygon(P((12, 7), (15.5, 23), (8.5, 23)), fill=0)
+    if LOGO == 'bar':
+        d.polygon(P((9, 0), (15, 0), (24, 38), (18, 38), (16, 29), (8, 29), (6, 38), (0, 38)), fill=255)
+        d.polygon(P((12, 7), (15.5, 23), (8.5, 23)), fill=0)
+    elif LOGO == 'open':
+        d.polygon(P((9, 0), (15, 0), (24, 38), (18, 38), (12, 10), (6, 38), (0, 38)), fill=255)
+    else:
+        d.polygon(P((6, 0), (11, 0), (6, 38), (0, 38)), fill=255)
     a = big.resize((24, 38), Image.BOX).point(lambda v: 255 if v > 127 else 0).load()
     on = lambda x, y: 0 <= x < 24 and 0 <= y < 38 and a[min(x, 23 - x), y]
     for i, col in enumerate(STRIPES):
@@ -94,6 +102,8 @@ def sprites(im):
                 if not 8 <= w < 16 and rnd.random() < (.30 if y in (0, 5) else .05):
                     continue
                 X, Y = w * 2, i * 8 + y
+                if LOGO != 'bar' and abs(X - 23) < 12 and any(on(x, Y) for x in range(min(X, 47 - X) - 11)):
+                    continue        # between the legs stays black
                 if any(on(X - 12 + dx, Y + dy) for dx in range(-2, 4) for dy in (-1, 0, 1)):
                     continue
                 px[ox + X, oy + Y] = px[ox + X + 1, oy + Y] = PAL[col]
