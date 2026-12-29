@@ -81,8 +81,10 @@ LOGO = 'open'           # the A: 'bar', 'open' (no crossbar), 'split' (two strok
 
 
 def sprites(im):
-    """five wide sprites (one a stripe, 24 double-width dots) and two for the A"""
-    px, ox, oy = im.load(), 32 + 12, 35 + 8
+    """all 8 sprites, no raster tricks: 64 dots wide, like [FAILED]. Two for the A. The
+    stripes are three multicolor sprites a side (24 dots wide, double-width dots): red
+    own + orange shared, yellow own, green own + blue shared"""
+    px, ox, oy = im.load(), 32, 35 + 8
     rnd = random.Random(2600)
     big = Image.new('L', (24 * 8, 38 * 8), 0)
     d = ImageDraw.Draw(big)
@@ -98,19 +100,19 @@ def sprites(im):
     on = lambda x, y: 0 <= x < 24 and 0 <= y < 38 and a[min(x, 23 - x), y]
     for i, col in enumerate(STRIPES):
         for y in range(6):
-            for w in range(24):
-                if not 8 <= w < 16 and rnd.random() < (.30 if y in (0, 5) else .05):
+            for w in range(32):
+                if not 12 <= w < 20 and rnd.random() < (.30 if y in (0, 5) else .05):
                     continue
                 X, Y = w * 2, i * 8 + y
-                if LOGO != 'bar' and abs(X - 23) < 12 and any(on(x, Y) for x in range(min(X, 47 - X) - 11)):
-                    continue        # between the legs stays black
-                if any(on(X - 12 + dx, Y + dy) for dx in range(-2, 4) for dy in (-1, 0, 1)):
+                if 24 <= X < 40:
+                    continue        # behind the A: no sprite there
+                if any(on(X - 20 + dx, Y + dy) for dx in range(-2, 4) for dy in (-1, 0, 1)):
                     continue
                 px[ox + X, oy + Y] = px[ox + X + 1, oy + Y] = PAL[col]
     for y in range(38):
         for x in range(24):
             if on(x, y):
-                px[ox + 12 + x, oy + y] = PAL[WHITE]
+                px[ox + 20 + x, oy + y] = PAL[WHITE]
 
 
 ROLE = {'Title': WHITE, 'Info': LBLUE, 'Alert': YELLOW, 'Warn': LRED, 'Done': LGREEN}
@@ -539,13 +541,13 @@ def quit_box():
 
 def boot(fail=False):
     s = Scr(rom=True)
-    s.logo = True               # five wide sprites and two for the A
-    s.put(1, 10, 'C64U', WHITE)
-    s.put(1, 15, '2600', YELLOW)
-    s.put(1, 20, 'V0.2', LT)
-    s.put(2, 10, 'ATARI 2600 GAMES ON A C64U', LBLUE)
-    s.put(3, 10, 'BY CHRIS KEWL', LT)
-    s.put(5, 10, 'BUILD 01 2026-12-28 05:00', DK)
+    s.logo = True               # see sprites()
+    s.put(1, 9, 'C64U', WHITE)
+    s.put(1, 14, '2600', YELLOW)
+    s.put(1, 19, 'V0.2', LT)
+    s.put(2, 9, 'ATARI 2600 GAMES ON A C64U', LBLUE)
+    s.put(3, 9, 'BY CHRIS KEWL', LT)
+    s.put(5, 9, 'BUILD 01 2026-12-28 05:00', DK)
     ok = [('OK', 'C64 ULTIMATE, PAL'), ('OK', 'COMMAND INTERFACE')]
     if fail:
         steps = [('OK', 'ULTIMATE 64-II, PAL'), ('OK', 'COMMAND INTERFACE'), ('OK', 'REU: 16 MB'),
