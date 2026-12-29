@@ -149,21 +149,24 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Decided by Chris: the logo (white A with no crossbar on worn rainbow stripes as wide as [FAILED], 8 sprites); no
    more searching the drives: only games/ next to the program, else No Games
    Found names that folder (findgames and the search screen come out).
-   * marks a favorite on the list, Favorites and the game page (there F4 too).
+   * marks a favorite on the list, Favorites and the game page.
    Favorites: title Games: Favorites, no hearts. The full list's title: Games: All.
    Bottom left of the lists: 1 of 54 (the picked game's place).
    Game page: By A & B centered under the title in light green, then About This
    Game (the .c26 field stays A, B; the menu swaps the last comma for &).
    Removing a favorite asks Remove / Keep everywhere (07b, 07c); adding doesn't;
    Config > Favorites > Ask to Remove turns the question off. The
-   Buy page says ORDER. Standard v1.12 (approved by Chris): - Prev
-   column 1, + Next column 11, one Back (F7, or F6 in About).
-   Game instructions: heading at column 1, text indented to column 3 (36 wide:
-   rewrap game.txt pages). One row of keys: status bar row 23, keys row 24 (F6 Back
-   too), hint row 22; v1.12 has the bar on 22 always. A blank row under every heading
-   (Help, game page, Config). Game page: Favorite is a status bar label (heart),
-   F4 and * work but aren't shown. Config: one group at a time (13, 13b-13d).
-   About and Quit only on the main lists, not on the game page, Config or Help; ← and RUN/STOP still go back. Parts 1-3 (screens 1-9) approved;
+   Buy page says ORDER. Drawings match GUI Standard v1.2 (approved by
+   Chris 2026-12-29): one row of keys sits on row 24, bar 23, hint 22; hints
+   centered in mid gray, a name with one fact at the ends; - Prev column 1, + Next
+   11, one Back at 31; a blank row under every heading. Config is one scrolling
+   list (+ and - jump a group); leaving never asks, a yellow * by F5 Config until
+   saved, Quit then asks Save / Quit / Stay (20b). Look settings: Hint Position,
+   Hint Style. Joystick: one Hold Time. Game page: heart + Favorite in the middle
+   of the status bar; only * works there, F4 does nothing. About and Quit only on
+   the main lists. Logo and words on rows 0-4, steps from row 6.
+   Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
+   game.txt pages). Parts 1-3 (screens 1-9) approved;
    no holiday scene.
 2. After the GUI changes: test as many games as we can for compatibility.
 

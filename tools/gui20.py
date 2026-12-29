@@ -84,7 +84,7 @@ def sprites(im):
     """all 8 sprites, no raster tricks: 64 dots wide, like [FAILED]. Two for the A. The
     stripes are three multicolor sprites a side (24 dots wide, double-width dots): red
     own + orange shared, yellow own, green own + blue shared"""
-    px, ox, oy = im.load(), 32, 35 + 8
+    px, ox, oy = im.load(), 32, 35
     rnd = random.Random(2600)
     big = Image.new('L', (24 * 8, 38 * 8), 0)
     d = ImageDraw.Draw(big)
@@ -122,7 +122,7 @@ def bar(s, row, *items):
     """the standard's bar: up to 3 (text, role) items, the line glowing round them"""
     n = len(items)
     w = [len(t) + 2 for t, _ in items]
-    pos = [(40 - w[0]) // 2] if n == 1 else [3, 37 - w[1]] if n == 2 else [3, (40 - w[1]) // 2, 37 - w[2]]
+    pos = [(40 - w[0]) // 2] if n == 1 else [3, 37 - w[1]] if n == 2 else [3, (40 + w[0] - w[2] - w[1]) // 2, 37 - w[2]]
     glow = [DK] * 40
     for x, ww in zip(pos, w):
         for d, k in ((4, MD), (3, MD), (2, LT), (1, LT)):
@@ -148,14 +148,18 @@ def keys(s, odd, even, off=()):
         for i, t in enumerate(row):
             if t:
                 assert len(t) <= 7 or i == 3
-                s.put(r, 1 + 10 * i, f'F{base + 2 * i}', CYAN, rev=True)
+                s.put(r, 1 + 10 * i, f'F{base + 2 * i}', DK if t in off else CYAN, rev=True)
                 s.put(r, 4 + 10 * i, t, DK if t in off else WHITE)
 
 
-def hint(s, main, fact='', details=False):
-    s.put(21, 1, main, WHITE if details else LT)
+def hint(s, text, fact=''):
+    """row 21 (settle moves it down): a name and its one fact at the ends, or a centered hint"""
     if fact:
-        s.put(21, 39 - len(fact), fact, LT)
+        s.put(21, 2, text, LT)
+        s.put(21, 38 - len(fact), fact, MD)
+    else:
+        assert len(text) <= 36, text
+        s.put(21, 2 + (36 - len(text)) // 2, text, MD)
 
 
 def settle(s):
@@ -216,7 +220,7 @@ def game_list(total=54, games=None, name='All Games'):
         s.put(r, 33, y, b, rev)
     if total > 18:
         scrollbar(s, 39, 2, 18, total, 18, 0)
-    hint(s, 'Strike Zone Xmas', '1-2 Players', details=True)
+    hint(s, 'Strike Zone Xmas', '1-2 Players')
     bar(s, 22, (f'1 of {total}', 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
     keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'List' if favs else 'Favs', 'About', 'Quit'))
     return s
@@ -238,26 +242,34 @@ def game_page():
     for i, (a, b) in enumerate((('TV', 'Color'), ('Difficulty', 'B / B'), ('Player 1', 'Joystick Port 2'))):
         s.put(17 + i, 3, a, MD)
         s.put(17 + i, 15, b, LT)
-    hint(s, 'RETURN plays. ← goes back to the list.')
+    hint(s, 'RETURN plays. ← goes to the list.')
     bar(s, 22, ('7 Shots', 'Info'), ('♥ Favorite', 'Info'), ('1 of 54', 'Info'))
     keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, None, None, None))
     settle(s)
     return s
 
 
-def options(s, rows, sel, col=20, w=16, r=3):
-    n = 0
+def options(s, rows, sel, first=0, h=18, col=20, w=16):
+    """settings from row 3, h rows from line `first`; a blank row under each heading"""
+    lines = []
     for row in rows:
-        if row is None:
-            r += 1
-            continue
-        if isinstance(row, str):
-            s.put(r, 1, row, WHITE)
-            r += 2              # a blank row under each heading
+        lines += [row, None] if isinstance(row, str) else [row]
+    n = 0
+    for i, row in enumerate(lines):
+        r = 3 + i - first
+        shown = 0 <= i - first < h
+        if row is None or isinstance(row, str):
+            if row and shown:
+                s.put(r, 1, row, WHITE)
             continue
         name, kind, val, changed = row
         on = n == sel
         n += 1
+        if not shown:
+            continue
+        if kind == 'act':
+            s.put(r, col, f' {name} ', CYAN if on else LT, rev=True)
+            continue
         if changed:
             s.put(r, 1, '*', YELLOW)
         s.put(r, 3, name, WHITE if on else LT)
@@ -277,30 +289,31 @@ def options(s, rows, sel, col=20, w=16, r=3):
             else:
                 s.put(r, col + 1, val, LT)
                 s.ch(r, col + w - 2, 0x60, DK)
-        r += 1
+    if len(lines) > h:
+        scrollbar(s, 39, 3, h, len(lines), h, first)
 
 
-CONFIG = (('Menu', (('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0), ('Screensaver', 'num', '2 Min', 0),
-                    ('Sounds', 'drop', 'Alerts', 0)), 'Default Settings', 'RETURN or fire turns it on or off.'),
-          ('Favorites', (('Ask to Remove', 'check', 1, 0),), '', 'Ask before * removes a favorite.'),
-          ('New Games Start With', (('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
-                                    ('Right Difficulty', 'drop', 'B (Easy)', 0)), '', "A game's own Config wins over this."),
-          ('Joystick', (('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0),
-                        ('Hold To Go Back', 'num', '2 Sec', 0)), 'Test Joystick', 'RETURN opens the choices.'))
+CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0), None,
+          ('Default Settings', 'act', 0, 0), None,
+          'Favorites', ('Ask to Remove', 'check', 1, 0), None,
+          'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
+          ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
+          'Look and Sound', ('Screensaver', 'drop', 'Logo', 0), ('Saver Delay', 'num', '2 Min', 0),
+          ('Hint Position', 'drop', 'Centered', 0), ('Hint Style', 'drop', 'Plain', 0), ('Sounds', 'drop', 'Alerts', 0),
+          ('Sound Volume', 'drop', 'Medium', 0), None,
+          'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0), ('Hold Time', 'num', '2 Sec', 0), None,
+          ('Test Joystick', 'act', 0, 0))
 
 
-def config(g):
-    name, rows, btn, tip = CONFIG[g]
+def config(end=False):
     s = Scr()
     top(s)
     bar(s, 1, ('Config', 'Title'))
-    options(s, (name,) + rows, 0)
-    if btn:
-        s.put(6 + len(rows), 20, f' {btn} ', LT, rev=True)
-    hint(s, tip)
-    changed = any(r[3] for r in rows)
-    bar(s, 22, ('Unsaved Changes', 'Warn') if changed else (name, 'Info'), (f'Group {g + 1}/4', 'Info'))
-    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=() if changed else ('Undo',))
+    total = sum(2 if isinstance(r, str) else 1 for r in CONFIG)
+    options(s, CONFIG, 7 if end else 4, total - 18 if end else 0)
+    hint(s, 'RETURN or fire opens the list.' if end else "A game's own Config comes first.")
+    bar(s, 22, ('Look and Sound' if end else 'New Games Start With', 'Info'), (f'Group {4 if end else 3}/5', 'Info'))
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',) if end else ())
     settle(s)
     return s
 
@@ -392,7 +405,14 @@ def help_list():
 def help_gamepage():
     return key_page('Help', 2, 3, (
         ('Game Page', (('RETURN F1', 'Play'), ('F3', 'Pictures and Screenshots'), ('F5', "This Game's Config"),
-                       ('F7', "This Game's Help"), ('F4 *', 'Favorite On / Off'), ('← RUN/STOP', 'Back to the List'))),))
+                       ('F7', "This Game's Help"), ('*', 'Favorite On / Off'), ('← RUN/STOP', 'Back to the List'))),))
+
+
+def help_config():
+    return key_page('Help', 3, 3, (
+        ('Config', (('CRSR', 'Pick or Change a Setting'), ('RETURN', 'Change or Open It'), ('+ -', 'Next / Last Group'),
+                    ('F1', 'Save Settings'), ('F3', 'Undo This One'), ('*', 'Changed, Not Saved'), ('F5', 'Back'),
+                    ('← RUN/STOP', 'Back'))),))
 
 
 def text_page():
@@ -431,7 +451,7 @@ def buy_page():
 def about():
     s = Scr()
     pages(s, 'About', 1, 3)
-    back_key(s, 21, 'F6')
+    back_key(s, 31, 'F6')
     s.romrows = set(range(3, 18))
     qr(s, 3, 1, 'HTTPS://CHRISKEWL.COM')
     big(s, 3, 20, 'C64U', WHITE)
@@ -447,27 +467,27 @@ def about():
 def about_machine():
     s = Scr()
     pages(s, 'About', 2, 3)
-    back_key(s, 21, 'F6')
+    back_key(s, 31, 'F6')
     r = 3
     for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', 'v0.2 Build 01'), ('Built', '2026-12-28 05:00'),
                                          ('By', 'Chris Kewl'))),
                        ('This Machine', (('Computer', 'C64 Ultimate'), ('CPU Speed', '64 MHz'), ('REU', '16 MB'),
                                          ('SID 1', '$D400, 8580'), ('TV', 'PAL'), ('Games In', '/SD/c64u-2600/games/')))):
         s.put(r, 1, head, WHITE)
-        r += 1
+        r += 2
         for a, b in rows:
             s.put(r, 3, a, MD)
             s.put(r, 15, b, LT)
             r += 1
         r += 1
-    s.put(19, 1, 'Shown in crash and bug reports.', DK)
+    s.put(20, 1, 'Shown in crash and bug reports.', DK)
     return s
 
 
 def thanks():
     s = Scr()
     pages(s, 'Thanks', 3, 3)
-    back_key(s, 21, 'F6')
+    back_key(s, 31, 'F6')
     r = 3
     for n, t, c in (("The Games' Authors", 'Every game is theirs: see its page', LBLUE),
                     ('Gideon Zweijtzer', 'The Ultimate 64 and C64 Ultimate', CYAN),
@@ -487,9 +507,9 @@ def game_config():
     bar(s, 1, ('Config: Strike Zone Xmas', 'Title'))
     options(s, ('The 2600\'s Switches', ('TV', 'drop', 'Color', 0), ('Left Difficulty', 'drop', 'B (Easy)', 0),
                 ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
-                'Joysticks', ('Player 1', 'drop', 'Port 2', 0), ('Player 2', 'drop', 'Port 1', 0)), 0)
-    s.put(14, 20, ' Default Settings ', LT, rev=True)
-    hint(s, 'This game only. RETURN opens choices.')
+                'Joysticks', ('Player 1', 'drop', 'Port 2', 0), ('Player 2', 'drop', 'Port 1', 0), None,
+                ('Default Settings', 'act', 0, 0)), 0)
+    hint(s, 'For this game only.')
     bar(s, 22, ('The 2600\'s Switches', 'Info'), ('Group 1/2', 'Info'))
     keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',))
     settle(s)
@@ -497,7 +517,7 @@ def game_config():
 
 
 def dropdown():
-    s = config(2)
+    s = config()
     box(s, 7, 9, 'TV', WHITE)
     s.put(9, 5, '( )', MD)
     s.put(9, 9, 'Color', LT)
@@ -507,7 +527,8 @@ def dropdown():
     s.put(10, 9, 'B & W', WHITE)
     button(s, 13, 6, 13, 'OK', False)
     button(s, 13, 21, 13, 'Cancel', False)
-    s.put(22, 1, 'RETURN Picks One.                     ', LT)
+    s.fill(22, 0, 40, 0x20, BLACK)
+    s.put(22, 11, 'RETURN picks one.', MD)
     return s
 
 
@@ -547,6 +568,17 @@ def quit_box():
     return s
 
 
+def quit_unsaved():
+    s = game_list()
+    s.put(23, 23, '*', YELLOW)
+    box(s, 8, 8, 'Quit', WHITE)
+    s.put(10, 5, 'Quit C64U 2600?', WHITE)
+    s.put(11, 5, "Some settings aren't saved.", LT)
+    for c, t, on in ((5, 'Save', 0), (15, 'Quit', 0), (25, 'Stay', 1)):
+        button(s, 13, c + 1, 8, t, on)
+    return s
+
+
 def boot(fail=False):
     s = Scr(rom=True)
     s.logo = True               # see sprites()
@@ -576,6 +608,7 @@ def boot(fail=False):
         s.put(16, 0, "THIS PROGRAM CAN'T RUN HERE.", WHITE)
         s.put(17, 0, 'NOTHING WAS LOADED.', WHITE)
         s.put(19, 0, 'PRESS ANY KEY TO RESET', WHITE)
+    s.c = s.c[1:] + s.c[:1]     # the logo and its words on rows 0-4, the steps from row 6
     return s
 
 
@@ -591,10 +624,10 @@ def main():
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
             ('07b-remove', unfav_box(game_list(4, favs, 'Favorites'))), ('07c-remove-all', unfav_box(game_list())),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
-            ('12-game-text', text_page()), ('13-config', config(0)), ('13b-config', config(1)), ('13c-config', config(2)),
-            ('13d-config', config(3)), ('14-drop-down', dropdown()),
-            ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('17-about', about()),
-            ('18-machine', about_machine()), ('19-thanks', thanks()), ('20-quit', quit_box())):
+            ('12-game-text', text_page()), ('13-config', config()), ('13b-config', config(True)),
+            ('14-drop-down', dropdown()),
+            ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-config', help_config()), ('17-about', about()),
+            ('18-machine', about_machine()), ('19-thanks', thanks()), ('20-quit', quit_box()), ('20b-quit-unsaved', quit_unsaved())):
         s.save(fonts, os.path.join(out, name + '.png'))
 
 
