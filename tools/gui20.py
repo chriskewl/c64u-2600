@@ -209,7 +209,8 @@ def game_page():
     s = Scr()
     top(s)
     bar(s, 1, ('Strike Zone Xmas', 'Title'))
-    s.put(3, 1, 'by Edward Smith, Kevin Mosley', WHITE)
+    s.put(2, 5, 'By Edward Smith & Kevin Mosley', WHITE)
+    s.put(4, 1, 'About This Game', WHITE)
     rows = (('Released', 'December 8, 2023'), ('Publisher', 'Homebrew (AtariAge)'), ('Version', 'Xmas (December 2023)'),
             ('Genre', 'Sports'), ('Players', '1-2'), ('Controls', 'Joystick'), ('Region', 'PAL50'),
             ('License', 'Shared with permission'))
