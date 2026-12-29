@@ -146,7 +146,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    (`/mnt/media/cbm/mailbox/shared/gui-standard/`). Mockups first:
    docs/mockups/v0.2, drawn by tools/gui20.py. Nothing built until he
    approves them.
-   Decided by Chris: logo C (white A on worn rainbow stripes, 7 sprites); no
+   Decided by Chris: the logo (white A with no crossbar on worn rainbow stripes, 7 sprites); no
    more searching the drives: only games/ next to the program, else No Games
    Found names that folder (findgames and the search screen come out).
    * marks a favorite on the list, Favorites and the game page (there F4 too).

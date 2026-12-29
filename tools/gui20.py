@@ -77,7 +77,7 @@ class Scr:
 STRIPES = [RED, ORANGE, YELLOW, GREEN, BLUE]
 
 
-LOGO = 'bar'            # the A: 'bar', 'open' (no crossbar), 'split' (two strokes)
+LOGO = 'open'           # the A: 'bar', 'open' (no crossbar), 'split' (two strokes)
 
 
 def sprites(im):
