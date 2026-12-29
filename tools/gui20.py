@@ -201,7 +201,7 @@ def game_list(total=54, games=None, name='All Games'):
         scrollbar(s, 39, 2, 18, total, 18, 0)
     hint(s, 'Strike Zone Xmas', '1-2 Players', details=True)
     bar(s, 22, (f'1 of {total}', 'Info'), (f'Page 1/{(total + 17) // 18}', 'Info'))
-    keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'Favs' if name == 'All Games' else 'All', 'About', 'Quit'))
+    keys(s, ('Select', 'Random', 'Config', 'Help'), ('Disk', 'List' if favs else 'Favs', 'About', 'Quit'))
     return s
 
 
@@ -225,12 +225,11 @@ def game_page():
     s.put(19, 3, 'A favorite', LT)
     hint(s, 'RETURN plays. ← goes back to the list.')
     bar(s, 22, ('7 Pictures', 'Info'), ('1 of 54', 'Info'))
-    keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, 'Unfav', 'About', 'Quit'))
+    keys(s, ('Play', 'Shots', 'Config', 'Help'), (None, 'Unfav', None, None))
     return s
 
 
-def options(s, rows, sel, col=20, w=16):
-    r = 3
+def options(s, rows, sel, col=20, w=16, r=3):
     n = 0
     for row in rows:
         if row is None:
@@ -270,16 +269,16 @@ def config():
     top(s)
     bar(s, 1, ('Config', 'Title'))
     options(s, ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0),
-                ('Screensaver', 'num', '2 Min', 0), ('Sounds', 'drop', 'Alerts', 0),
-                ('Confirm Unfav', 'check', 1, 0), None,
+                ('Screensaver', 'num', '2 Min', 0), ('Sounds', 'drop', 'Alerts', 0), None,
+                'Favorites', ('Ask to Remove', 'check', 1, 0), None,
                 'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
                 ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
                 'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0),
-                ('Hold To Go Back', 'num', '2 Sec', 0)), 5)
+                ('Hold To Go Back', 'num', '2 Sec', 0)), 5, r=2)
     s.put(20, 20, ' Test Joystick ', LT, rev=True)
     hint(s, 'A game\'s own Config wins over this.')
-    bar(s, 22, ('Unsaved Changes', 'Warn'), ('Group 2/3', 'Info'))
-    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, 'About', 'Quit'))
+    bar(s, 22, ('Unsaved Changes', 'Warn'), ('Group 3/4', 'Info'))
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None))
     return s
 
 
@@ -333,7 +332,7 @@ def pages(s, title, page, of):
     top(s)
     bar(s, 1, (title, 'Title'))
     bar(s, 22, (f'Page {page}/{of}', 'Info'))
-    for c, k, t, on in ((1, '+', 'Next', page < of), (11, '-', 'Prev', page > 1)):
+    for c, k, t, on in ((1, '-', 'Prev', page > 1), (11, '+', 'Next', page < of)):
         s.put(23, c, k, CYAN if on else DK, rev=True)
         s.put(23, c + 3, t, WHITE if on else DK)
 
@@ -467,7 +466,7 @@ def game_config():
     s.put(12, 20, ' Default Settings ', LT, rev=True)
     hint(s, 'RETURN opens the choices.')
     bar(s, 22, ('This Game Only', 'Info'), ('Group 1/2', 'Info'))
-    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, 'About', 'Quit'), off=('Undo',))
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',))
     return s
 
 

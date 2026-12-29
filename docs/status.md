@@ -142,7 +142,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
 
 ## Next: v0.2 (Chris, 2026-12-28)
 
-1. Move the menu to the Chris Kewl CBM Text-Based GUI Standard v1.0
+1. Move the menu to the Chris Kewl CBM Text-Based GUI Standard v1.12
    (`/mnt/media/cbm/mailbox/shared/gui-standard/`). Mockups first:
    docs/mockups/v0.2, drawn by tools/gui20.py. Nothing built until he
    approves them.
@@ -155,10 +155,10 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Game page: By A & B centered under the title in light green, then About This
    Game (the .c26 field stays A, B; the menu swaps the last comma for &).
    Removing a favorite asks Remove / Keep everywhere (07b, 07c); adding doesn't;
-   Config > Confirm Unfav turns the question off. The
-   Buy page says ORDER. + Next / - Prev on the key bar of page screens: asked
-   SIDAmp (mail 2026-12-28 23:53Z), drawn that way meanwhile. One Back on the key bar (F7, or F6 in About);
-   ← and RUN/STOP still go back. Parts 1-3 (screens 1-9) approved;
+   Config > Favorites > Ask to Remove turns the question off. The
+   Buy page says ORDER. Standard v1.12 (approved by Chris): - Prev
+   column 1, + Next column 11, one Back (F7, or F6 in About); About and Quit
+   only on the main lists, not on the game page, Config or Help; ← and RUN/STOP still go back. Parts 1-3 (screens 1-9) approved;
    no holiday scene.
 2. After the GUI changes: test as many games as we can for compatibility.
 
