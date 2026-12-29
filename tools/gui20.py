@@ -349,7 +349,7 @@ def key_page(title, page, of, groups):
     r = 3
     for head, rows in groups:
         s.put(r, 1, head, WHITE)
-        r += 1
+        r += 2              # a blank row under each Help heading
         for k, t in rows:
             s.put(r, 3, k, YELLOW)
             s.put(r, 14, t, LT)
@@ -383,7 +383,7 @@ def text_page():
                            '  Early  Spin right', '  Late   Spin left', '',
                            'The further from 0, the more spin.', 'Every ball rolls at the same speed.')):
         assert len(t) <= 36, t
-        s.put(4 + i, 3, t, LT)
+        s.put(5 + i, 3, t, LT)
     return s
 
 
