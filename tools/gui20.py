@@ -318,9 +318,9 @@ def config(end=False):
     return s
 
 
-def help_page():
+def help_page(title='Help: Strike Zone Xmas', page=2, of=5):
     s = Scr()
-    pages(s, 'Help: Strike Zone Xmas', 2, 5)
+    pages(s, title, page, of)
     back_key(s, 31, 'F7')
     s.put(3, 1, 'Keys While You Play', WHITE)
     for i, (k, t) in enumerate((('F1', 'Game Reset'), ('F3', 'Game Select'), ('F5', 'Joysticks / Keyboard'),
@@ -395,7 +395,7 @@ def key_page(title, page, of, groups):
 
 
 def help_list():
-    return key_page('Help', 1, 3, (
+    return key_page('Help', 1, 4, (
         ('Game List', (('CRSR', 'Move Up and Down'), ('RETURN F1', 'Open the Game'), ('+ -', 'Turn the Page'),
                        ('A-Z 0-9', 'Jump to a Name'), ('*', 'Favorite On / Off'))),
         ('More Keys', (('F3', 'Pick a Random Game'), ('F5', 'Config'), ('F7', 'Help'), ('F2', 'Read the Disk Again'),
@@ -403,13 +403,13 @@ def help_list():
 
 
 def help_gamepage():
-    return key_page('Help', 2, 3, (
+    return key_page('Help', 2, 4, (
         ('Game Page', (('RETURN F1', 'Play'), ('F3', 'Pictures and Screenshots'), ('F5', "This Game's Config"),
                        ('F7', "This Game's Help"), ('*', 'Favorite On / Off'), ('← RUN/STOP', 'Back to the List'))),))
 
 
 def help_config():
-    return key_page('Help', 3, 3, (
+    return key_page('Help', 4, 4, (
         ('Config', (('CRSR', 'Pick or Change a Setting'), ('RETURN', 'Change or Open It'), ('+ -', 'Next / Last Group'),
                     ('F1', 'Save Settings'), ('F3', 'Undo This One'), ('*', 'Changed, Not Saved'), ('F5', 'Back'),
                     ('← RUN/STOP', 'Back'))),))
@@ -453,14 +453,19 @@ def about():
     pages(s, 'About', 1, 3)
     back_key(s, 31, 'F6')
     s.romrows = set(range(3, 18))
-    qr(s, 3, 1, 'HTTPS://CHRISKEWL.COM')
-    big(s, 3, 20, 'C64U', WHITE)
-    big(s, 7, 20, '2600', YELLOW)
-    s.put(12, 19, 'v0.2 by Chris Kewl', WHITE)
-    s.put(14, 19, 'Atari 2600 games', LT)
-    s.put(15, 19, 'on the C64 Ultimate', LT)
-    s.put(17, 19, 'chriskewl.com', CYAN)
-    s.put(19, 1, '2026-12-28 05:00', DK)
+    qr(s, 3, 1, 'https://chriskewl.com')
+    s.put(4, 18, 'C64U', WHITE)
+    s.put(4, 23, '2600', YELLOW)
+    s.put(4, 28, 'v0.2', LT)
+    s.put(5, 18, 'Atari 2600 Games', LBLUE)
+    s.put(6, 18, 'by Chris Kewl', LT)
+    s.put(7, 18, 'Build 1', DK)
+    s.put(8, 18, '2026-12-28 05:00', DK)
+    # free here: 'Free Software:' and the license, once Chris picks one
+    s.put(15, 18, 'Info and Updates:', LT)
+    s.put(16, 18, 'chriskewl.com', CYAN)
+    s.put(19, 1, 'Scan with your', DK)
+    s.put(20, 2, 'phone camera', DK)
     return s
 
 
@@ -627,7 +632,8 @@ def main():
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
             ('12-game-text', text_page()), ('13-config', config()), ('13b-config', config(True)),
             ('14-drop-down', dropdown()),
-            ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-config', help_config()), ('17-about', about()),
+            ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-playing', help_page('Help', 3, 4)),
+            ('16c-help-config', help_config()), ('17-about', about()),
             ('18-machine', about_machine()), ('19-thanks', thanks()), ('20-quit', quit_box()), ('20b-quit-unsaved', quit_unsaved())):
         s.save(fonts, os.path.join(out, name + '.png'))
 
