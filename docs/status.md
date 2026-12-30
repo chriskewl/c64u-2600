@@ -168,6 +168,13 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
    game.txt pages). Parts 1-3 (screens 1-9) approved;
    no holiday scene.
+   Build line (standard, 2026-12-29): the boot screen, About and the Logo
+   screensaver show only date and time in a public release (R builds too); a test
+   build puts BUILD n first. About > This Program always has Version, Build
+   Number, Build Date. The number restarts at 1 for each version and goes up every
+   build. Every .OBJ ends with a version byte and a build byte; the pre-loader
+   checks both: DOESN'T MATCH THIS RELEASE (test: IT'S FROM BUILD x, NOT y), then
+   COPY ALL THE FILES AGAIN. One build switch picks test or public (PUBLIC=1).
 2. After the GUI changes: test as many games as we can for compatibility.
 
 Release package (GUI Standard v1.11, Ultimate-only programs): only

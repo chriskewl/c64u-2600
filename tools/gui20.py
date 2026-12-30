@@ -460,7 +460,7 @@ def about():
     s.put(14, 19, 'Atari 2600 games', LT)
     s.put(15, 19, 'on the C64 Ultimate', LT)
     s.put(17, 19, 'chriskewl.com', CYAN)
-    s.put(19, 1, 'Build 01  2026-12-28 05:00', DK)
+    s.put(19, 1, '2026-12-28 05:00', DK)
     return s
 
 
@@ -469,7 +469,8 @@ def about_machine():
     pages(s, 'About', 2, 3)
     back_key(s, 31, 'F6')
     r = 3
-    for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', 'v0.2 Build 01'), ('Built', '2026-12-28 05:00'),
+    for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', 'v0.2'), ('Build Number', '1'),
+                                         ('Build Date', '2026-12-28 05:00'),
                                          ('By', 'Chris Kewl'))),
                        ('This Machine', (('Computer', 'C64 Ultimate'), ('CPU Speed', '64 MHz'), ('REU', '16 MB'),
                                          ('SID 1', '$D400, 8580'), ('TV', 'PAL'), ('Games In', '/SD/c64u-2600/games/')))):
@@ -477,7 +478,7 @@ def about_machine():
         r += 2
         for a, b in rows:
             s.put(r, 3, a, MD)
-            s.put(r, 15, b, LT)
+            s.put(r, 17, b, LT)
             r += 1
         r += 1
     s.put(20, 1, 'Shown in crash and bug reports.', DK)
@@ -587,7 +588,7 @@ def boot(fail=False):
     s.put(1, 19, 'V0.2', LT)
     s.put(2, 9, 'ATARI 2600 GAMES ON A C64U', LBLUE)
     s.put(3, 9, 'BY CHRIS KEWL', LT)
-    s.put(5, 9, 'BUILD 01 2026-12-28 05:00', DK)
+    s.put(5, 9, '2026-12-28 05:00', DK)      # a test build says BUILD 1 first
     ok = [('OK', 'C64 ULTIMATE, PAL'), ('OK', 'COMMAND INTERFACE')]
     if fail:
         steps = [('OK', 'ULTIMATE 64-II, PAL'), ('OK', 'COMMAND INTERFACE'), ('OK', 'REU: 16 MB'),
