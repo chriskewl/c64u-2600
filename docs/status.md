@@ -182,6 +182,8 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    code to / report crash.; 7-8 light gray Can't scan? / Type details at:; 10-11
    cyan the short link; 14-18 Version, Build, PC SP P, A X Y, screen name (code):
    names orange, values light red. No build date there.
+   Test crashes (screen code ZZ) aren't mailed: see mailbox/shared/crash-tests.txt.
+   We have no crash page or short link yet; needed before v0.2's crash screen.
 2. After the GUI changes: test as many games as we can for compatibility.
 
 Release package (GUI Standard v1.11, Ultimate-only programs): only
