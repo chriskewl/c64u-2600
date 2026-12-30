@@ -167,7 +167,10 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    the main lists. Logo and words on rows 0-4, steps from row 6.
    Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
    game.txt pages). Parts 1-3 (screens 1-9) approved;
-   no holiday scene.
+   no holiday scene. Parts 4 and 5 (10-16) approved too; 17 About still open.
+   Tagline: Atari 2600 Player. License: GPL-3.0-or-later (Chris, 2026-12-30), the
+   games not included; put LICENSE in the release zip too. Top line: name and
+   version only; Config > Look and Sound > CPU and REU (off) adds them.
    Build line (standard, 2026-12-29): the boot screen, About and the Logo
    screensaver show only date and time in a public release (R builds too); a test
    build puts BUILD n first. About > This Program always has Version, Build

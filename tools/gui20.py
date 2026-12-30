@@ -136,11 +136,9 @@ def bar(s, row, *items):
 
 
 def top(s):
-    s.put(0, 1, '64 MHz', DK)
     s.put(0, 13, 'C64U', WHITE)
     s.put(0, 18, '2600', YELLOW)
     s.put(0, 23, 'v0.2', WHITE)
-    s.put(0, 31, 'REU 16MB', DK)
 
 
 def keys(s, odd, even, off=()):
@@ -300,7 +298,7 @@ CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show I
           ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
           'Look and Sound', ('Screensaver', 'drop', 'Logo', 0), ('Saver Delay', 'num', '2 Min', 0),
           ('Hint Position', 'drop', 'Centered', 0), ('Hint Style', 'drop', 'Plain', 0), ('Sounds', 'drop', 'Alerts', 0),
-          ('Sound Volume', 'drop', 'Medium', 0), None,
+          ('Sound Volume', 'drop', 'Medium', 0), ('CPU and REU', 'check', 0, 0), None,
           'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0), ('Hold Time', 'num', '2 Sec', 0), None,
           ('Test Joystick', 'act', 0, 0))
 
@@ -436,13 +434,13 @@ def buy_page():
     back_key(s, 31, 'F7')
     s.romrows = set(range(3, 18))
     qr(s, 3, 1, 'HTTPS://S.CHRISKEWL.COM/8EE1')
-    big(s, 3, 18, 'ORDER', LGREEN)
-    s.put(8, 17, 'For Atari 2600 & 7800', YELLOW)
-    s.put(10, 17, 'Strike Zone Bowling', WHITE)
-    s.put(11, 17, 'Cartridge, box, manual', LT)
-    s.put(12, 17, 'and poster at AtariAge', LT)
-    s.put(15, 17, 'Scan the code', LT)
-    s.put(16, 17, 'or visit:', LT)
+    big(s, 3, 17, 'ORDER', LGREEN)
+    s.put(8, 16, 'For Atari 2600 & 7800', YELLOW)
+    s.put(10, 16, 'Strike Zone Bowling', WHITE)
+    s.put(11, 16, 'Cartridge, box, manual', LT)
+    s.put(12, 16, 'and poster at AtariAge', LT)
+    s.put(15, 16, 'Scan the code', LT)
+    s.put(16, 16, 'or visit:', LT)
     s.put(19, 5, 'store.atariage.com/products/', CYAN)
     s.put(20, 5, 'strike-zone-bowling-atari-2600', CYAN)
     return s
@@ -457,11 +455,12 @@ def about():
     s.put(4, 18, 'C64U', WHITE)
     s.put(4, 23, '2600', YELLOW)
     s.put(4, 28, 'v0.2', LT)
-    s.put(5, 18, 'Atari 2600 Games', LBLUE)
+    s.put(5, 18, 'Atari 2600 Player', LBLUE)
     s.put(6, 18, 'by Chris Kewl', LT)
     s.put(7, 18, 'Build 1', DK)
     s.put(8, 18, '2026-12-28 05:00', DK)
-    # free here: 'Free Software:' and the license, once Chris picks one
+    s.put(10, 18, 'Free Software:', DK)
+    s.put(11, 18, 'GPL-3.0-or-later', LT)
     s.put(15, 18, 'Info and Updates:', LT)
     s.put(16, 18, 'chriskewl.com', CYAN)
     s.put(19, 1, 'Scan with your', DK)
@@ -591,7 +590,7 @@ def boot(fail=False):
     s.put(1, 9, 'C64U', WHITE)
     s.put(1, 14, '2600', YELLOW)
     s.put(1, 19, 'V0.2', LT)
-    s.put(2, 9, 'ATARI 2600 GAMES ON A C64U', LBLUE)
+    s.put(2, 9, 'ATARI 2600 PLAYER', LBLUE)
     s.put(3, 9, 'BY CHRIS KEWL', LT)
     s.put(5, 9, '2026-12-28 05:00', DK)      # a test build says BUILD 1 first
     ok = [('OK', 'C64 ULTIMATE, PAL'), ('OK', 'COMMAND INTERFACE')]

@@ -87,3 +87,11 @@ game pictures. Format: [docs/c26.md](docs/c26.md); look inside one with
 - Screenshot format: .fpi, from Run Stop Restored's C64U remake of the
   Commodore 64 Christmas Album (youtube.com/@RunStopRestored).
 - Mockup font: SIDAmp C64 Mono (chriskewl/sidamp-android).
+
+## License
+
+C64U 2600 is free software: you can use, change and share it under the
+[GPL version 3](LICENSE) or any later version. Copyright (C) 2026 Chris Kewl.
+
+The games are not part of that. Each one belongs to its authors, and so do
+its pictures and text; `games/` holds what they gave permission to share.
