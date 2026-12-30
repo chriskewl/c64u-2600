@@ -175,6 +175,10 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    build. Every .OBJ ends with a version byte and a build byte; the pre-loader
    checks both: DOESN'T MATCH THIS RELEASE (test: IT'S FROM BUILD x, NOT y), then
    COPY ALL THE FILES AGAIN. One build switch picks test or public (PUBLIC=1).
+   Crash screen (standard, settled by Chris 2026-12-30): rows 4-5 yellow Scan QR
+   code to / report crash.; 7-8 light gray Can't scan? / Type details at:; 10-11
+   cyan the short link; 14-18 Version, Build, PC SP P, A X Y, screen name (code):
+   names orange, values light red. No build date there.
 2. After the GUI changes: test as many games as we can for compatibility.
 
 Release package (GUI Standard v1.11, Ultimate-only programs): only
