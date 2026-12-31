@@ -168,7 +168,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
    game.txt pages). Parts 1-3 (screens 1-9) approved;
    no holiday scene. Parts 4 and 5 (10-16) approved too; 17 About still open.
-   About as GUI Standard v1.21 (PDF from Chris, 2026-12-30): words at column 17, System button (RETURN or
+   About as GUI Standard v1.21 (released 2026-12-31): words at column 17, System button (RETURN or
    fire) opens System Properties. Tagline: Atari 2600 Player. License: GPL-3.0-or-later (Chris, 2026-12-30), the
    games not included; put LICENSE in the release zip too. Top line: name and
    version only; Config > Look and Sound > CPU and REU (off) adds them.
@@ -192,6 +192,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    version reads v0.11's settings. Messages: Saved: Flash, Backup in Folder, ...
    Load .OBJ files up to 3 times (a file can arrive short). Turbo comes 2.6 s
    late: check it in step 2, wait up to 3.5 s. Say computer, never machine.
+   Code to copy (guidemo/src): save.c and saveio.s, about.c, boot.c.
    Release page: the softiec zip and c64u-2600-v0.2-source.zip as own downloads.
 2. After the GUI changes: test as many games as we can for compatibility.
 
