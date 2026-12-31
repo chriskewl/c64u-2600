@@ -292,26 +292,30 @@ def options(s, rows, sel, first=0, h=18, col=20, w=16):
 
 
 CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0), None,
-          ('Default Settings', 'act', 0, 0), None,
           'Favorites', ('Ask to Remove', 'check', 1, 0), None,
           'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
           ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
           'Look and Sound', ('Screensaver', 'drop', 'Logo', 0), ('Saver Delay', 'num', '2 Min', 0),
           ('Hint Position', 'drop', 'Centered', 0), ('Hint Style', 'drop', 'Plain', 0), ('Sounds', 'drop', 'Alerts', 0),
           ('Sound Volume', 'drop', 'Medium', 0), ('CPU and REU', 'check', 0, 0), None,
+          'Saving', ('Backup Saves', 'check', 1, 0), None, ('Default Settings', 'act', 0, 0), None,
           'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0), ('Hold Time', 'num', '2 Sec', 0), None,
           ('Test Joystick', 'act', 0, 0))
 
 
-def config(end=False):
+def config(part=0):
+    """part 0: the top of the list, 1: + to Look and Sound, 2: the end"""
     s = Scr()
     top(s)
     bar(s, 1, ('Config', 'Title'))
     total = sum(2 if isinstance(r, str) else 1 for r in CONFIG)
-    options(s, CONFIG, 7 if end else 4, total - 18 if end else 0)
-    hint(s, 'RETURN or fire opens the list.' if end else "A game's own Config comes first.")
-    bar(s, 22, ('Look and Sound' if end else 'New Games Start With', 'Info'), (f'Group {4 if end else 3}/5', 'Info'))
-    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',) if end else ())
+    sel, first, group, n, tip = ((3, 0, 'New Games Start With', 3, "A game's own Config comes first."),
+                                 (13, 15, 'Saving', 5, 'Keeps a copy with the program too.'),
+                                 (16, total - 18, 'Joystick', 6, 'RETURN or fire opens the list.'))[part]
+    options(s, CONFIG, sel, first)
+    hint(s, tip)
+    bar(s, 22, (group, 'Info'), (f'Group {n}/6', 'Info'))
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',) if part else ())
     settle(s)
     return s
 
@@ -478,7 +482,7 @@ def system_page():
     bar(s, 1, ('System Properties', 'Title'))
     r = 3
     for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', '0.2'), ('Build Number', '1'),
-                                         ('Build Date', '2026-12-28 05:00'), ('Settings', '/SD/c64u-2600/'))),
+                                         ('Build Date', '2026-12-28 05:00'), ('Settings', '/Flash/saves'))),
                        ('This Computer', (('Computer', 'C64 Ultimate'), ('CPU', '64 MHz Turbo'), ('REU', '16 MB'),
                                           ('SID 1', '$D400  8580'), ('Program Drive', 'SD Card'), ('Video', 'PAL')))):
         s.put(r, 1, head, WHITE)
@@ -538,7 +542,7 @@ def dropdown():
     button(s, 13, 6, 13, 'OK', False)
     button(s, 13, 21, 13, 'Cancel', False)
     s.fill(22, 0, 40, 0x20, BLACK)
-    s.put(22, 11, 'RETURN picks one.', MD)
+    s.put(22, 11, 'RETURN Picks One.', MD)
     return s
 
 
@@ -634,7 +638,7 @@ def main():
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
             ('07b-remove', unfav_box(game_list(4, favs, 'Favorites'))), ('07c-remove-all', unfav_box(game_list())),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
-            ('12-game-text', text_page()), ('13-config', config()), ('13b-config', config(True)),
+            ('12-game-text', text_page()), ('13-config', config()), ('13b-config', config(1)), ('13c-config', config(2)),
             ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-playing', help_page('Help', 3, 4)),
             ('16c-help-config', help_config()), ('17-about', about()),
