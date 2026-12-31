@@ -168,7 +168,9 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
    game.txt pages). Parts 1-3 (screens 1-9) approved;
    no holiday scene. Parts 4 and 5 (10-16) approved too; 17 About still open.
-   Tagline: Atari 2600 Player. License: GPL-3.0-or-later (Chris, 2026-12-30), the
+   About as GUI Demo v1.21 (mailbox/_archive/20261231T0545Z_ultipix_about.json;
+   not in the written standard yet): words at column 17, System button (RETURN or
+   fire) opens System Properties. Tagline: Atari 2600 Player. License: GPL-3.0-or-later (Chris, 2026-12-30), the
    games not included; put LICENSE in the release zip too. Top line: name and
    version only; Config > Look and Sound > CPU and REU (off) adds them.
    Build line (standard, 2026-12-29): the boot screen, About and the Logo

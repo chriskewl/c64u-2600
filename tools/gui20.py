@@ -347,12 +347,12 @@ def cells(s, r, c, bits, col):
             s.ch(r + y // 2, c + x // 2, QUART[k], col if isinstance(col, int) else col[y // 2])
 
 
-def qr(s, r, c, text):
+def qr(s, r, c, text, half=0):
     import segno
     m = [[1 - v for v in row] for row in segno.make(text, micro=False, error='l').matrix]
     n = len(m)
     m = [[1] * (n + 4)] * 2 + [[1, 1] + row + [1, 1] for row in m] + [[1] * (n + 4)] * 2
-    cells(s, r, c, m, WHITE)
+    cells(s, r, c, [[0] * (n + 4)] * half + m, WHITE)
 
 
 def big(s, r, c, text, col):
@@ -447,51 +447,56 @@ def buy_page():
 
 
 def about():
+    """as GUI Demo v1.21: the QR code half a row down, the words from column 17, a System button"""
     s = Scr()
-    pages(s, 'About', 1, 3)
+    pages(s, 'About', 1, 2)
     back_key(s, 31, 'F6')
     s.romrows = set(range(3, 18))
-    qr(s, 3, 1, 'https://chriskewl.com')
-    s.put(4, 18, 'C64U', WHITE)
-    s.put(4, 23, '2600', YELLOW)
-    s.put(4, 28, 'v0.2', LT)
-    s.put(5, 18, 'Atari 2600 Player', LBLUE)
-    s.put(6, 18, 'by Chris Kewl', LT)
-    s.put(7, 18, 'Build 1', DK)
-    s.put(8, 18, '2026-12-28 05:00', DK)
-    s.put(10, 18, 'Free Software:', DK)
-    s.put(11, 18, 'GPL-3.0-or-later', LT)
-    s.put(15, 18, 'Info and Updates:', LT)
-    s.put(16, 18, 'chriskewl.com', CYAN)
+    qr(s, 3, 1, 'https://chriskewl.com', half=1)
+    s.put(4, 17, 'C64U', WHITE)
+    s.put(4, 22, '2600', YELLOW)
+    s.put(4, 27, 'v0.2', LT)
+    s.put(5, 17, 'Atari 2600 Player', LBLUE)
+    s.put(6, 17, 'by Chris Kewl', LT)
+    s.put(7, 17, 'Build 1', DK)
+    s.put(8, 17, '2026-12-28 05:00', DK)
+    s.put(10, 17, 'Free Software:', DK)
+    s.put(11, 17, 'GPL-3.0', LT)
+    s.put(13, 17, '   System    ', CYAN, rev=True)
+    s.put(16, 17, 'Info and Updates:', LT)
+    s.put(17, 17, 'chriskewl.com', CYAN)
     s.put(19, 1, 'Scan with your', DK)
     s.put(20, 2, 'phone camera', DK)
+    s.put(19, 17, '128 bytes of RAM', LRED)
+    s.put(20, 17, 'is plenty.', LRED)
     return s
 
 
-def about_machine():
+def system_page():
     s = Scr()
-    pages(s, 'About', 2, 3)
-    back_key(s, 31, 'F6')
+    top(s)
+    bar(s, 1, ('System Properties', 'Title'))
     r = 3
-    for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', 'v0.2'), ('Build Number', '1'),
-                                         ('Build Date', '2026-12-28 05:00'),
-                                         ('By', 'Chris Kewl'))),
-                       ('This Machine', (('Computer', 'C64 Ultimate'), ('CPU Speed', '64 MHz'), ('REU', '16 MB'),
-                                         ('SID 1', '$D400, 8580'), ('TV', 'PAL'), ('Games In', '/SD/c64u-2600/games/')))):
+    for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', '0.2'), ('Build Number', '1'),
+                                         ('Build Date', '2026-12-28 05:00'), ('Settings', '/SD/c64u-2600/'))),
+                       ('This Computer', (('Computer', 'C64 Ultimate'), ('CPU', '64 MHz Turbo'), ('REU', '16 MB'),
+                                          ('SID 1', '$D400  8580'), ('Program Drive', 'SD Card'), ('Video', 'PAL')))):
         s.put(r, 1, head, WHITE)
         r += 2
         for a, b in rows:
-            s.put(r, 3, a, MD)
-            s.put(r, 17, b, LT)
+            s.put(r, 3, a, LT)
+            s.put(r, 20, b, WHITE)
             r += 1
         r += 1
-    s.put(20, 1, 'Shown in crash and bug reports.', DK)
+    bar(s, 23, ('System', 'Info'))
+    s.put(24, 33, '←', CYAN, rev=True)
+    s.put(24, 35, 'Back', WHITE)
     return s
 
 
 def thanks():
     s = Scr()
-    pages(s, 'Thanks', 3, 3)
+    pages(s, 'Thanks', 2, 2)
     back_key(s, 31, 'F6')
     r = 3
     for n, t, c in (("The Games' Authors", 'Every game is theirs: see its page', LBLUE),
@@ -633,7 +638,7 @@ def main():
             ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-playing', help_page('Help', 3, 4)),
             ('16c-help-config', help_config()), ('17-about', about()),
-            ('18-machine', about_machine()), ('19-thanks', thanks()), ('20-quit', quit_box()), ('20b-quit-unsaved', quit_unsaved())):
+            ('18-system', system_page()), ('19-thanks', thanks()), ('20-quit', quit_box()), ('20b-quit-unsaved', quit_unsaved())):
         s.save(fonts, os.path.join(out, name + '.png'))
 
 
