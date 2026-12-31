@@ -574,7 +574,7 @@ def unfav_box(s):
 
 def quit_box():
     s = game_list()
-    box(s, 8, 7, 'Quit', WHITE)
+    box(s, 8, 8, 'Quit', WHITE)
     s.put(10, 5, 'Quit C64U 2600?', WHITE)
     s.put(11, 5, 'The C64 will reset to BASIC.', LT)
     button(s, 13, 6, 13, 'Quit', False)
