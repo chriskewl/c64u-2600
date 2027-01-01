@@ -72,7 +72,7 @@ def read_game_txt(path):
 
 
 def kv(lines):
-    return ''.join(f'{k}={v}\r' for k, v in lines).upper().encode('ascii', 'replace')
+    return ''.join(f'{k}={v}\r' for k, v in lines).encode('ascii', 'replace')
 
 
 # ---------------------------------------------------------------- sections

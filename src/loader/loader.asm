@@ -127,8 +127,7 @@ setup   pla                      ; (return address: the stack is reset)
         lda #0
         sta $d020
         sta $d021
-        lda #$15                 ; upper case set
-        sta $d018
+        jsr rfont                ; upper case set
         lda #$1b
         sta $d011
         lda #$08
@@ -166,7 +165,8 @@ start2  jsr bootgames            ; startup.asm: until there are games
         jmp mainpage
 
 ; ------------------------------------------------------------------ text
-cls     ldx #0
+cls     jsr rfont                ; (frame_ sets the own font after it)
+        ldx #0
 -       lda #32
         sta $0400,x
         sta $0500,x
@@ -196,6 +196,7 @@ print   sta pcol
 +       ldy #0
 -       lda (sp),y
         beq +
+        jsr romc
         ora prev
         sta (dp),y
         lda dp+1                 ; color RAM: same offset, $d800 instead of $0400
@@ -665,14 +666,58 @@ readheads
 rhnext  lda ig
         cmp ngames
         bcc +
-        rts
-+       jsr gameptr
+        jmp sortgames
++       tax
+        lda #0
+        sta cfg_sw,x
+        txa
+        jsr infoptr              ; (its line for the list: empty)
+        ldy #15
+        lda #32
+-       sta (zd),y
+        dey
+        bpl -
+        lda ig
+        jsr gameptr
         jsr readhdr
         bcs rhbad
         jsr parsehdr
+        jsr ginfo1
         jsr cfgdef               ; its config: the game's defaults
-rhbad   inc ig
+rhbad   lda ig                   ; no title: its file name without .c26
+        jsr gameptr
+        ldy #32
+        lda (tp),y
+        bne +
+        jsr nametitle
++       inc ig
         jmp rhnext
+nametitle
+        ldx #0
+-       txa
+        tay
+        lda (tp),y
+        beq +
+        cmp #'.'
+        beq +
+        jsr asc2ck
+        pha
+        txa
+        clc
+        adc #32
+        tay
+        pla
+        sta (tp),y
+        inx
+        cpx #27
+        bne -
++       txa
+        clc
+        adc #32
+        tay
+        lda #0
+        sta (tp),y
+        rts
 
 ; readhdr: the first 512 bytes of the game at tp to hdr; carry set on error
 readhdr lda #$02                 ; OPEN_FILE, read
@@ -752,7 +797,9 @@ parsehdr
         bne +
         lda hdr+6                ; a kind of game this loader has an engine for?
         and #3
+        !if ENGINE0 {
         beq +                    ; 0: single bank
+        }
         cmp #3
         beq +                    ; 3: bank-switched with collisions
         lda #2
@@ -781,7 +828,7 @@ phcmp   lda (dp),y
         beq +
         cpy #27
         beq +
-        jsr asc2scr
+        jsr asc2ck
         sty ty
         pha
         tya
@@ -863,6 +910,11 @@ asc2scr cmp #'@'
         rts
 +       rts
 
+        !source "gui.asm"
+        !if * > $2000 { !error "gui.asm goes past $2000: ", * }
+        * = $2000
+ckfont  !binary "ck.fnt", 2048, 2        ; the own font: the VIC reads it here
+        !source "gui2.asm"
         !source "ui.asm"
         !source "shots.asm"
 
@@ -1271,6 +1323,7 @@ launch  lda #$ff                 ; (the instructions' buffer is gone)
         lda cfg_swb,x
         sta flagc26+3
         lda cfg_sw,x
+        and #1
         sta flagc26+4
         ldx #13                   ; this program -> REU LDRREU, "C26" -> LDRFLAG:
 -       lda keepregs,x           ; a game's <- comes back here
@@ -1347,7 +1400,7 @@ t_load  !scr "loading...", 0
 t_lderr !scr "could not load the game", 0
 s_ours  !text "/c64u-2600/games", 0
         !if PUBLIC = 0 {
-s_test  !text "/ftp/CBM Folder/2600/games", 0
+s_test  !text "/ftp/CBM Folder/2600/v0.2-test/games", 0
         }
 s_title !text "TITLE="
 
@@ -1368,8 +1421,8 @@ progend
         !if * > $d000 { !error "loader too big" }
 WORK    = base0                  ; buffers: see below
 GAMES   = WORK + $1800           ; game table: 64 x 64 bytes
-BUFA    = GAMES + $1000          ; packed chunk (the converter keeps each under 4K)
-BUFB    = BUFA + $1100           ; unpacked chunk, 4K
+BUFA    = $e000                  ; (RAM under the KERNAL) packed chunk (the converter keeps each under 4K)
+BUFB    = GAMES + $1000           ; unpacked chunk, 4K
 IBUF    = BUFB + $800            ; HOW TO pages (unpacked I section, 2K)
         !if BUFB + $4300 > $d000 { !error "picture buffers (shots.asm) past $d000" }
         !if BUFB + $1000 > $d000 { !error "buffers past $d000" }
@@ -1385,5 +1438,8 @@ cfg_sw  = WORK + $640            ; 64: 1: players' ports swapped
 cfg_st  = WORK + $680            ; 64: bit 0 saved in GAMES.IDX, bit 1 changed
 idxbuf  = WORK + $800            ; 2K: GAMES.IDX read (lists: only at the start)
 idxkeep = WORK + $1000           ; 1K: its lines for games not here, kept
+order   = WORK + $6c0            ; 64: the games by title
+view    = WORK + $700            ; 64: the games in the list shown
+ginfo   = WORK + $1400           ; 64 x 16: genre, year, players for the list
 lists   = WORK + $800            ; MAXN x 32: the drives' names
         !if lists + MAXN * NAMEL > GAMES { !error "buffers overlap the game table" }

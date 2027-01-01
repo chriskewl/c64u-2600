@@ -243,3 +243,20 @@ there's one package.
 - GUI Standard "After 1.22" (2027-01-01, still v1.22; taken up at our next release when Chris says so): F4
   on an item's own screen is free for the program (never favorites); the crash screen needs our own
   code in both the QR (gen.py) and the text (misc.c), not 63ba (SIDAmp) or 8a6d (GUI Demo).
+
+### v0.2 stage 2a built (2027-01-01, build 13): lists, favorites, game page, Quit
+
+- Passed test/hw/list-favorites.txt on C64U-Gold and C64CU-Starlight (1.2.1); not yet on the U64-II
+  (reserved that night). Simulator pictures: test/guishot.py.
+- src/loader/gui.asm (bars, keys, scroll bar, dialog boxes, lists, Quit) below $2000, the own font at
+  $2000, gui2.asm (game page). Text there is in the own font's codes (ck.ct). Screens not moved over yet
+  (Help, About, Config, game Help, title card) still use ui.asm and the C64's capitals.
+- Lists are sorted by title. Favorites: FAVORITE=YES in games/GAMES.IDX; v0.11's settings are kept.
+- getkey watches the key for 5 frames: SHIFT may come just after it (F4 was read as F3 about 1 time in 4
+  on a real C64U; v0.11 has this too).
+- The converter keeps upper and lower case now (tools/c26.py); v0.11 shows such games as before.
+  STRIKEZONEXMAS.C26 has to be packed again for v0.2 (only letter case changes).
+- **Before a release:** the program is too big with both engines. Test builds leave engine v0 out
+  (single-bank games, Qb: shown gray; ENGINE0=1 puts it in). Solved by ENGINE.OBJ in stage 3.
+- Hub tests: LEFT RETURN with no gap loses RETURN; use LEFT WAIT:400 RETURN.
+- Next: Help, game Help, About, then Config with the folder picker, then No Games Found, title card.

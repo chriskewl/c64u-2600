@@ -69,51 +69,7 @@ def main():
     f.write('; written by tools/loaderscreens.py from the mockups - do not edit\n')
     total = 0
 
-    # front page with the holiday scene: list rows, details and status left for the loader
-    s = C.holiday()
-    for r in (3, 4, 22):
-        clear(s, r)
-    for r in (17, 18, 19):
-        clear(s, r, 1, 38)
-    orn = []
-    total += emit(f, 'sc_holiday', s, orn)
-    f.write(f'NORN = {len(orn)}\n')
-    f.write('orn_x   !byte ' + ', '.join(str((24 + c * 8 + 1) & 255) for r, c, k in orn) + '\n')
-    f.write('orn_xh  !byte ' + ', '.join(str((24 + c * 8 + 1) >> 8) for r, c, k in orn) + '\n')
-    f.write('orn_y   !byte ' + ', '.join(str(50 + r * 8 + 1) for r, c, k in orn) + '\n')
-    f.write('orn_c   !byte ' + ', '.join(str(k) for r, c, k in orn) + '\n')
-    dots = s.dots                               # small sprites (the reindeer's eye)
-    assert all(w <= 8 and h <= 8 for x, y, w, h, k in dots) and len(orn) + len(dots) <= 8
-    f.write(f'NDOT = {len(dots)}\n')
-    f.write('dot_x   !byte ' + ', '.join(str(24 + x) for x, y, w, h, k in dots) + '\n')
-    f.write('dot_y   !byte ' + ', '.join(str(50 + y) for x, y, w, h, k in dots) + '\n')
-    f.write('dot_c   !byte ' + ', '.join(str(k) for x, y, w, h, k in dots) + '\n')
-    f.write('dot_s   !byte ' + ', '.join(str(((0xff00 >> w) & 0xff)) + ', ' + str(h) for x, y, w, h, k in dots) + '\n')
-
-    # the plain list (3 or more games)
-    s = C.Screen()
-    C.header(s)
-    C.sbar(s, 1, [('GAME LIST', 'TITLE')])
-    C.box(s, 16, 0, 5, 40)
-    C.fkeys(s, [('F1', 'SELECT'), ('F3', 'RANDOM'), ('F5', 'HELP'), ('F7', 'CONFIG')],
-            [('F2', 'DISK'), ('F4', 'FAVS'), ('F6', 'ABOUT'), ('F8', 'QUIT')], off=('F4',))
-    total += emit(f, 'sc_list', s)
-
-    # the game page: title, author, values, config values, status for the loader
     g = dict(C.SZ)
-    s = C.game_page(g)
-    for r in (1, 3, 22):
-        clear(s, r)
-    for r in range(6, 14):
-        clear(s, r, 15, 39)
-    for r in (18, 19):
-        clear(s, r, 2, 11)
-        clear(s, r, 12, 21)
-        clear(s, r, 33, 38)
-    C.fkeys(s, [('F1', 'PLAY'), ('F3', 'HOW TO'), ('F5', 'SHOTS'), ('F7', 'CONFIG')],
-            [('*', 'FAVORITE'), ('', ''), ('', ''), ('←', 'BACK')], off=('*',))
-    total += emit(f, 'sc_game', s)
-
     # a game's CONFIG: its title bar, the settings and the status for the loader
     s = C.game_config(g)
     for r in [1, 22] + list(range(4, 17)):
@@ -139,11 +95,6 @@ def main():
     total += emit(f, 'sc_about', C.about(font))
     total += emit(f, 'sc_thanks', C.thanks())
 
-    # QUIT: the pop-up's rows (8-15) with NO, then with YES chosen
-    for sel in (0, 1):
-        s = C.Screen()
-        C.dialog(s, 'QUIT TO BASIC', 'YOU SURE YOU WISH TO QUIT?', ['NO', 'YES'], sel)
-        total += emit(f, f'sc_quit{sel}', s)
     # big letters for the title card (as c64screen.big_text): screen codes
     # 0-63, each 4x4 characters made of quarter blocks
     q = C.quad_chars(font)

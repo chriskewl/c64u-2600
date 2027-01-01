@@ -26,7 +26,7 @@ def tap(key, c=8_000_000):
 def at_menu(): return cpu.pc == 0x080D + 0 and False
 want = bytes(engine.image(open(os.path.join(bdir, 'game.prg'), 'rb').read())[0x0801:0xD000])
 for rnd in range(2):
-    run(lambda: False, 40_000_000 if rnd == 0 else 20_000_000)
+    run(lambda: False, 200_000_000 if rnd == 0 else 20_000_000)
     print(ucisim.screen(mem).split('\n')[0:6])
     for i in range(n): tap((0, 7))
     tap((0, 1), 8_000_000)                               # RETURN: the game page

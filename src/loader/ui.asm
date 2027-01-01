@@ -33,12 +33,11 @@ K_MINUS = 15
 K_LEFT  = 16
 K_RIGHT = 17
 
-SPRBLK  = $0340                  ; the ornaments' sprite shape (block 13)
-SPRBLK2 = $0380                  ; the dots' (block 14)
 
 ; ------------------------------------------------------------------ screens
 ; scrn: A/Y = a packed screen (codes, then colors) -> the screen; sprites off
 scrn    jsr scrbuf
+        jsr rfont
         lda #0
         sta $d015
         sta $d020                ; black (every screen sets it again)
@@ -139,6 +138,7 @@ sblab   tya                      ; in the label: reversed, its color
         txa
         tay
         lda (sp),y
+        jsr romc
         ldy sbt
         ora #$80
         ldx sbcol
@@ -213,25 +213,57 @@ rkey    lda #$80
 
 ; ------------------------------------------------------------------ keys
 ; getkey: waits for every key to be up, then for one of ours; A = K_...
-getkey  jsr scankey
+getkey  jsr scankey              ; wait for every key up, then for a key
         bne getkey
 -       jsr scankey
         beq -
         sta gk1
-        ldx #5                   ; a little debounce, then look again (SHIFT
---      lda $d011                ; may have come a moment after the key):
-        bpl --                   ; 5 frames, whatever the speed
--       lda $d011
-        bmi -
+        lda shift
+        sta gksh
+        lda #1
+        sta gkseen
+        ldx #5                   ; then watch it for 5 frames: SHIFT may come a
+--      lda $d011                ; moment after the key, or go before it, and a
+        and #$80                 ; quick tap may be over by then
+        sta gkfr
+-       txa
+        pha
+        jsr scankey
+        beq +
+        inc gkseen
+        tay
+        lda shift
+        bne ++
+        lda gksh                 ; (seen with SHIFT: that one counts)
+        bne +
+++      sty gk1
+        lda shift
+        sta gksh
++       pla
+        tax
+        lda $d011
+        and #$80
+        cmp gkfr
+        beq -
+        sta gkfr
+        cmp #0                   ; (a new frame: bit 8 of the line went off)
+        bne -
+        lda gkseen               ; (up for a whole frame: done, the next key
+        beq +                    ; may be on its way)
+        lda #0
+        sta gkseen
         dex
         bne --
-        jsr scankey
-        bne +
-        lda gk1
-+       rts
++       lda gk1
+        rts
+gkfr    !byte 0
+gkseen  !byte 0
 gk1     !byte 0
+gksh    !byte 0
 ; scankey: A = the key down now (0: none)
-scankey lda #$ff                 ; joystick in port 2 first
+scankey lda #0
+        sta shift
+        lda #$ff                 ; joystick in port 2 first
         sta $dc00
         lda $dc00
         ldx #K_UP
@@ -387,7 +419,7 @@ fdfound cmp (dp),y
         beq +
         cpy flen
         beq +
-        jsr asc2scr
+        jsr ascf
         sta fbuf,y
         iny
         bne -
@@ -413,7 +445,12 @@ fdnone  ldy #4
         sec
         rts
 fkey    = $fe                    ; (zero page: (fkey),y)
-fbuf    !fill 32, 0
+ascf    bit fmix                 ; (gfield: in the own font's codes)
+        bpl +
+        jmp asc2ck
++       jmp asc2scr
+fmix    !byte 0
+fbuf    !fill 40, 0
 flen    !byte 30                 ; longest value field gives
 t_dash  !scr "----", 0
 
@@ -440,452 +477,7 @@ frow    !byte 0
 fcol    !byte 0
 fclr    !byte 0
 
-; released: RELEASED=YYYY-MM-DD as DEC 8, 2023 in fbuf (else as it is)
-rlx     rts
-released
-        lda #<k_rel
-        ldy #>k_rel
-        jsr field
-        bcs rlx
-        lda fbuf+4
-        cmp #'-'
-        bne rlx
-        lda fbuf+7
-        cmp #'-'
-        bne rlx
-        lda fbuf+5               ; month 1-12
-        and #$0f
-        tax
-        lda fbuf+6
-        and #$0f
-        cpx #0
-        beq +
-        clc
-        adc #10
-+       cmp #1
-        bcc rlx
-        cmp #13
-        bcs rlx
-        sta rmon
-        jsr lbstart
-        lda rmon                 ; "DEC "
-        sec
-        sbc #1
-        sta rmon
-        asl
-        adc rmon
-        tax
-        ldy #0
--       lda months,x
-        sta lbuf,y
-        inx
-        iny
-        cpy #3
-        bne -
-        lda #32
-        sta lbuf+3
-        ldy #4
-        lda fbuf+8               ; day, no leading zero
-        cmp #$30
-        beq +
-        sta lbuf,y
-        iny
-+       lda fbuf+9
-        sta lbuf,y
-        iny
-        lda #$2c                 ; ", "
-        sta lbuf,y
-        iny
-        lda #32
-        sta lbuf,y
-        iny
-        ldx #0
--       lda fbuf,x
-        sta lbuf,y
-        iny
-        inx
-        cpx #4
-        bne -
-        lda #0
-        sta lbuf,y
--       lda lbuf,y
-        sta fbuf,y
-        dey
-        bpl -
-        rts
-rmon    !byte 0
-months  !scr "janfebmaraprmayjunjulaugsepoctnovdec"
-
-; ------------------------------------------------------------------ the list
-; mainpage: the game list (with the holiday scene for one or two games)
-mainpage
-        lda ngames
-        cmp #3
-        bcs +
-        lda #<sc_holiday
-        ldy #>sc_holiday
-        jsr scrn
-        jsr ornaments
-        lda #2
-        sta mpage
-        jmp ++
-+       lda #<sc_list
-        ldy #>sc_list
-        jsr scrn
-        lda #12
-        sta mpage
-++      jsr drawlist
-mloop   jsr getkey
-        cmp #K_DOWN
-        bne +
-        lda cur
-        clc
-        adc #1
-        cmp ngames
-        bcc mdown
-        jmp mmove
-mdown   sta cur
-        sec
-        sbc top
-        cmp mpage
-        bcc mmove
-        inc top
-        jmp mmove
-+       cmp #K_UP
-        bne +
-        lda cur
-        beq mmove
-        dec cur
-        lda cur
-        cmp top
-        bcs mmove
-        sta top
-        jmp mmove
-+       cmp #K_RET
-        beq mopen
-        cmp #K_F1
-        beq mopen
-        cmp #K_F3                ; random game: its page
-        bne +
-        lda ngames
-        beq mmove
-        jsr random
-        sta cur
-        sec
-        sbc mpage
-        bcc mtop
-        adc #0
-        sta top
-        jmp mrand
-mtop    lda #0
-        sta top
-        jmp mrand
-+       cmp #K_F5
-        bne +
-        jmp help
-+       cmp #K_F6
-        bne +
-        jmp about
-+       cmp #K_F2                ; read the disk again
-        bne +
-        jsr reread
-        jmp mainpage
-+       cmp #K_F8
-        bne +
-        jmp quit
-+       cmp #K_F7                ; CONFIG: the chosen game's
-        bne +
-        jmp mcfg
-+       jmp mloop
-mmove   jsr drawlist
-        jmp mloop
-mopen   lda ngames
-        bne +
-        jmp mloop
-+       jmp gamepage
-mrand   lda cfg_sw+MI            ; F3 random: its page, or (the loader's
-        and #4                   ; config) play it
-        beq mopen
-        jmp rungame
-mpage   !byte 12
-
-random  lda $d012                ; A = a game number, 0..ngames-1
-        eor rseed
-        adc $dc04
-        sta rseed
--       cmp ngames
-        bcc +
-        sec
-        sbc ngames
-        jmp -
-+       rts
-rseed   !byte $5a
-
-reread  lda #<sc_list            ; F2: the games folder again
-        ldy #>sc_list
-        jsr scrn
-        jsr lbstart
-        lda #<t_reading
-        ldy #>t_reading
-        jsr catstr
-        ldx #22
-        lda #LBLUE
-        jsr sbar
-        jsr listgames
-        jsr readheads
-        jsr idxread
-        jsr mapply
-        lda #0
-        sta cur
-        sta top
-        rts
-
-; ornaments: the holiday tree's lights, as sprites
-ornaments
-        ldx #20
--       lda sprshape,x
-        sta SPRBLK,x
-        dex
-        bpl -
-        ldx #63 - 21
-        lda #0
--       sta SPRBLK + 21,x
-        dex
-        bpl -
-        lda #0
-        sta $d010
-        sta $d017
-        sta $d01d
-        sta $d01c
-        ldx #NORN - 1
--       lda #SPRBLK / 64
-        sta $07f8,x
-        lda orn_c,x
-        sta $d027,x
-        txa
-        asl
-        tay
-        lda orn_x,x
-        sta $d000,y
-        lda orn_y,x
-        sta $d001,y
-        dex
-        bpl -
-        ldx #NDOT - 1            ; and the dots (one shape: the first dot's)
--       lda #SPRBLK2 / 64
-        sta $07f8 + NORN,x
-        lda dot_c,x
-        sta $d027 + NORN,x
-        txa
-        asl
-        tay
-        lda dot_x,x
-        sta $d000 + 2 * NORN,y
-        lda dot_y,x
-        sta $d001 + 2 * NORN,y
-        dex
-        bpl -
-        ldx #63
-        lda #0
--       sta SPRBLK2,x
-        dex
-        bpl -
-        ldx dot_s+1              ; rows
-        ldy #0
--       lda dot_s
-        sta SPRBLK2,y
-        iny
-        iny
-        iny
-        dex
-        bne -
-        lda #(1 << (NORN + NDOT)) - 1
-        sta $d015
-        rts
-sprshape !byte $78, 0, 0, $fc, 0, 0, $fc, 0, 0, $fc, 0, 0, $fc, 0, 0, $78, 0, 0, 0, 0, 0
-
-; drawlist: the games (rows 3 on), the chosen one's details, the status bar
-drawlist
-        ldx #3
--       jsr clrrow
-        jsr colrow
-        inx
-        txa
-        sec
-        sbc #3
-        cmp mpage
-        bne -
-        lda ngames
-        bne +
-        lda #<t_nogames2
-        sta sp
-        lda #>t_nogames2
-        sta sp+1
-        ldx #3
-        ldy #1
-        lda #YELLOW
-        jmp print
-+       lda #0
-        sta ig
-dlrow   lda ig
-        clc
-        adc top
-        cmp ngames
-        bcc +
-        jmp dlscroll
-+       jsr gameptr
-        lda ig
-        clc
-        adc #3
-        sta lrow
-        lda ig
-        clc
-        adc top
-        cmp cur
-        bne dlplain
-        ldx lrow                 ; the cursor: black on white, the whole row
-        lda rowlo,x
-        sta dp
-        lda rowhi,x
-        sta dp+1
-        ldy #38
--       lda #$a0
-        sta (dp),y
-        dey
-        bpl -
-        ldx lrow
-        lda #WHITE
-        jsr colrow2
-        lda #$80
-        sta prev
-        lda #WHITE
-        bne dltitle
-dlplain lda #0
-        sta prev
-        ldy #63
-        lda (tp),y
-        beq +
-        lda #DGREY               ; can't run here
-        bne dltitle
-+       lda #LGREY
-dltitle sta lcol
-        lda tp                   ; the title (or the file name if none)
-        clc
-        adc #32
-        sta sp
-        lda tp+1
-        adc #0
-        sta sp+1
-        ldy #0
-        lda (sp),y
-        bne +
-        lda tp
-        sta sp
-        lda tp+1
-        sta sp+1
-+       ldx lrow
-        ldy #1
-        lda prev                 ; (reversed: its color is the cursor's)
-        beq +
-        lda #WHITE
-        bne ++
-+       lda lcol
-++      jsr print
-        lda #0
-        sta prev
-        inc ig
-        lda ig
-        cmp mpage
-        beq dlscroll
-        jmp dlrow
-dlscroll
-        lda ngames               ; scroll bar in column 39 (a longer list)
-        cmp mpage
-        bcc dldet
-        beq dldet
-        lda #3
-        sta srow
--       ldx srow
-        lda rowlo,x
-        sta dp
-        lda rowhi,x
-        sta dp+1
-        ldy #39
-        lda #$66                 ; track
-        ldx #DGREY
-        jsr sbput
-        inc srow
-        lda srow
-        cmp #3 + 12
-        bne -
-        lda top                  ; marker: row 3 + top * 11 / (ngames - 12)
-        ldx #11
-        jsr mul8
-        lda ngames
-        sec
-        sbc #12
-        jsr div8
-        clc
-        adc #3
-        tax
-        lda rowlo,x
-        sta dp
-        lda rowhi,x
-        sta dp+1
-        ldy #39
-        lda #$a0
-        ldx #MGREY
-        jsr sbput
-dldet   jsr details
-        jsr lbstart              ; status bar
-        lda mpage
-        cmp #12
-        beq +
-        lda ngames               ; "1 GAME" / "2 GAMES"
-        jsr catnum
-        lda #<t_game1
-        ldy #>t_game1
-        jsr catstr
-        lda ngames
-        cmp #1
-        beq ++
-        lda #<t_s
-        ldy #>t_s
-        jsr catstr
-        jmp ++
-+       lda top                  ; "1-12 OF 40 GAMES"
-        clc
-        adc #1
-        jsr catnum
-        lda #<t_dashc
-        ldy #>t_dashc
-        jsr catstr
-        lda top
-        clc
-        adc #12
-        cmp ngames
-        bcc +
-        lda ngames
-+       jsr catnum
-        lda #<t_of
-        ldy #>t_of
-        jsr catstr
-        lda ngames
-        jsr catnum
-        lda #<t_games
-        ldy #>t_games
-        jsr catstr
-++      lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #22
-        lda #LBLUE
-        jmp sbar
-srow    !byte 0
-lrow    !byte 0
-lcol    !byte 0
-
+; ------------------------------------------------------------------ shared with the older screens
 ; colrow: X = row in light grey (keeps X); colrow2: in color A
 colrow  lda #LGREY
 colrow2 pha
@@ -926,81 +518,6 @@ div8    sta dv
 mres    !byte 0
 dv      !byte 0
 
-; details: the chosen game in the box (rows 17-19): title, BY author, then
-; year, region, players and genre
-details ldx #17
--       lda rowlo,x
-        sta dp
-        lda rowhi,x
-        sta dp+1
-        ldy #37
-        lda #32
---      sta (dp),y
-        dey
-        cpy #1
-        bne --
-        inx
-        cpx #20
-        bne -
-        lda cur
-        jsr gameptr
-        jsr readhdr
-        bcc +
-        rts
-+       lda tp
-        clc
-        adc #32
-        sta sp
-        lda tp+1
-        adc #0
-        sta sp+1
-        ldx #17
-        ldy #2
-        lda #WHITE
-        jsr print
-        lda #MGREY
-        ldx #18
-        ldy #2
-        jsr text
-        !scr "by", 0
-        lda #5
-        sta fcol
-        lda #LGREY
-        sta fclr
-        lda #<k_author
-        ldy #>k_author
-        ldx #18
-        jsr fprint
-        jsr lbstart              ; 2023  PAL60  1-2 PLAYERS  SPORTS
-        lda #<k_rel
-        ldy #>k_rel
-        jsr field
-        bcs +
-        lda fbuf+4               ; YYYY-MM-DD: the year
-        cmp #$2d
-        bne ++
-        lda #0
-        sta fbuf+4
-++      jsr catfb
-        lda #<t_2sp
-        ldy #>t_2sp
-        jsr catstr
-+
-        lda #<k_region
-        ldy #>k_region
-        jsr catfld
-        jsr catplayers
-        lda #<k_genre
-        ldy #>k_genre
-        jsr catfld
-        lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #19
-        ldy #2
-        lda #LGREY
-        jmp print
 catfld  jsr field                ; field A/Y + "  " (nothing if it's
         bcs +                    ; missing; carry set then)
         jsr catfb
@@ -1034,266 +551,8 @@ catplayers
         jsr catstr
 +       rts
 
-; ------------------------------------------------------------------ the game page
-gamepage
-        lda #<sc_game
-        ldy #>sc_game
-        jsr scrn
-        lda cur
-        jsr gameptr
-        jsr readhdr
-        lda tp                   ; title bar
-        clc
-        adc #32
-        sta sp
-        lda tp+1
-        adc #0
-        sta sp+1
-        ldx #1
-        lda #WHITE
-        jsr sbar
-        jsr lbstart              ; BY author, centered, white
-        lda #<t_by
-        ldy #>t_by
-        jsr catstr
-        lda #<k_author
-        ldy #>k_author
-        jsr field
-        jsr catfb
-        lda #40
-        sec
-        sbc lbn
-        lsr
-        tay
-        lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #3
-        lda #WHITE
-        jsr print
-        lda #15                  ; the values
-        sta fcol
-        lda #LGREY
-        sta fclr
-        lda #<k_pub
-        ldy #>k_pub
-        ldx #6
-        jsr fprint
-        jsr released
-        lda #<fbuf
-        sta sp
-        lda #>fbuf
-        sta sp+1
-        ldx #7
-        ldy #15
-        lda #LGREY
-        jsr print
-        lda #<k_ver
-        ldy #>k_ver
-        ldx #8
-        jsr fprint
-        lda #<k_genre
-        ldy #>k_genre
-        ldx #9
-        jsr fprint
-        lda #<k_players
-        ldy #>k_players
-        ldx #10
-        jsr fprint
-        lda #<k_ctrl
-        ldy #>k_ctrl
-        ldx #11
-        jsr fprint
-        lda #<k_region
-        ldy #>k_region
-        ldx #12
-        jsr fprint
-        lda #<k_lic
-        ldy #>k_lic
-        ldx #13
-        jsr fprint
-        lda #MGREY               ; config box: TV, difficulty; joysticks
-        ldx #18                  ; (this game's settings: CONFIG)
-        ldy #2
-        jsr text
-        !scr "tv", 0
-        lda #0
-        sta ci
-        jsr cfval
-        sta sp
-        sty sp+1
-        ldx #18
-        ldy #12
-        lda #LGREY
-        jsr print
-        jsr lbstart              ; B/B
-        lda #1
-        sta ci
-        jsr cfval
-        jsr catstr
-        lda #<t_slash
-        ldy #>t_slash
-        jsr catstr
-        lda #2
-        sta ci
-        jsr cfval
-        jsr catstr
-        lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #18
-        ldy #33
-        lda #LGREY
-        jsr print
-        ldx cur
-        lda cfg_sw,x
-        sta tt
-        lda hdr+6                ; two joysticks?
-        and #4
-        beq +
-        lda #MGREY
-        ldx #19
-        ldy #2
-        jsr text
-        !scr "joysticks", 0
-        lda tt
-        bne gpj12
-        lda #LGREY
-        ldx #19
-        ldy #12
-        jsr text
-        !scr "port 2+1", 0
-        jmp ++
-gpj12   lda #LGREY
-        ldx #19
-        ldy #12
-        jsr text
-        !scr "port 1+2", 0
-        jmp ++
-+       lda #MGREY
-        ldx #19
-        ldy #2
-        jsr text
-        !scr "joystick", 0
-        lda #0
-        sta ci
-        lda #3
-        sta ci
-        jsr cfval
-        sta sp
-        sty sp+1
-        ldx #19
-        ldy #12
-        lda #LGREY
-        jsr print
-++      lda cur                  ; status: can it run here?
-        jsr gameptr
-        ldy #63
-        lda (tp),y
-        beq gpok
-        jsr lbstart
-        ldy #63
-        lda (tp),y
-        cmp #1
-        bne +
-        lda #<t_req              ; REQUIRES C64U 2600 V8.0 OR ABOVE
-        ldy #>t_req
-        jsr catstr
-        ldy #61
-        lda (tp),y
-        jsr catnum
-        lda #<t_dot
-        ldy #>t_dot
-        jsr catstr
-        ldy #62
-        lda (tp),y
-        jsr catnum
-        lda #<t_above
-        ldy #>t_above
-        jsr catstr
-        jmp ++
-+       lda #<t_kind
-        ldy #>t_kind
-        jsr catstr
-++      lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #22
-        lda #YELLOW
-        jsr sbar
-        ldx #23                  ; F1 greyed out: it can't start here
-        lda rowlo,x
-        sta dp
-        lda rowhi,x
-        sta dp+1
-        ldy #0
-        lda #$86                 ; reversed F1
-        ldx #DGREY
-        jsr sbput
-        iny
-        lda #$b1
-        jsr sbput
-        ldy #3
--       lda #DGREY
-        tax
-        lda (dp),y
-        jsr sbput
-        iny
-        cpy #7
-        bne -
-        lda #1
-        sta gpbad
-        jmp gploop
-gpok    lda #0
-        sta gpbad
-        jsr lbstart
-        lda #<t_press
-        ldy #>t_press
-        jsr catstr
-        lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #22
-        lda #LBLUE
-        jsr sbar
-gploop  jsr picinfo              ; pictures to show? (else F5 greyed out)
-gpkeys  jsr getkey
-        cmp #K_F1
-        beq gpplay
-        cmp #K_RET
-        beq gpplay
-        cmp #K_F3
-        bne +
-        jmp howto
-+       cmp #K_F5
-        bne +
-        lda npics
-        beq gpkeys
-        lda gpbad
-        bne gpkeys
-        jmp picview
-+       cmp #K_F7
-        bne +
-        lda #0
-        sta cfgm
-        jmp cfgpage
-+       cmp #K_BACK
-        beq gpback
-        cmp #K_F8
-        beq gpback
-        jmp gpkeys
-gpplay  lda gpbad
-        bne gpkeys
-        jmp rungame
-gpback  jmp mainpage
-gpbad   !byte 0
-
 ; picinfo: npics = the game's own pictures (PICTURES= in M) + its
-; screenshots in screenshots/; none: F5 SHOTS greyed out
+; screenshots in screenshots/
 picinfo lda #0
         sta npics
         lda #<k_pics
@@ -1326,27 +585,6 @@ picinfo lda #0
         clc
         adc nshot
         sta npics
-        bne pi_end
-        ldx #23                  ; F5 SHOTS greyed out
-        lda rowlo,x
-        sta dp
-        lda rowhi,x
-        sta dp+1
-        ldy #22
-        lda #$86                 ; reversed F5
-        ldx #DGREY
-        jsr sbput
-        iny
-        lda #$b5
-        jsr sbput
-        ldy #25
--       lda #DGREY
-        tax
-        lda (dp),y
-        jsr sbput
-        iny
-        cpy #30
-        bne -
 pi_end  rts
 npics   !byte 0
 k_pics  !text "PICTURES="
@@ -1737,85 +975,6 @@ abshow  lda hpage
         sta hlast
         jmp mainpage
 
-; ------------------------------------------------------------------ QUIT
-; quit: the pop-up over the list; NO / YES with left/right, RETURN picks
-quit    lda #0
-        sta $d015                ; (no ornaments over the pop-up)
-        sta qsel
-qshow   lda qsel
-        bne +
-        lda #<sc_quit0
-        ldy #>sc_quit0
-        jmp ++
-+       lda #<sc_quit1
-        ldy #>sc_quit1
-++      jsr scrbuf
-        ldx #8                   ; rows 8-15, columns 3-36 over the screen
--       lda rowlo,x
-        sta dp
-        sta zm
-        lda rowhi,x
-        sta dp+1
-        sec
-        sbc #4                   ; ($0400 -> BUFB)
-        clc
-        adc #>BUFB
-        sta zm+1
-        ldy #3
---      lda (zm),y
-        sta (dp),y
-        iny
-        cpy #37
-        bne --
-        lda dp+1                 ; colors
-        clc
-        adc #$d4
-        sta dp+1
-        lda zm
-        clc
-        adc #<1000
-        sta zm
-        lda zm+1
-        adc #>1000
-        sta zm+1
-        ldy #3
---      lda (zm),y
-        sta (dp),y
-        iny
-        cpy #37
-        bne --
-        inx
-        cpx #16
-        bne -
-qkey    jsr getkey
-        cmp #K_LEFT
-        beq qtog
-        cmp #K_RIGHT
-        beq qtog
-        cmp #K_UP
-        beq qtog
-        cmp #K_DOWN
-        beq qtog
-        cmp #K_BACK
-        beq qno
-        cmp #K_F8
-        beq qno
-        cmp #K_RET
-        bne qkey
-        lda qsel
-        beq qno
-        jsr slowdown
-        sei                      ; YES: back to BASIC (a reset)
-        lda #$37
-        sta $01
-        jmp ($fffc)
-qno     jmp mainpage
-qtog    lda qsel
-        eor #1
-        sta qsel
-        jmp qshow
-qsel    !byte 0
-
 ; ------------------------------------------------------------------ CONFIG
 ; Each game's settings: cfg_swb (the 2600's switches: bit 3 color, bit 6
 ; left difficulty A, bit 7 right A; bits 0-1 set: RESET and SELECT up),
@@ -1861,7 +1020,8 @@ cfgdef  lda #$0b
 ++      ldx ig
         lda cdsw
         sta cfg_swb,x
-        lda #0
+        lda cfg_sw,x
+        and #FAVBIT
         sta cfg_sw,x
         lda cdmask
         sta cfg_st,x
@@ -1906,6 +1066,10 @@ mapp1   ldx ig
         sta cfg_swb,x
         lda cfg_sw+MI
         and #1
+        sta tt
+        lda cfg_sw,x
+        and #FAVBIT
+        ora tt
         sta cfg_sw,x
 +++     rts
 
@@ -2443,13 +1607,6 @@ irnone  ldy #0                   ; not here: keep the line
         jmp irnext
 irfound tya                      ; the values: TV= LEFT= RIGHT= PORTS=
         jsr ipadd
-        ldx ig
-        lda #$03
-        sta cfg_swb,x
-        lda #0
-        sta cfg_sw,x
-        lda #1
-        sta cfg_st,x
 -       ldy #0
         lda (ip),y
         beq irdone
@@ -2501,6 +1658,16 @@ irkey   lda #<k_icard
         ldy #>k_itv
         jsr ipkey
         bne +
+        pha                      ; (TV= comes first: a config of its own)
+        ldx ig
+        lda #$03
+        sta cfg_swb,x
+        lda cfg_sw,x
+        and #$fe
+        sta cfg_sw,x
+        lda #1
+        sta cfg_st,x
+        pla
         cmp #"C"
         bne ikx
         ldx ig
@@ -2533,11 +1700,23 @@ irkey   lda #<k_icard
 +       lda #<k_iports
         ldy #>k_iports
         jsr ipkey
-        bne ikx
+        bne +
         cmp #"1"
         bne ikx
         ldx ig
         lda #1
+        ora cfg_sw,x
+        sta cfg_sw,x
+        rts
++       lda #<k_ifav
+        ldy #>k_ifav
+        jsr ipkey
+        bne ikx
+        cmp #"Y"
+        bne ikx
+        ldx ig
+        lda cfg_sw,x
+        ora #FAVBIT
         sta cfg_sw,x
 ikx     rts
 ; ipkey: does the text at ip start with key A/Y (ASCII, ends "=")? Z set if
@@ -2609,8 +1788,12 @@ iwgame  lda ig
 iwmi    lda #MI
         sta ig
 +       tax
-        lda cfg_st,x
+        lda cfg_st,x             ; (bit 0: saved config; bit 3: favorite)
         and #1
+        sta iwc
+        lda cfg_sw,x
+        and #FAVBIT
+        ora iwc
         bne +
         jmp iwnext
 +
@@ -2648,9 +1831,10 @@ iwmi    lda #MI
         jmp ++++
 +       jsr gameptr
         jsr addnam
-++++    ldx ig
-        lda #<i_tvc               ; TV=COLOR / TV=B&W
-        ldy #>i_tvc
+++++    lda iwc
+        bne +
+        jmp iwfav
++       ldx ig                   ; TV=COLOR / TV=B&W
         lda cfg_swb,x
         and #$08
         bne +
@@ -2692,6 +1876,16 @@ iwmi    lda #MI
 +       lda #<i_p12
         ldy #>i_p12
 ++      jsr iwstr
+iwfav   ldx ig
+        cpx #MI
+        beq +
+        lda cfg_sw,x
+        and #FAVBIT
+        beq +
+        lda #<i_fav
+        ldy #>i_fav
+        jsr iwstr
++
         lda #$0a
         jsr addch
         jsr iwsend
@@ -2723,6 +1917,7 @@ iwkend  jsr fclose
         clc
         rts
 kx      !byte 0
+iwc     !byte 0
 iwerr   jsr fclose
         sec
         rts
@@ -2753,6 +1948,8 @@ k_itv   !text "TV="
 k_ileft !text "LEFT="
 k_iright !text "RIGHT="
 k_iports !text "PORTS="
+k_ifav  !text "FAVORITE="
+i_fav   !text " FAVORITE=YES", 0
 i_tvc   !text " TV=COLOR", 0
 i_tvb   !text " TV=B&W", 0
 i_la    !text " LEFT=A", 0
@@ -2853,6 +2050,7 @@ tcput   ldy tws
         bcs +
         jsr tcbuf
         lda (sp),y
+        jsr romc
         sta tlines,x
         inc tlen
         iny
@@ -2981,6 +2179,7 @@ tcline  ldx tli                  ; each line: centered, 4 columns a letter
 ++      sta tcol
         ldx cur                  ; (ports swapped in CONFIG: 1 and 2)
         lda cfg_sw,x
+        and #1
         sta tt
         lda #<t_p1
         ldy #>t_p1
@@ -3149,22 +2348,12 @@ k_ctrl  !text "CONTROLS="
 k_lic   !text "LICENSE="
 k_tv    !text "TV="
 k_diff  !text "DIFFICULTY="
-t_game1 !scr " game", 0
-t_games !scr " games", 0
 t_s     !scr "s", 0
-t_dashc !scr "-", 0
-t_of    !scr " of ", 0
 t_2sp   !scr "  ", 0
 t_player !scr " player", 0
 t_by    !scr "by ", 0
-t_req   !scr "requires c64u 2600 v", 0
-t_dot   !scr ".", 0
-t_above !scr " or above", 0
-t_press !scr "f1 to play", 0
 t_howto !scr "how to: ", 0
 t_page  !scr "page ", 0
 t_slash !scr "/", 0
-t_reading !scr "reading the disk", 0
-t_nogames2 !scr "no games in the games folder", 0
 
         !source "screens.asm"
