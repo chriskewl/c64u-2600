@@ -230,13 +230,25 @@ bg1     lda #4                   ; distance 4, 3: mid gray; 2, 1: light
         sta dp
         lda rowhi,x
         sta dp+1
-        ldy #38
--       lda #$40
-        ldx bg,y
+        ldy #39                  ; corners at its ends: down under the title,
+        lda #$7d                 ; up over the keys: the two bars box the screen in
+        ldx brw
+        cpx #1
+        bne bgln
+        lda #$6e
+bgln    ldx bg,y
         jsr sbput
+        lda #$40
         dey
-        bne -
-        lda #0                   ; the labels
+        bmi +
+        bne bgln
+        lda #$6d
+        ldx brw
+        cpx #1
+        bne bgln
+        lda #$70
+        bne bgln
++       lda #0                   ; the labels
         sta bi
 -       ldx bi
         lda btl,x
@@ -276,9 +288,7 @@ blabel  ldx #0
 bput    jsr sbput
         iny
         rts
-bgset   cpy #1                   ; bg,y = A for columns 1-38
-        bcc +
-        cpy #39
+bgset   cpy #40                  ; bg,y = A, if it's on the screen
         bcs +
         sta bg,y
 +       rts

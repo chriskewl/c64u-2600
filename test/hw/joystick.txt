@@ -3,7 +3,7 @@ TEST    Joystick: Menu, Test Joystick, its settings
 # Buttons 2 and 3 can't be pressed from here: by hand.
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 39" WITHIN 30
+EXPECT  "BUILD 40" WITHIN 30
 WAIT    10
 EXPECT  "of 2" WITHIN 12
 KEYS    J2DOWN
