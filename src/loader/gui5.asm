@@ -4,6 +4,8 @@
 SVSCR   = $e000
         jmp s5run                ; (saver in look.asm)
         jmp crash                ; (brk_ there)
+        jmp jmenu                ; (getkey: gui7.asm)
+        jmp jtest                ; (Config)
 s5run   ldx #0
 -       lda $0400,x
         sta SVSCR,x
@@ -213,3 +215,4 @@ s5t6    !source "buildtext2.asm"
 S5WIDE  = 9 + * - s5t6 - 1       ; (the build line is the longest)
         !source "logo2.asm"
         !source "gui6.asm"
+        !source "gui7.asm"

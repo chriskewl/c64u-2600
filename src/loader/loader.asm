@@ -31,7 +31,8 @@ USTA    = $df1f                  ; status text
 
 IMGBANK = $e0                    ; REU bank of the program being built
 ENGBANK = $d0                    ; REU banks: the engine images, CONFIG.OBJ (+ 1), MENU.OBJ (+ 2),
-                                 ; what the screensaver covers (+ 3), LOOK.OBJ (+ 4)
+                                 ; what the screensaver covers (+ 3), LOOK.OBJ (+ 4),
+                                 ; what the joystick's Menu and test cover (+ 5)
 FILBANK = $f8                    ; REU bank of the loaded .c26
 
 zs      = $f0                    ; lzdec source / dest / match
@@ -50,7 +51,9 @@ X_HSTY  = 3                      ; plain, inverted
 X_SND   = 4                      ; Off, Warnings, Alerts, All
 X_VOL   = 5                      ; Low, Medium, High
 X_FACTS = 6                      ; CPU and REU on the top line
-XN      = 7
+X_BTN   = 7                      ; the joystick: 1, 2, 3 buttons
+X_HOLD  = 8                      ; its Hold Time: 1, 1.5, 2, 2.5, 3 seconds
+XN      = 9
 
 ; which screen it is, for a crash report (gui6.asm has their codes)
 SC_GL   = 0                      ; the list (1: the favorites)

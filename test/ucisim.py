@@ -38,7 +38,8 @@ class UCIMem(c64sim.C64Mem):
         self.dirents = None
         self.log = []
         self.keys = set()           # (row, bit) held down
-        self.joy2 = 0xFF
+        self.joy2 = self.joy1 = 0xFF
+        self.pots = [0xFF, 0xFF, 0xFF, 0xFF]        # X, Y in port 1, X, Y in port 2 (a button down: low)
         self.missing = os.environ.get('MISSING', '').split(',')
         self.uciwait, self.ready = int(os.environ.get('UCIWAIT', '0')), 0
         self.reumask = (int(os.environ.get('REUMB', '16')) << 20) - 1
@@ -273,7 +274,10 @@ class UCIMem(c64sim.C64Mem):
             for row, bit in self.keys:
                 if not (sel >> row) & 1:
                     v &= ~(1 << bit)
-            return v & 0xFF
+            return v & self.joy1 & 0xFF
+        if a in (0xD419, 0xD41A) and self.io_on():
+            sel = getattr(self, '_dc00', 0xFF) & 0xC0
+            return self.pots[(sel == 0x80) * 2 + a - 0xD419] if sel in (0x40, 0x80) else 0xFF
         if a == 0xDC00 and self.io_on():
             return self.joy2
         return super().__getitem__(a)

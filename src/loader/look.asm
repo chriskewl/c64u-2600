@@ -49,6 +49,7 @@ irq     pha
         and #$10
         bne brk_
         lda $dc0d
+        inc jtick
         inc idl
         bne +
         inc idl+1
@@ -60,6 +61,7 @@ irq     pha
         pla
         rti
 idl     !byte 0, 0
+jtick   !byte 0                  ; (60 a second too, around and around: the joystick)
 ; brk_: the registers as they were, then the crash screen (gui6.asm) from the
 ; REU. No way back from it
 brk_    pla
@@ -236,7 +238,9 @@ keysnd  ldx #SN_BACK
 
 ; ------------------------------------------------------------------ the screensaver
 ; idle: called while a key is waited for: long enough? the saver (gui5.asm)
-idle    ldx xv + X_DELAY
+idle    lda lkon                 ; (not over the joystick's Menu: that's where the saver runs)
+        bne +
+        ldx xv + X_DELAY
         lda idlem,x
         beq +
         cmp idl+1
@@ -276,6 +280,41 @@ saver   lda scrid
         sta idl
         sta idl+1
         rts
+; lkcall: LOOK.OBJ's job at X (OVL + 6: the joystick's Menu, + 9: its test):
+; A = its answer. What's at OVL waits in the REU, as for the saver
+lkcall  stx lkj+1
+        lda #1
+        sta lkon
+        ldx #15
+-       lda $f0,x
+        pha
+        dex
+        bpl -
+        lda #$90
+        ldx #ENGBANK + 5
+        jsr svgo
+        lda #$91
+        ldx #ENGBANK + 4
+        jsr svgo
+lkj     jsr OVL + 6
+        sta lkres
+        lda #$91
+        ldx #ENGBANK + 5
+        jsr svgo
+        ldx #0
+-       pla
+        sta $f0,x
+        inx
+        cpx #16
+        bne -
+        lda #0
+        sta lkon
+        sta idl
+        sta idl+1
+        lda lkres
+        rts
+lkon    !byte 0
+lkres   !byte 0
 svgo    pha
         stx svregs+4
         ldx #6

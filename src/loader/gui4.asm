@@ -19,7 +19,7 @@ NONEWER = $40
 OWNBITS = $01                    ; cfg_sw's bits that are settings of a game
 PK      = BUFB                   ; the picker's entries: 64 bytes each: kind, name, 0
 pord    = $fa00                  ; the entries, sorted (under the KERNAL)
-MAXP    = 148
+MAXP    = 144
 MAXPF   = 100                    ; files (gray): no more than this, so the folders fit
 PROWS   = 13                     ; its rows, in two columns
 
@@ -48,7 +48,8 @@ I_FOLD  = 10
 I_DEF   = 11
 I_LOADB = 12
 I_SAVEB = 13
-I_X     = 14                     ; I_X + X_SAVER, ...: the bytes in xv
+I_TEST  = 14                     ; (up to here: no value of its own)
+I_X     = 15                     ; I_X + X_SAVER, ...: the bytes in xv
 c_main  !byte C_HEAD, 0, <h_menu, >h_menu
         !byte C_CHECK, I_TCARD, <n_tcard, >n_tcard
         !byte C_DROP, I_RAND, <n_rand, >n_rand
@@ -82,6 +83,10 @@ c_main  !byte C_HEAD, 0, <h_menu, >h_menu
         !byte C_GAP, 0, 0, 0
         !byte C_HEAD, 0, <h_joy, >h_joy
         !byte C_DROP, I_P1, <n_p1, >n_p1
+        !byte C_DROP, I_X + X_BTN, <n_btn, >n_btn
+        !byte C_NUM, I_X + X_HOLD, <n_hold, >n_hold
+        !byte C_GAP, 0, 0, 0
+        !byte C_ACT, I_TEST, <n_test, >n_test
         !byte C_END
 c_game  !byte C_HEAD, 0, <h_sw, >h_sw
         !byte C_DROP, I_TV, <n_tv, >n_tv
@@ -846,8 +851,8 @@ cfhint  lda ci
 ++      jsr setsp_
         ldx #22
         jmp ghint
-hintl   !byte <t_htc, <t_hrand, <t_hask, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hsto, <t_hnewer, 0, <t_hdef, <t_hloadb, <t_hsaveb, <t_hvol, <t_hdelay, <t_hhpos, <t_hhsty, <t_hsnd, <t_hvol, <t_hfacts
-hinth   !byte >t_htc, >t_hrand, >t_hask, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hsto, >t_hnewer, 0, >t_hdef, >t_hloadb, >t_hsaveb, >t_hvol, >t_hdelay, >t_hhpos, >t_hhsty, >t_hsnd, >t_hvol, >t_hfacts
+hintl   !byte <t_htc, <t_hrand, <t_hask, <t_hnew, <t_hnew, <t_hnew, <t_hport, <t_hnew, <t_hsto, <t_hnewer, 0, <t_hdef, <t_hloadb, <t_hsaveb, <t_htest, <t_hvol, <t_hdelay, <t_hhpos, <t_hhsty, <t_hsnd, <t_hvol, <t_hfacts, <t_hvol, <t_hhold
+hinth   !byte >t_htc, >t_hrand, >t_hask, >t_hnew, >t_hnew, >t_hnew, >t_hport, >t_hnew, >t_hsto, >t_hnewer, 0, >t_hdef, >t_hloadb, >t_hsaveb, >t_htest, >t_hvol, >t_hdelay, >t_hhpos, >t_hhsty, >t_hsnd, >t_hvol, >t_hfacts, >t_hvol, >t_hhold
 
 ; cfdo: RETURN on the picked setting
 cfdo    lda ck
@@ -877,6 +882,11 @@ cfdo    lda ck
         bne ++
         lda #1
         jsr store
+        jmp cfshow
+++      cmp #I_TEST
+        bne ++
+        ldx #<(OVL + 9)
+        jsr lkcall
         jmp cfshow
 ++      jsr cfdefs
         jmp cfdraw
@@ -952,12 +962,12 @@ cfdox   lda xcount-I_X,x
 ++      ldx #SN_DING
         jsr sound
 +       jmp cfshow
-xcount  !byte 2, 5, 2, 2, 4, 3, 2
-xdef    !byte 0, 2, 0, 0, 2, 1, 0
-xnamel  !byte <n_saver, <n_delay, <n_hpos, <n_hsty, <n_snd, <n_vol
-xnameh  !byte >n_saver, >n_delay, >n_hpos, >n_hsty, >n_snd, >n_vol
-xoptl   !byte <o_saver, <o_delay, <o_hpos, <o_hsty, <o_snd, <o_vol, <o_hpos
-xopth   !byte >o_saver, >o_delay, >o_hpos, >o_hsty, >o_snd, >o_vol, >o_hpos
+xcount  !byte 2, 5, 2, 2, 4, 3, 2, 3, 5
+xdef    !byte 0, 2, 0, 0, 2, 1, 0, 0, 2
+xnamel  !byte <n_saver, <n_delay, <n_hpos, <n_hsty, <n_snd, <n_vol, 0, <n_btn
+xnameh  !byte >n_saver, >n_delay, >n_hpos, >n_hsty, >n_snd, >n_vol, 0, >n_btn
+xoptl   !byte <o_saver, <o_delay, <o_hpos, <o_hsty, <o_snd, <o_vol, <o_hpos, <o_btn, <o_hold
+xopth   !byte >o_saver, >o_delay, >o_hpos, >o_hsty, >o_snd, >o_vol, >o_hpos, >o_btn, >o_hold
 i_name  !word n_tcard, n_rand, n_ask, n_tv, n_left, n_right, n_p1, n_p2, n_sto
 rwas    !byte 0
 
@@ -2555,6 +2565,14 @@ o_hpos  !text "Centered", 0, "Left", 0
 o_hsty  !text "Plain", 0, "Inverted", 0
 o_snd   !text "Off", 0, "Warnings", 0, "Alerts", 0, "All", 0
 o_vol   !text "Low", 0, "Medium", 0, "High", 0
+n_btn   !text "Buttons", 0
+n_hold  !text "Hold Time", 0
+n_test  !text " Test Joystick ", 0
+o_btn   !text "1 Button", 0, "2 Buttons", 0, "3 Buttons", 0
+o_hold  !text "1 Sec", 0, "1.5 Sec", 0, "2 Sec", 0, "2.5 Sec", 0, "3 Sec", 0
+t_hport !text "For this menu and for new games.", 0
+t_hhold !text "How long to hold Fire for the Menu.", 0
+t_htest !text "See if the stick and buttons work.", 0
 t_lt    !text "< ", 0
 t_gt    !text " >", 0
 t_hdelay !text "Left and right: Off, 1 to 10 Min.", 0
@@ -2624,7 +2642,7 @@ t_drive !text "Drive", 0
 k_conf  !byte 24, 1
         !text "Save", 0, "Undo", 0, "Back", 0, "Help", 0
         }
-dnames  !fill 11 * 12, 0
+dnames  = $fd00                  ; 11 x 12 (under the KERNAL)
 s_up    !text "  UP", 0              ; (ASCII; its arrow is put in)
 s_ftp   !text "/ftp", 0
 
@@ -2893,8 +2911,8 @@ infold  ldx #0
         sta gfolder,x
         jmp innext
 ; names; the value's first letter that isn't the default (TV's B), its bit
-ini_kl  !byte <ik_tc, <ik_rnd, <ik_ask, <ik_tv, <ik_l, <ik_r, <ik_p1, <ik_sto, <ik_new, <ik_fold, <ik_sav, <ik_kept, <ik_askd, <ik_fmt, <ik_sv, <ik_dl, <ik_hp, <ik_hs, <ik_sn, <ik_vo, <ik_fc
-ini_kh  !byte >ik_tc, >ik_rnd, >ik_ask, >ik_tv, >ik_l, >ik_r, >ik_p1, >ik_sto, >ik_new, >ik_fold, >ik_sav, >ik_kept, >ik_askd, >ik_fmt, >ik_sv, >ik_dl, >ik_hp, >ik_hs, >ik_sn, >ik_vo, >ik_fc
+ini_kl  !byte <ik_tc, <ik_rnd, <ik_ask, <ik_tv, <ik_l, <ik_r, <ik_p1, <ik_sto, <ik_new, <ik_fold, <ik_sav, <ik_kept, <ik_askd, <ik_fmt, <ik_sv, <ik_dl, <ik_hp, <ik_hs, <ik_sn, <ik_vo, <ik_fc, <ik_bt, <ik_ho
+ini_kh  !byte >ik_tc, >ik_rnd, >ik_ask, >ik_tv, >ik_l, >ik_r, >ik_p1, >ik_sto, >ik_new, >ik_fold, >ik_sav, >ik_kept, >ik_askd, >ik_fmt, >ik_sv, >ik_dl, >ik_hp, >ik_hs, >ik_sn, >ik_vo, >ik_fc, >ik_bt, >ik_ho
 INIK    = * - ini_kh
 IK_TV   = 3
 IK_FOLD = 9
@@ -2930,8 +2948,10 @@ ik_hs   !text "HINTSTYLE=", 0
 ik_sn   !text "SOUNDS=", 0
 ik_vo   !text "SOUNDVOLUME=", 0
 ik_fc   !text "CPUREU=", 0
-xwordl  !byte <iw_sv, <iw_dl, <iw_hp, <iw_hs, <iw_sn, <iw_vo, <iw_fc
-xwordh  !byte >iw_sv, >iw_dl, >iw_hp, >iw_hs, >iw_sn, >iw_vo, >iw_fc
+ik_bt   !text "BUTTONS=", 0
+ik_ho   !text "HOLDTIME=", 0
+xwordl  !byte <iw_sv, <iw_dl, <iw_hp, <iw_hs, <iw_sn, <iw_vo, <iw_fc, <iw_bt, <iw_ho
+xwordh  !byte >iw_sv, >iw_dl, >iw_hp, >iw_hs, >iw_sn, >iw_vo, >iw_fc, >iw_bt, >iw_ho
 iw_sv   !text "LOGO", 0, "BLANK", 0
 iw_dl   !text "OFF", 0, "1", 0, "2", 0, "5", 0, "10", 0
 iw_hp   !text "CENTERED", 0, "LEFT", 0
@@ -2939,6 +2959,8 @@ iw_hs   !text "PLAIN", 0, "INVERTED", 0
 iw_sn   !text "OFF", 0, "WARNINGS", 0, "ALERTS", 0, "ALL", 0
 iw_vo   !text "LOW", 0, "MEDIUM", 0, "HIGH", 0
 iw_fc   !text "NO", 0, "YES", 0
+iw_bt   !text "1", 0, "2", 0, "3", 0
+iw_ho   !text "1", 0, "1.5", 0, "2", 0, "2.5", 0, "3", 0
 iv_off  !text "NO", 0
 iv_on   !text "YES", 0
 iv_play !text "PLAY", 0

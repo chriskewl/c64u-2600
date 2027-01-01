@@ -147,10 +147,99 @@ sbt     !byte 0
 ; ------------------------------------------------------------------ keys
 ; getkey: waits for every key to be up, then for one of ours; A = K_...
 getkey  jsr scankey              ; wait for every key up, then for a key
-        bne getkey
+        beq gkfree
+        cmp gklast               ; (a cursor key or the stick still held: again
+        bne getkey               ; after 0.3 seconds, then 15 times a second)
+        lda jtick
+        sec
+        sbc gkt
+        cmp gkrep
+        bcc getkey
+        lda #4
+        jmp gkagain
+gkfree  lda #0
+        sta gklast
 -       jsr idle                 ; (look.asm: the screensaver)
         jsr scankey
+        bne +
+        lda jbev                 ; button 2 or 3?
         beq -
+        ldx #0
+        stx jbev
+        ldx xv + X_BTN           ; (1: two buttons, 2: three)
+        cpx #2
+        bne gkbk
+        and #$40
+        bne gkbk
+        beq gkmenu
+gkbk    lda #K_BACK
+        bne gkgo
++       ldx jraw
+        bne *+5
+        jmp gkkey
+        cmp #K_RET
+        bne gkgo                 ; the stick
+; fire: RETURN when it's let go; held for the Hold Time: the Menu
+        lda jtick
+        sta gkt
+-       jsr scankey
+        lda jraw
+        and #$10
+        beq +
+        lda xv + X_BTN           ; (3 buttons: that's button 2's job)
+        cmp #2
+        beq -
+        jsr jheldt
+        bcc -
+gkmenu  lda lkon                 ; (not one over another)
+        bne getkey
+        ldx #<(OVL + 6)          ; gui7.asm: the keys on screen as a list
+        jsr lkcall
+        cmp #0
+        beq getkey
+        rts
++       lda jtick                ; (up for a moment: a bouncing button isn't two)
+        sta gkt
+-       jsr scankey
+        lda jtick
+        sec
+        sbc gkt
+        cmp #3
+        bcc -
+        lda #K_RET
+gkgo    sta gk1
+        ldx #0
+        cmp #K_RET               ; the cursor keys: these repeat
+        bcc +
+        cmp #K_LEFT
+        beq +
+        cmp #K_RIGHT
+        bne ++
++       tax
+++      stx gklast
+        lda #18
+gkagain sta gkrep
+        lda jtick
+        sta gkt
+        lda #0
+        sta idl
+        sta idl+1
+        lda gklast
+        bne +
+        lda gk1
++       jmp keysnd
+; jheldt: carry set if it's the Hold Time since gkt
+jheldt  ldx xv + X_HOLD
+        lda jtick
+        sec
+        sbc gkt
+        cmp holdt,x
+        rts
+holdt   !byte 60, 90, 120, 150, 180
+gklast  !byte 0
+gkt     !byte 0
+gkrep   !byte 0
+gkkey
         sta gk1
         lda shift
         sta gksh
@@ -188,39 +277,96 @@ getkey  jsr scankey              ; wait for every key up, then for a key
         sta gkseen
         dex
         bne --
-+       lda #0
-        sta idl
-        sta idl+1
-        lda gk1
-        jmp keysnd
++       lda gk1
+        jmp gkgo
 gkfr    !byte 0
 gkseen  !byte 0
 gk1     !byte 0
 gksh    !byte 0
-; scankey: A = the key down now (0: none)
-skhit   txa                      ; (the joystick)
+; joyscan: jraw = the joystick now, in Player 1's port: bits 0-4 up, down, left,
+; right, fire; 5, 6 buttons 2, 3 (POTX, POTY: down is a low value, as on other
+; C64 programs). jbev: buttons 2, 3 that went down since it was last cleared
+joyscan lda #$ff
+        sta $dc00
+        lda cfg_sw+MI
+        lsr
+        lda $dc00
+        bcc +
+        lda $dc01                ; (port 1: with no key's column on, only the stick)
++       eor #$1f
+        and #$1f
+        sta jraw
+        ldx xv + X_BTN
+        bne +
+        stx jbup                 ; (1 button: there are no others)
+        stx jbev
         rts
++       lda cfg_sw+MI            ; which port's POTs: bit 7 port 2, 6 port 1
+        lsr
+        lda #$bf
+        bcc +
+        lda #$7f
++       sta $dc00
+        ldx #48                  ; 3 ms, by the lines on the screen
+-       jsr rsplit
+        lda $d012
+        cmp jline
+        beq -
+        sta jline
+        dex
+        bne -
+        lda $d41a
+        asl                      ; (carry: up)
+        lda #0
+        bcs +
+        lda #$40
++       ldy $d419
+        bmi +
+        ora #$20
++       ldx xv + X_BTN           ; (2 buttons: no third)
+        cpx #2
+        beq +
+        and #$20
++       tax
+        and jbup                 ; down, and it was up before
+        ora jbev
+        sta jbev
+        txa
+        eor #$60
+        sta jbup
+        txa
+        ora jraw
+        sta jraw
+        rts
+jraw    !byte 0
+jbup    !byte 0
+jbev    !byte 0
+jline   !byte 0
+; scankey: A = the key down now (0: none); jraw isn't 0 if it's the stick or fire
+skhit   lda jrk-1,x
+        rts
+jrk     !byte K_UP, K_DOWN, K_LEFT, K_RIGHT, K_RET
 scankey jsr rsplit
+        jsr joyscan
         lda #0
         sta shift
-        lda #$ff                 ; joystick in port 2 first
-        sta $dc00
-        lda $dc00
-        ldx #K_UP
+        ldx #0
+        lda jraw
+        and #$1f
+        sta jraw
+        beq scankb
+-       inx
         lsr
-        bcc skhit
-        ldx #K_DOWN
-        lsr
-        bcc skhit
-        ldx #K_LEFT
-        lsr
-        bcc skhit
-        ldx #K_RIGHT
-        lsr
-        bcc skhit
-        ldx #K_RET
-        lsr
-        bcc skhit
+        bcs skhit
+        bcc -
+scankb  lda #$ff                 ; the keyboard. A joystick in port 1 types keys
+        sta $dc00                ; that aren't there: nothing, while it's moved
+        lda $dc01
+        cmp #$ff
+        beq +
+        lda #0
+        rts
++
         lda #0                   ; nothing down at all?
         sta $dc00
         lda $dc01

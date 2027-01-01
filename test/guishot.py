@@ -1,7 +1,8 @@
 """The menu's screens in the simulator, drawn as the C64 does: its own font
 (from memory at $2000) or the C64's, and sprites.
 usage: guishot.py SDDIR PRG CHARGEN OUTPREFIX KEYS...   (keys as loadershot.py;
-NAME:KEY names the picture after it; the first picture is NAME 'start')"""
+NAME:KEY names the picture after it, NAME!:KEY while it's down; j2fire@20: a
+joystick in port 2, 20 million cycles (an interrupt every 200000: 60 = 1 s); the first picture is NAME 'start')"""
 import os, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..', 'tools')]
 K = {'down': [(0, 7)], 'up': [(0, 7), (1, 7)], 'ret': [(0, 1)], 'f1': [(0, 4)], 'f3': [(0, 5)], 'f5': [(0, 6)],
@@ -56,9 +57,21 @@ def shot(n):
 run(int(os.environ.get('LONG', '12000000'))); shot('start')
 for i, k in enumerate(sys.argv[5:]):
     n, _, k = k.rpartition(':')
-    for x in K[k]: mem.keys.add(x)
-    run(int(os.environ.get('HOLD', '4000000')))
-    for x in K[k]: mem.keys.discard(x)
+    k, _, h = k.partition('@')
+    hold = float(h) * 1e6 if h else int(os.environ.get('HOLD', '2500000'))
+    if k[0] == 'j':                                            # the joystick: j1up j2fire+left j2b2 ...
+        p = int(k[1]); v = 0xFF
+        for d in k[2:].split('+'):
+            if d in ('b2', 'b3'): mem.pots[p * 2 - 2 + (d == 'b3')] = 0
+            elif d != 'none': v &= ~(1 << ('up', 'down', 'left', 'right', 'fire').index(d))
+        setattr(mem, f'joy{p}', v)
+    else:
+        for x in K[k]: mem.keys.add(x)
+    run(hold)
+    if n.endswith('!'): shot(n[:-1]); n = ''                  # NAME!:KEY: while it's down
+    mem.joy1 = mem.joy2 = 0xFF; mem.pots = [0xFF] * 4
+    if k[0] != 'j':
+        for x in K[k]: mem.keys.discard(x)
     run(int(os.environ.get('GAP', '9000000')))
     if n: shot(n)
 subprocess.run(['python3', os.path.abspath(__file__), '--render', rom] + files, check=True)
