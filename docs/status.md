@@ -167,7 +167,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    the main lists. Logo and words on rows 0-4, steps from row 6.
    Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
    game.txt pages). Parts 1-3 (screens 1-9) approved;
-   no holiday scene. Parts 4 and 5 (10-16) approved too; 17 About still open.
+   no holiday scene. All drawings (1-26) approved by Chris 2027-01-01.
    About as GUI Standard v1.22 (released 2027-01-01): words at column 17, System button (RETURN or
    fire) opens System Properties. Tagline: Atari 2600 Player. License: GPL-3.0-or-later (Chris, 2026-12-30), the
    games not included; put LICENSE in the release zip too. Top line: name and
