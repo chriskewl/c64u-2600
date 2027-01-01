@@ -194,6 +194,9 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    late: check it in step 2, wait up to 3.5 s. Say computer, never machine.
    Code to copy (guidemo/src): save.c and saveio.s, about.c, boot.c.
    Release page: the softiec zip and c64u-2600-v0.2-source.zip as own downloads.
+   Hub tests: read keys.done after sending keys. WARNING means the Ultimate's own
+   menu was open and took them (it may not show in c64u.png): send MENU, then the
+   keys again. A test.txt ends as STOPPED then (since 2026-12-31).
 2. After the GUI changes: test as many games as we can for compatibility.
 
 Release package (GUI Standard v1.11, Ultimate-only programs): only
