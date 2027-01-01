@@ -303,3 +303,14 @@ there's one package.
 - GUI Standard v1.23 is ready. For v0.2, if Chris says to take it up: the Program Requirements table (README
   and release page), F6 = About only on main screens (check the other screens), all SIDs up to 8 in System
   Properties. The Ultimate II+ REU wait doesn't matter: we need the turbo, and it has none.
+
+### GUI Standard v1.23 (Chris said yes for v0.2, 2027-01-01; build 19)
+
+- Every SID, up to 8: findsids in startup.asm (at 1 MHz, before the turbo), on the startup screen and in
+  System Properties. An ARMSID reads $ff while its test bit is on, not 0 as the Standard says: both count
+  (probe/sidprobe.asm; told the gui-standard chat). Three or more SIDs: simulator only (SIDS= in ucisim.py).
+- F6 was right already: About on the lists only; it closes About and System Properties.
+- The requirements table is in README.md; it goes on the release page too. Before the release: take away
+  "not tested yet" only for what passed. Loads never interrupt a game: nothing to do.
+- Build 19 passed help-about.txt on C64U-Gold, C64CU-Starlight and C64U-Starlight; the SIDs found match each
+  one's settings. Still to run on the U64-II (it was in use).

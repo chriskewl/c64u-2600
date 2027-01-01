@@ -24,6 +24,8 @@ def pages():
     for r in range(3, 22):
         if any(y.c[r][c][0] != 0x20 for c in range(20, 38)) and y.c[r][3][0] != 0x20:
             t = ''.join(chr(x[0] + 96 if 1 <= x[0] <= 26 else x[0] & 127) for x in y.c[r][3:19]).strip()
+            if t.split(' ')[0] in ('SID', 'Games', 'Video'):    # how many SIDs: gui3.asm draws these
+                blank(y, r, 3, 16)
             if t not in ('Program', 'Version', 'REU'):
                 blank(y, r, 20, 19)
     return a, y

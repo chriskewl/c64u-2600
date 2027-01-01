@@ -370,11 +370,10 @@ system  jsr frame_
         ldy #>gb3
         ldx #14
         jsr sysval
-        ldx syssid
-        lda sidl,x
-        ldy sidh,x
-        ldx #16
-        jsr sysval
+        jsr syssids              ; (from row 16; srow = the next one)
+        lda #<t_gdrive
+        ldy #>t_gdrive
+        jsr syslab
         lda #<(gpath + 1)        ; (the games' drive)
         sta zd
         lda #>(gpath + 1)
@@ -386,15 +385,19 @@ system  jsr frame_
         jsr drvtext
         lda #<gb1
         ldy #>gb1
-        ldx #17
+        ldx srow
         jsr sysval
+        inc srow
+        lda #<t_video
+        ldy #>t_video
+        jsr syslab
         lda #<t_pal
         ldy #>t_pal
         ldx systv
         beq +
         lda #<t_ntsc
         ldy #>t_ntsc
-+       ldx #18
++       ldx srow
         jsr sysval
         lda #<t_sysbar
         ldy #>t_sysbar
@@ -422,12 +425,127 @@ sysval  jsr setsp_               ; the text at A/Y on row X
         ldy #20
         lda #WHITE
         jmp print
+syslab  jsr setsp_               ; a row's name, on row srow
+        ldx srow
+        ldy #3
+        lda #LGREY
+        jmp print
+
+; syssids: a row for each SID; more than 4: two to a row (the GUI standard)
+syssids lda #16
+        sta srow
+        lda #0
+        sta sidx
+sysid0  ldx sidx
+        cpx nsid
+        bcc sysid1
+        rts
+sysid1  lda sidchip,x
+        sta schip
+        lda #0
+        sta spair
+        lda nsid
+        cmp #5
+        bcc +
+        inx
+        cpx nsid
+        bcs +
+        inc spair
+        lda sidchip,x
+        cmp schip
+        beq +
+        lda #3                   ; (one of each)
+        sta schip
++       lda #<gb1                ; SID 1, or SID 1, 2
+        ldy #>gb1
+        jsr gst
+        lda #<t_sid
+        ldy #>t_sid
+        jsr gstr
+        ldx sidx
+        inx
+        txa
+        jsr gnum
+        lda spair
+        beq +
+        lda #<t_comma
+        ldy #>t_comma
+        jsr gstr
+        ldx sidx
+        inx
+        inx
+        txa
+        jsr gnum
++       lda #<gb1
+        ldy #>gb1
+        jsr syslab
+        lda #<gb3                ; $D400  8580
+        ldy #>gb3
+        jsr gst
+        ldx sidx
+        jsr sidhex
+        jsr gstr
+        lda spair
+        beq +
+        lda #<t_space
+        ldy #>t_space
+        jsr gstr
+        inc sidx
+        ldx sidx
+        jsr sidhex
+        jsr gstr
++       ldx schip
+        lda sidl,x
+        ldy sidh,x
+        jsr gstr
+        lda #<gb3
+        ldy #>gb3
+        ldx srow
+        jsr sysval
+        inc srow
+        inc sidx
+        jmp sysid0
+; sidhex: A/Y = SID X's address as text
+sidhex  lda sidhi,x
+        pha
+        lda sidlo,x
+        ldx #3
+        jsr hex2
+        pla
+        ldx #1
+        jsr hex2
+        lda #<hexbuf
+        ldy #>hexbuf
+        rts
+hex2    pha                      ; A in hex to hexbuf + X
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr hex1
+        pla
+        and #15
+hex1    cmp #10
+        bcc +
+        adc #6                   ; (carry set: 7)
++       adc #$30
+        sta hexbuf,x
+        inx
+        rts
+hexbuf  !text "$0000", 0
+srow    !byte 0
+sidx    !byte 0
+spair   !byte 0
+schip   !byte 0
+nsid    !byte 1                  ; (found by startup.asm)
+sidlo   !fill 8, 0
+sidhi   !byte $d4, 0, 0, 0, 0, 0, 0, 0
+sidchip !fill 8, 2               ; 0 a 6581, 1 an 8580, 2 neither
 sysname !fill 26, 0              ; (filled in by startup.asm)
 sysmhz  !byte 0
-syssid  !byte 2
 systv   !byte 0
-sidl    !byte <t_6581, <t_8580, <t_sidunk
-sidh    !byte >t_6581, >t_8580, >t_sidunk
+sidl    !byte <t_6581, <t_8580, <t_sidunk, <t_sidmix
+sidh    !byte >t_6581, >t_8580, >t_sidunk, >t_sidmix
 
 t_help  !text "Help", 0
 t_help_ !text "Help: ", 0
@@ -446,9 +564,14 @@ t_larrow !text "{", 0
 t_gfold !text "Games Folder", 0
 t_sflash !text "/Flash/saves", 0
 t_turbo_ !text " MHz Turbo", 0
-t_6581  !text "$D400  6581", 0
-t_8580  !text "$D400  8580", 0
-t_sidunk !text "$D400  Unknown", 0
+t_6581  !text "  6581", 0
+t_8580  !text "  8580", 0
+t_sidunk !text "  Unknown", 0
+t_sidmix !text "  Mixed", 0
+t_sid   !text "SID ", 0
+t_space !text " ", 0
+t_gdrive !text "Games Drive", 0
+t_video !text "Video", 0
 t_pal   !text "PAL", 0
 t_ntsc  !text "NTSC", 0
 t_rhelp !text "Reading: Help", 0

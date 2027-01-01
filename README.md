@@ -15,6 +15,20 @@ by Chris Kewl - <https://chriskewl.com>
 > desktop converter is still to come. Where things stand and how to pick
 > the work up again: [docs/status.md](docs/status.md).
 
+## What it needs
+
+v0.2 (in the works) needs a turbo CPU, a 16 MB REU and the Ultimate's command
+interface. The `.cfg` file next to the program turns all three on.
+
+| Setup | What it gets |
+|---|---|
+| C64 Ultimate, PAL | Everything |
+| Ultimate 64 Elite-II, PAL (v0.2 not fully tested yet) | Everything |
+| Other Ultimate 64 models (not tested yet) | Everything |
+| C64 Ultimate or Ultimate 64, NTSC (not tested yet) | Everything |
+| C64 with an Ultimate II+ | Nothing: it has no turbo CPU |
+| Stock C64, with or without an REU or SD2IEC | Nothing |
+
 ## How it works
 
 1. **Translate** (`tools/recomp.py`): every 2600 instruction becomes C64 code
@@ -62,7 +76,8 @@ python3 test/c64run.py build/mygame 20000000           # run the .prg in the sim
 ```
 
 `probe/timing_probe.asm` is a small C64U timing test used while tuning the
-beam racing.
+beam racing. `probe/sidprobe.asm` prints what the SIDs at $D400 and $D420
+answer, used for the SID search.
 
 ## Layout
 

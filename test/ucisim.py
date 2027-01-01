@@ -196,7 +196,25 @@ class UCIMem(c64sim.C64Mem):
         p = self.ram[1] & 7
         return (p & 3) and p & 4
 
+    # SIDS=d400:8580,d420:6581,d500:arm: voice 3's oscillator, as the SID search sees it. Anything else in
+    # $d400-$d7ff is a copy of the first one; $de00-$deff without a SID is an empty bus
+    def sid(self, a):
+        if not hasattr(self, 'sids'):
+            self.sids = {int(x.split(':')[0], 16): [x.split(':')[1], 0, 0, 0]
+                         for x in os.environ.get('SIDS', 'd400:8580').split(',')}
+        b = a & 0xFFE0
+        if b in self.sids:
+            return self.sids[b]
+        return self.sids[min(self.sids)] if b < 0xD800 else None
+
     def __getitem__(self, a):
+        if (0xD400 <= a < 0xD800 or 0xDE00 <= a < 0xDF00) and a & 31 == 27 and self.io_on():
+            s = self.sid(a)
+            if s is None:
+                return (self.cpu.processorCycles * 7) & 255
+            t = max(0, self.cpu.processorCycles - s[1] - (s[0] == '8580'))
+            held = 255 if s[0] == 'arm' else 0           # (an ARMSID, as measured on a C64U)
+            return held if s[3] & 8 or not s[3] & 0x20 or s[0] == 'arm' and t < 90 else (t * s[2] >> 16) & 255
         if a == 0xD031 and self.io_on():                 # turbo registers
             return 0xFF if 'turbo' in self.missing else self.io[0x31]
         if 0xDF1C <= a <= 0xDF1F and self.io_on():
@@ -230,6 +248,16 @@ class UCIMem(c64sim.C64Mem):
         return super().__getitem__(a)
 
     def __setitem__(self, a, v):
+        if (0xD400 <= a < 0xD800 or 0xDE00 <= a < 0xDF00) and self.io_on():
+            s, r = self.sid(a), a & 31
+            if s and r == 14:
+                s[2] = s[2] & 0xFF00 | v
+            if s and r == 15:
+                s[2] = s[2] & 0xFF | v << 8
+            if s and r == 18:
+                if s[3] & 8 or not v & 8:
+                    s[1] = self.cpu.processorCycles if s[3] & 8 else s[1]
+                s[3] = v
         if 0xDF1C <= a <= 0xDF1F and self.io_on():
             if a == 0xDF1D:
                 self.cmd.append(v)

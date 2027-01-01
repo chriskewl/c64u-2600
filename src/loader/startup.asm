@@ -51,7 +51,7 @@ boot    jsr cls
         lda #0
         sta nbad
 
-        jsr sidtype
+        jsr findsids
         jsr myname               ; the computer, PAL or NTSC
         ldx #S_OK
         jsr step
@@ -84,6 +84,7 @@ boot    jsr cls
         ldy #>b_reufix
         jsr more
 ++
+        jsr sidlines
         jsr turbochk
         bcs +
         jsr mhzline
@@ -424,35 +425,289 @@ mpal
 +       jmp bufsp
 tvn     !byte 0, 0, 0
 
-; sidtype: syssid = 0 a 6581, 1 an 8580, 2 neither (SounDemoN's test: voice
-; 3's saw, just restarted, reads 3 or 2; it counts single cycles, so at
-; 1 MHz and away from the badlines)
-sidtype lda $d031
+; findsids: every SID, up to 8, the way the GUI standard's demo does it: a
+; SID's oscillator 3 reads 0 for as long as its test bit is on, then counts
+; up. An empty address can't do that, and a copy of a SID found before moves
+; that one too. An ARMSID reads $ff, not 0, while it's held (measured
+; 2027-01-01). At 1 MHz. ($df00 and up: the REU and command interface)
+findsids
+        lda $d031
         pha
         lda #0
         sta $d031
+        sta zd
+        lda #$d4
+        sta zd+1
+        lda #1
+        sta nsid                 ; ($d400 is there: sidlo, sidhi)
+fsnext  lda zd
+        clc
+        adc #$20
+        sta zd
+        bcc +
+        inc zd+1
+        lda zd+1
+        cmp #$d8
+        bne ++
+        lda #$de
+        sta zd+1
+++      cmp #$df
+        beq fsdone
++       jsr issid
+        bcs fsnext
+        ldx nsid
+        lda zd
+        sta sidlo,x
+        lda zd+1
+        sta sidhi,x
+        inc nsid
+        cpx #7
+        bne fsnext
+fsdone  ldx nsid                 ; which chip each one is
+-       dex
+        jsr sidtype
+        txa
+        bne -
+        pla
+        sta $d031
+        rts
+
+; issid: carry clear if there's a SID at zd that isn't a copy of another
+issid   lda #$28                 ; those found before: hold still
+        jsr holdall
+        ldx #ISSN - 1            ; silent, and its own held too
+-       ldy issreg,x
+        lda issval,x
+        sta (zd),y
+        dex
+        bpl -
+        jsr quietzd
+        bcs issend
+        ldy #18
+        lda #$20
+        sta (zd),y
+        lda #0
+        sta slast
+        sta slim
+        lda #8                   ; (2048 looks: 50 ms)
+        sta slim+1
+        ldy #27
+-       lda (zd),y               ; up a step every 256 cycles, never back
+        cmp #$ff                 ; (an ARMSID that hasn't started yet)
+        bne +
+        lda slast
+        bne issno
++       cmp slast
+        bcc issno
+        tax
+        sbc slast
+        cmp #12                  ; (an ARMSID skipped 5 once)
+        bcs issno
+        stx slast
+        cpx #24
+        bcs issyes
+        dec slim
+        bne -
+        dec slim+1
+        bne -
+issno   sec
+        bcs issend
+issyes  ldx nsid                 ; the others didn't move?
+-       dex
+        lda sidlo,x
+        sta zm
+        lda sidhi,x
+        sta zm+1
+        jsr quiet
+        bcs issend
+        txa
+        bne -
+        ldy #18
+        lda #$28
+        sta (zd),y
+        jsr quietzd
+issend  php
+        lda #0
+        ldx #ISSN - 1
+-       ldy issreg,x
+        sta (zd),y
+        dex
+        bpl -
+        jsr holdall              ; (A = 0: let go)
+        plp
+        rts
+issreg  !byte 18, 15, 14, 11, 4, 24
+ISSN    = * - issreg
+issval  !byte $28, 1, 0, 0, 0, $80
+slast   !byte 0
+slim    !byte 0, 0
+
+; holdall: A to voice 3's control register of every SID found
+holdall sta shold
+        ldx nsid
+-       dex
+        lda sidlo,x
+        sta zm
+        lda sidhi,x
+        sta zm+1
+        ldy #18
+        lda shold
+        sta (zm),y
+        txa
+        bne -
+        rts
+shold   !byte 0
+
+; quiet: carry clear if oscillator 3 of the SID at zm stays 0, or $ff (X kept)
+quietzd lda zd
+        sta zm
+        lda zd+1
+        sta zm+1
+quiet   ldy #40                  ; (a moment first)
+-       dey
+        bne -
+        ldy #24
+        sty sqn
+        ldy #27
+        lda (zm),y
+        beq +
+        cmp #$ff
+        bne ++
++
+-       cmp (zm),y
+        bne ++
+        dec sqn
+        bne -
+        clc
+        rts
+++      sec
+        rts
+sqn     !byte 0
+
+; sidtype: sidchip + X = 0 a 6581, 1 an 8580, 2 neither (SounDemoN's test:
+; voice 3's saw, just restarted, reads 3 or 2; it counts single cycles, so
+; at 1 MHz and away from the badlines). X kept
+sidtype ldy sidhi,x
+        lda sidlo,x
+        ora #$12
+        sta st1+1
+        sta st4+1
+        sta st6+1
+        sty st1+2
+        sty st4+2
+        sty st6+2
+        eor #$1c
+        sta st2+1
+        sty st2+2
+        ora #1
+        sta st3+1
+        sty st3+2
+        eor #$14
+        sta st5+1
+        sty st5+2
         jsr frame
         lda #$ff
 -       cmp $d012
         bne -
-        sta $d412
-        sta $d40e
-        sta $d40f
+st1     sta $d412
+st2     sta $d40e
+st3     sta $d40f
         lda #$20
-        sta $d412
-        lda $d41b
-        ldx #0
-        stx $d412
+st4     sta $d412
+st5     lda $d41b
+        ldy #0
+st6     sty $d412
         cmp #3
         beq +
-        inx
+        iny
         cmp #2
         beq +
-        inx
-+       stx syssid
-        pla
-        sta $d031
+        iny
++       tya
+        sta sidchip,x
         rts
+
+; sidlines: SID 1 AT $D400, 8580; the second too, or SID 2 TO 8: $D420-$D7E0
+sidlines
+        ldx #0
+        jsr sidline
+        lda nsid
+        cmp #2
+        bcc +
+        bne ++
+        ldx #1
+sidline stx sidx
+        lda #<b_sid
+        ldy #>b_sid
+        jsr bstr
+        ldx sidx
+        inx
+        txa
+        ldx bbn
+        jsr bnum
+        stx bbn
+        lda #<b_at
+        ldy #>b_at
+        jsr baddt
+        ldx sidx
+        jsr baddr
+        ldx sidx
+        lda sidchip,x
+        cmp #2
+        bcs sidout
+        tax
+        lda b_chipl,x
+        ldy b_chiph,x
+        jsr baddt
+sidout  jsr bufsp
+        ldx #S_OK
+        jmp step
++       rts
+++      lda #<b_sid2
+        ldy #>b_sid2
+        jsr bstr
+        lda nsid
+        ldx bbn
+        jsr bnum
+        stx bbn
+        lda #<b_colon
+        ldy #>b_colon
+        jsr baddt
+        ldx #1
+        jsr baddr
+        lda #<b_dash
+        ldy #>b_dash
+        jsr baddt
+        ldx nsid
+        dex
+        jsr baddr
+        jmp sidout
+bstr     ldx #0                   ; the text at A/Y to bbuf; baddt: added to it
+        stx bbn
+baddt    jsr setsp
+        ldy #0
+        ldx bbn
+-       lda (sp),y
+        sta bbuf,x
+        beq +
+        inx
+        iny
+        bne -
++       stx bbn
+        rts
+baddr   jsr sidhex               ; SID X's address added
+        ldy #0
+        ldx bbn
+-       lda hexbuf,y
+        and #$3f                 ; (A-F: this font's capitals)
+        sta bbuf,x
+        beq +
+        inx
+        iny
+        bne -
++       stx bbn
+        rts
+bbn      !byte 0
 
 ; reuchk: carry clear if there are 16 MB: a byte in bank $f8 has to survive
 ; writes where a smaller REU would wrap around to
@@ -674,6 +929,15 @@ b_pal   !scr ", pal", 0
 b_ntsc  !scr ", ntsc", 0
 b_uci   !scr "command interface", 0
 b_reu   !scr "reu: 16 mb", 0
+b_sid   !scr "sid ", 0
+b_at    !scr " at ", 0
+b_sid2  !scr "sid 2 to ", 0
+b_colon !scr ": ", 0
+b_dash  !scr "-", 0
+b_6581  !scr ", 6581", 0
+b_8580  !scr ", 8580", 0
+b_chipl !byte <b_6581, <b_8580
+b_chiph !byte >b_6581, >b_8580
 b_turbo !scr "turbo: ", 0
 b_mhz   !scr " mhz", 0
 b_folder !scr "folder ", 0
