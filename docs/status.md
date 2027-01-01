@@ -364,7 +364,7 @@ there's one package.
 - After backup tests: delete C64U2600.INI in /Flash/saves and next to the program.
 - Next, stage 4: screensaver, sounds, joystick options and test, CPU and REU on the top line, crash screen.
 
-### v0.2 stage 4, most of it built (2027-01-01, build 36): Look and Sound, crash screen. The joystick is left
+### v0.2 stage 4, most of it built (2027-01-01, build 36): Look and Sound, crash screen
 
 - Config > Look and Sound: Screensaver (Logo, Blank), Saver Delay, Hint Position, Hint Style, Sounds, Sound Volume,
   CPU and REU. These are bytes in xv (xs as saved), not bits; a word each in the .INI (SAVER=LOGO, SOUNDS=ALERTS...).
@@ -386,4 +386,24 @@ there's one package.
   (C64U-Starlight), help-about (U64-II), config (C64U-Starlight, 2nd try). That day the hub lost Starlight's screen
   twice: config's first run after the final RESET, and help-about half way (STOPPED). Not run with build 36: backup, ntsc.
 - Nobody has listened to the sounds yet.
-- Next: the joystick (Buttons, Hold Time, Test Joystick, the Menu list). Then games, games, games.
+
+### v0.2 stage 4, the joystick (2027-01-01, build 39): stage 4 is done
+
+- Config > Joystick: Player 1 (the menu uses that port too now), Buttons, Hold Time, Test Joystick. xv + X_BTN, X_HOLD;
+  BUTTONS= and HOLDTIME= in the .INI.
+- joyscan (ui.asm): the stick and buttons as they are. Buttons 2 and 3 are POTX and POTY, under $80 = down, read for 3 ms
+  after picking the port, and only with 2 or 3 Buttons. A button that is always down never counts as pressed.
+- getkey: fire counts when it's let go (RETURN); held for the Hold Time it opens the Menu. Cursor keys and the stick
+  repeat while held: after 0.3 seconds, 15 a second. A stick moving in port 1 no longer types keys in the menu.
+- gui7.asm (LOOK.OBJ): the Menu reads the keys off rows 23 and 24 of the screen (cyan caps, so gray ones are left out).
+  One press picks; Cancel last. Back comes first with 1 button. Favorite is added on the lists and the game page,
+  as * isn't on the key bar. No Menu over a box. lkcall (look.asm) swaps OVL with REU bank $d5 meanwhile.
+- MENU.OBJ has one page more: WORK is $6300 now, BUFB $8300; the picker shows 144 entries. gui4.asm (CONFIG.OBJ) ends at
+  $cfbe: full. Something has to move out before Config gets more.
+- Not in (the standard has it, our drawing 13c doesn't): picking which button does what, and Joystick On / Off.
+- test/guishot.py can hold a joystick and its buttons: j2fire@24, j2b2.
+- Passed, build 39: joystick (2nd try: the first time the test held fire before the game page was ready), buttons, config,
+  backup, backup-newer, list-favorites, help-about, look, crash, startup (all C64CU-Starlight), ntsc (C64U-Gold).
+  The U64-II was taken: nothing of build 39 has run on an Ultimate 64.
+- Buttons 2 and 3 pressed: only in the simulator. On the C64CU they stay up when there are none, as they should.
+- Next: games, games, games.
