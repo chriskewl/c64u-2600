@@ -118,6 +118,7 @@ class UCIMem(c64sim.C64Mem):
         c = bytes(self.cmd)
         self.cmd = []
         self.log.append(c)
+        self.stuck = len(self.log) == int(os.environ.get('UCISTUCK', '0'))
         if c[:2] == b'\x04\x28':                          # control target: the Ultimate's name
             return self.answer([os.environ.get('UNAME', 'C64 Ultimate').encode()], '00,OK')
         if len(c) < 2 or c[0] not in (1, 2):
@@ -210,6 +211,9 @@ class UCIMem(c64sim.C64Mem):
         return self.answer([], '99,FUNCTION NOT IMPLEMENTED')
 
     def ustatus(self):
+        # UCISTUCK=n: from the nth command on, until an abort, no answer ever comes (1541ultimate #1278)
+        if getattr(self, 'stuck', False):
+            return BUSY
         if self.uciwait and self.cpu.processorCycles < self.ready:
             return BUSY | 0x01
         v = self.state
@@ -290,7 +294,7 @@ class UCIMem(c64sim.C64Mem):
                 self.cmd.append(v)
             elif a == 0xDF1C:
                 if v & 0x04:                             # abort
-                    self.packets, self.state = [], IDLE
+                    self.packets, self.state, self.stuck = [], IDLE, False
                 if v & 0x01:                             # push
                     self.run_cmd()
                     self.ready = self.cpu.processorCycles + self.uciwait if self.uciwait else 0

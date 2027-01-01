@@ -184,7 +184,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    cyan the short link; 14-18 Version, Build, PC SP P, A X Y, screen name (code):
    names orange, values light red. No build date there.
    Test crashes (screen code ZZ) aren't mailed: see mailbox/shared/crash-tests.txt.
-   We have no crash page or short link yet; needed before v0.2's crash screen.
+   Our crash page: s.chriskewl.com/29f4 (live 2027-01-01; the server chat looks after it).
    Settings (standard v1.22): F1 saves C64U2600.INI to /Flash/saves/ only. Config >
    Saving: Save To (Flash Only / Flash+Disk), Ask If Newer, Load Backup + Save
    Backup on one row; the backup goes in the program's folder. The first save asks
@@ -363,3 +363,27 @@ there's one package.
   help-about.txt on C64CU-Starlight. Not run on the U64-II (reserved): do it before the release.
 - After backup tests: delete C64U2600.INI in /Flash/saves and next to the program.
 - Next, stage 4: screensaver, sounds, joystick options and test, CPU and REU on the top line, crash screen.
+
+### v0.2 stage 4, most of it built (2027-01-01, build 36): Look and Sound, crash screen. The joystick is left
+
+- Config > Look and Sound: Screensaver (Logo, Blank), Saver Delay, Hint Position, Hint Style, Sounds, Sound Volume,
+  CPU and REU. These are bytes in xv (xs as saved), not bits; a word each in the .INI (SAVER=LOGO, SOUNDS=ALERTS...).
+- look.asm (always in memory): a 60 Hz interrupt (CIA 1 timer A, irqon / irqoff; off while starting and in games)
+  plays the standard's 7 sounds and counts the time since the last key. Alert isn't used yet.
+- LOOK.OBJ (a fifth file): gui5.asm the screensaver, gui6.asm the crash screen. It runs at OVL; Config's memory goes to
+  the REU (bank $d3) meanwhile and comes back.
+- Crash screen: a BRK in the menu ends there (brk_). QR: version 3-L, mask 0, worked out on the C64; tools/qrbase.py
+  makes the fixed part and does the same in Python (checked against the segno library: 50 of 50). The @ key on the
+  list crashes on purpose in test builds (code ZZ). Restart loads c64u-2600.prg again from hpath; Quit resets.
+  Codes: scrid in loader.asm, crc1 / crc2 in gui6.asm. Not caught: a crash inside a game (GM), or at the start (BT).
+- W10 (1541ultimate #1278): after each accept we wait until the Ultimate took it, and 20 seconds without an answer
+  end the command: "the ultimate stopped answering", and back to the list. Only tried in the simulator (UCISTUCK=).
+- W12: the search for the program's files goes 2 folders deep on the drives, 2 on the FTP server, then 4 on the drives.
+- Took out code from v0.11 that nothing used. OVL is $a700 now, WORK $6200, BOOTAT $9200; the picker shows 148
+  entries, 100 files at most. gui4.asm ends at $cf1c.
+- Code that runs above $a000 must not put $37 in $01 (BASIC comes in over it): quitnow in gui.asm does it.
+- Passed, build 36: startup (U64-II, C64U-Gold), crash (the same two), look (C64U-Gold), list-favorites
+  (C64U-Starlight), help-about (U64-II), config (C64U-Starlight, 2nd try). That day the hub lost Starlight's screen
+  twice: config's first run after the final RESET, and help-about half way (STOPPED). Not run with build 36: backup, ntsc.
+- Nobody has listened to the sounds yet.
+- Next: the joystick (Buttons, Hold Time, Test Joystick, the Menu list). Then games, games, games.
