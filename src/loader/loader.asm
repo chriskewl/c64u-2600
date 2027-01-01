@@ -200,7 +200,12 @@ print   sta pcol
         beq +
         jsr romc
         ora prev
-        sta (dp),y
+        cmp #$eb                 ; the ... has its own reversed one, at $ed
+        bne ++
+        bit prev
+        bpl ++
+        lda #$ed
+++      sta (dp),y
         lda dp+1                 ; color RAM: same offset, $d800 instead of $0400
         pha
         clc

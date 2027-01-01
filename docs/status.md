@@ -313,4 +313,7 @@ there's one package.
 - The requirements table is in README.md; it goes on the release page too. Before the release: take away
   "not tested yet" only for what passed. Loads never interrupt a game: nothing to do.
 - Build 19 passed help-about.txt on C64U-Gold, C64CU-Starlight and C64U-Starlight; the SIDs found match each
-  one's settings. Still to run on the U64-II (it was in use).
+  one's settings. Build 21 passed help-about, list-favorites and config on the U64-II (3.16).
+- NTSC: build 19 passed ntsc.txt on C64CU-Starlight switched to NTSC (and back to PAL). Only the title screen of
+  Strike Zone Xmas was seen, in still pictures: its speed and sound on NTSC are not judged yet. Ultimate 64 on NTSC: not run.
+- The highlighted ... is its own character, $ed ($eb is the plain one, and +$80 doesn't reverse it): print does it (build 21).

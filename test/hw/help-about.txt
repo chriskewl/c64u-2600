@@ -1,7 +1,7 @@
 TEST    Help, About, a game's Help
 # v0.2 stage 2b. BUILD: see build-number.txt. Needs v0.2-test/games with Strike Zone Xmas.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 19" WITHIN 30
+EXPECT  "BUILD 21" WITHIN 30
 EXPECT  "SID 1 AT $D400" WITHIN 6
 SHOT    startup
 EXPECT  "1 of 1" WITHIN 12

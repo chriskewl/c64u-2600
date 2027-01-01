@@ -1,7 +1,7 @@
 TEST    Config, folder picker, settings file
 # v0.2 stage 2c. Needs v0.2-test/games with Strike Zone Xmas and no C64U2600.INI in /Flash/saves (delete it after).
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 19" WITHIN 30
+EXPECT  "BUILD 21" WITHIN 30
 EXPECT  "1 of 1" WITHIN 12
 KEYS    F5
 EXPECT  "Group 1/4" WITHIN 3

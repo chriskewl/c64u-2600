@@ -22,10 +22,10 @@ interface. The `.cfg` file next to the program turns all three on.
 
 | Setup | What it gets |
 |---|---|
-| C64 Ultimate, PAL | Everything |
-| Ultimate 64 Elite-II, PAL (v0.2 not fully tested yet) | Everything |
+| C64 Ultimate, PAL or NTSC | Everything |
+| Ultimate 64 Elite-II, PAL | Everything |
 | Other Ultimate 64 models (not tested yet) | Everything |
-| C64 Ultimate or Ultimate 64, NTSC (not tested yet) | Everything |
+| Ultimate 64, NTSC (not tested yet) | Everything |
 | C64 with an Ultimate II+ | Nothing: it has no turbo CPU |
 | Stock C64, with or without an REU or SD2IEC | Nothing |
 
