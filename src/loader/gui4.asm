@@ -9,7 +9,7 @@
 ; after anything that used that, ovget brings it back from the REU. What has
 ; to last is in gui2.asm's end, not here.
 ;
-; A setting is a bit: in cfg_swb (TV, difficulties) or cfg_sw (1 player 1's
+; A setting is a byte in xv (I_X and up; xs as it's saved) or a bit: in cfg_swb (TV, difficulties) or cfg_sw (1 player 1's
 ; port, 2 no title card, 4 F3 plays, $10 don't ask before removing a
 ; favorite, $20 save to both places, $40 don't ask if the backup is newer), at the game's number or MI, the menu's own. sv_swb / sv_sw: how
 ; they're saved: a row that differs has a yellow *, and F3 puts it back.
@@ -19,7 +19,8 @@ NONEWER = $40
 OWNBITS = $01                    ; cfg_sw's bits that are settings of a game
 PK      = BUFB                   ; the picker's entries: 64 bytes each: kind, name, 0
 pord    = $fa00                  ; the entries, sorted (under the KERNAL)
-MAXP    = 180
+MAXP    = 148
+MAXPF   = 100                    ; files (gray): no more than this, so the folders fit
 PROWS   = 13                     ; its rows, in two columns
 
         !convtab "ck.ct" {
@@ -31,6 +32,7 @@ C_CHECK = 3
 C_DROP  = 4
 C_PATH  = 5
 C_ACT   = 6
+C_NUM   = 8                      ; < 2 Min >: left and right
 C_ACTL  = 7                      ; a button on the left: the next one is on the same row
 I_TCARD = 0
 I_RAND  = 1
@@ -46,6 +48,7 @@ I_FOLD  = 10
 I_DEF   = 11
 I_LOADB = 12
 I_SAVEB = 13
+I_X     = 14                     ; I_X + X_SAVER, ...: the bytes in xv
 c_main  !byte C_HEAD, 0, <h_menu, >h_menu
         !byte C_CHECK, I_TCARD, <n_tcard, >n_tcard
         !byte C_DROP, I_RAND, <n_rand, >n_rand
@@ -60,6 +63,15 @@ c_main  !byte C_HEAD, 0, <h_menu, >h_menu
         !byte C_DROP, I_TV, <n_tv, >n_tv
         !byte C_DROP, I_LEFT, <n_left, >n_left
         !byte C_DROP, I_RIGHT, <n_right, >n_right
+        !byte C_GAP, 0, 0, 0
+        !byte C_HEAD, 0, <h_look, >h_look
+        !byte C_DROP, I_X + X_SAVER, <n_saver, >n_saver
+        !byte C_NUM, I_X + X_DELAY, <n_delay, >n_delay
+        !byte C_DROP, I_X + X_HPOS, <n_hpos, >n_hpos
+        !byte C_DROP, I_X + X_HSTY, <n_hsty, >n_hsty
+        !byte C_DROP, I_X + X_SND, <n_snd, >n_snd
+        !byte C_DROP, I_X + X_VOL, <n_vol, >n_vol
+        !byte C_CHECK, I_X + X_FACTS, <n_facts, >n_facts
         !byte C_GAP, 0, 0, 0
         !byte C_HEAD, 0, <h_sav, >h_sav
         !byte C_DROP, I_STO, <n_sto, >n_sto
@@ -213,21 +225,41 @@ cfkey   jsr getkey
         lda cgsel-2,x
         sta csel
         jmp cfdraw
-+       cmp #K_RIGHT             ; the two buttons on one row
++       cmp #K_RIGHT             ; the two buttons on one row; < 2 Min >
         bne +
         lda ck
+        ldx #1
+        cmp #C_NUM
+        beq cfnum
         cmp #C_ACTL
         bne cfkey_
         inc csel
         jmp cfdraw
 +       cmp #K_LEFT
         bne +
+        lda ck
+        ldx #$ff
+        cmp #C_NUM
+        beq cfnum
         lda ci
         cmp #I_SAVEB
         bne cfkey_
         dec csel
         jmp cfdraw
 cfkey_  jmp cfkey
+cfnum   txa                      ; one on, one back, and around
+        ldx ci
+        clc
+        adc xv-I_X,x
+        bpl ++
+        lda xcount-I_X,x
+        sec
+        sbc #1
+++      cmp xcount-I_X,x
+        bcc ++
+        lda #0
+++      sta xv-I_X,x
+        jmp cfdraw
 +       cmp #K_RET
         bne +
         jmp cfdo
@@ -465,9 +497,18 @@ cfrow   lda #0
         cmp #C_CHECK
         bne *+5
         jmp cfcheck
+        cmp #C_NUM
+        bne *+5
+        jmp cfnumb
         cmp #C_PATH
         beq +
         ldx cid                  ; a drop-down: [value       v]
+        cpx #I_X
+        bcc cfbitv
+        lda xv-I_X,x
+        jsr xopt
+        jmp +++
+cfbitv
         jsr cbit
         eor i_first,x
         bne ++
@@ -499,6 +540,70 @@ cfrow   lda #0
         jmp sbput
 +       ldx #DGREY
         jmp sbput
+; cfnumb: < 2 Min >
+cfnumb  lda #<gb3
+        ldy #>gb3
+        jsr gst
+        lda #<t_lt
+        ldy #>t_lt
+        jsr gstr
+        ldx cid
+        lda xv-I_X,x
+        jsr xopt
+        jsr gstr
+        lda #<t_gt
+        ldy #>t_gt
+        jsr gstr
+        lda #<gb3
+        ldy #>gb3
+        jsr setsp_
+        lda #MGREY
+        ldx con
+        beq +
+        lda #$80
+        sta prev
+        lda #CYAN
++       ldx crow
+        ldy #20
+        jsr print
+        lda #0
+        sta prev
+        lda con
+        bne +
+        ldx gn                   ; the value between them light
+        lda #0
+        sta gb3-2,x
+        lda #<(gb3 + 2)
+        ldy #>(gb3 + 2)
+        jsr setsp_
+        ldx crow
+        ldy #22
+        lda #LGREY
+        jmp print
++       rts
+; xopt: A/Y = the words for value A of setting X (I_X and up)
+xopt    sta tt
+        lda xoptl-I_X,x
+        sta zm
+        lda xopth-I_X,x
+        sta zm+1
+xskip   ldx tt                   ; the tt-th text at zm
+-       dex
+        bmi +
+        ldy #$ff
+--      iny
+        lda (zm),y
+        bne --
+        tya
+        sec
+        adc zm
+        sta zm
+        bcc -
+        inc zm+1
+        bcs -
++       lda zm
+        ldy zm+1
+        rts
 ; cfield: [A/Y, padded to 14] at column 20
 cfield  pha
         tya
@@ -556,7 +661,13 @@ cfield  pha
         bne -
         rts
 cfcheck ldx cid                  ; a check box: on if its bit is off
-        jsr cbit
+        cpx #I_X
+        bcc +
+        lda xv-I_X,x
+        eor #1
+        jmp ++
++       jsr cbit
+++
         pha
         lda #<t_box
         ldy #>t_box
@@ -638,7 +749,16 @@ cdirty  ldy cx
         rts
 ; cchg: carry set if setting ci isn't as it's saved
 cchg    ldx ci
-        cpx #I_DEF               ; (and the other buttons)
+        cpx #I_X
+        bcc ++
+        lda xv-I_X,x
+        cmp xs-I_X,x
+        bne +++
+        clc
+        rts
++++     sec
+        rts
+++      cpx #I_DEF               ; (and the other buttons)
         bcs +
         cpx #I_FOLD
         beq foldchg
@@ -667,7 +787,12 @@ foldchg ldx #0
 cundo   jsr cchg
         bcc +
         ldx ci
-        cpx #I_FOLD
+        cpx #I_X
+        bcc +++
+        lda xs-I_X,x
+        sta xv-I_X,x
+        rts
++++     cpx #I_FOLD
         beq ++
         jmp cflip                ; (one bit: the other value)
 ++      ldx #PATHL - 1
@@ -680,6 +805,12 @@ cundo   jsr cchg
 mdirty  lda cfg_st+MI
         and #2
         bne +
+        ldx #XN - 1
+-       lda xv,x
+        cmp xs,x
+        bne +
+        dex
+        bpl -
         jmp foldchg
 +       sec
         rts
@@ -709,17 +840,26 @@ cfhint  lda ci
         ldy hinth,x
 ++      jsr setsp_
         ldx #22
-        lda #MGREY
-        jmp gcent
-hintl   !byte <t_htc, <t_hrand, <t_hask, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hsto, <t_hnewer, 0, <t_hdef, <t_hloadb, <t_hsaveb
-hinth   !byte >t_htc, >t_hrand, >t_hask, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hsto, >t_hnewer, 0, >t_hdef, >t_hloadb, >t_hsaveb
+        jmp ghint
+hintl   !byte <t_htc, <t_hrand, <t_hask, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hsto, <t_hnewer, 0, <t_hdef, <t_hloadb, <t_hsaveb, <t_hvol, <t_hdelay, <t_hhpos, <t_hhsty, <t_hsnd, <t_hvol, <t_hfacts
+hinth   !byte >t_htc, >t_hrand, >t_hask, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hsto, >t_hnewer, 0, >t_hdef, >t_hloadb, >t_hsaveb, >t_hvol, >t_hdelay, >t_hhpos, >t_hhsty, >t_hsnd, >t_hvol, >t_hfacts
 
 ; cfdo: RETURN on the picked setting
 cfdo    lda ck
-        cmp #C_CHECK
+        cmp #C_NUM
+        bne +
+        ldx #1
+        jmp cfnum
++       cmp #C_CHECK
         bne +
         ldx ci
-        jsr cflip
+        cpx #I_X
+        bcc ++
+        lda xv-I_X,x
+        eor #1
+        sta xv-I_X,x
+        jmp cfshow               ; (the top line)
+++      jsr cflip
         jmp cfdraw
 +       cmp #C_ACTL
         bne +
@@ -742,6 +882,8 @@ cfdo    lda ck
         sta gmrow
         jmp cfshow
 +       ldx ci                   ; a drop-down
+        cpx #I_X
+        bcs cfdox
         lda i_o1l,x
         sta radl
         lda i_o1h,x
@@ -772,6 +914,45 @@ cfdo    lda ck
         ldx ci
         jsr cflip
 +       jmp cfshow
+; cfdox: one with its choice in xv
+cfdox   lda xcount-I_X,x
+        sta rnum
+        lda xv-I_X,x
+        sta rpick
+        lda #0
+        sta ql
+-       ldx ci
+        lda ql
+        jsr xopt
+        ldx ql
+        sta radl,x
+        tya
+        sta radh,x
+        inc ql
+        lda ql
+        cmp rnum
+        bne -
+        ldx ci
+        lda xnamel-I_X,x
+        ldy xnameh-I_X,x
+        jsr radio
+        bcs +
+        ldx ci
+        lda rpick
+        sta xv-I_X,x
+        cpx #I_X + X_SND         ; (hear it)
+        beq ++
+        cpx #I_X + X_VOL
+        bne +
+++      ldx #SN_DING
+        jsr sound
++       jmp cfshow
+xcount  !byte 2, 5, 2, 2, 4, 3, 2
+xdef    !byte 0, 2, 0, 0, 2, 1, 0
+xnamel  !byte <n_saver, <n_delay, <n_hpos, <n_hsty, <n_snd, <n_vol
+xnameh  !byte >n_saver, >n_delay, >n_hpos, >n_hsty, >n_snd, >n_vol
+xoptl   !byte <o_saver, <o_delay, <o_hpos, <o_hsty, <o_snd, <o_vol, <o_hpos
+xopth   !byte >o_saver, >o_delay, >o_hpos, >o_hsty, >o_snd, >o_vol, >o_hpos
 i_name  !word n_tcard, n_rand, n_ask, n_tv, n_left, n_right, n_p1, n_p2, n_sto
 rwas    !byte 0
 
@@ -784,7 +965,14 @@ cfdefs  lda cx
         lda #0
         sta cfg_sw+MI
         sta gfolder
+        jsr xdefs
         jmp cdirty
+xdefs   ldx #XN - 1
+-       lda xdef,x
+        sta xv,x
+        dex
+        bpl -
+        rts
 +       sta ig
         jsr gameptr
         jsr readhdr
@@ -934,7 +1122,7 @@ takebk  jsr inidef
         sta cfg_swb+MI
         lda sv_sw+MI
         sta cfg_sw+MI
-        ldx #PATHL - 1
+        ldx #PATHL + XN - 1
 -       lda sfolder,x
         sta gfolder,x
         dex
@@ -1129,7 +1317,7 @@ setsaved                         ; what's here is what's saved
         lda cfg_st+MI
         and #$fd
         sta cfg_st+MI
-        ldx #PATHL - 1
+        ldx #PATHL + XN - 1
 -       lda gfolder,x
         sta sfolder,x
         dex
@@ -1294,8 +1482,7 @@ radio   sta zd
         ldy #>t_rhint
         jsr setsp_
         ldx #22
-        lda #MGREY
-        jsr gcent
+        jsr ghint
 rdraw   lda #0
         sta ig
 -       ldx ig                   ; (o) choice
@@ -1813,8 +2000,7 @@ pkstat  lda #<gb1
         lda #<t_pkhint
         ldy #>t_pkhint
         jsr setsp_
-        lda #MGREY
-        jsr gcent
+        jsr ghint
         lda #1
         sta gt
         ldx #1
@@ -2241,6 +2427,11 @@ pknext  lda #<entry
 +++     ldx pnum
         cpx #MAXP
         bcs ++
+        cmp #2
+        bne +
+        cpx #MAXPF
+        bcs ++
++
         jsr pkadd
 ++      jsr uack
         cmp #$30
@@ -2343,6 +2534,28 @@ n_rand  !text "Random Game", 0
 n_fold  !text "Games Folder", 0
 n_def   !text " Default Settings ", 0
 h_sav   !text "Saving", 0
+h_look  !text "Look and Sound", 0
+n_saver !text "Screensaver", 0
+n_delay !text "Saver Delay", 0
+n_hpos  !text "Hint Position", 0
+n_hsty  !text "Hint Style", 0
+n_snd   !text "Sounds", 0
+n_vol   !text "Sound Volume", 0
+n_facts !text "CPU and REU", 0
+o_saver !text "Logo", 0, "Blank", 0
+o_delay !text "Off", 0, "1 Min", 0, "2 Min", 0, "5 Min", 0, "10 Min", 0
+o_hpos  !text "Centered", 0, "Left", 0
+o_hsty  !text "Plain", 0, "Inverted", 0
+o_snd   !text "Off", 0, "Warnings", 0, "Alerts", 0, "All", 0
+o_vol   !text "Low", 0, "Medium", 0, "High", 0
+t_lt    !text "< ", 0
+t_gt    !text " >", 0
+t_hdelay !text "Left and right: Off, 1 to 10 Min.", 0
+t_hhpos !text "Where hints like this one go.", 0
+t_hhsty !text "How hints like this one look.", 0
+t_hsnd  !text "Alerts has no sound for each key.", 0
+t_hvol  !text "RETURN or fire opens the list.", 0
+t_hfacts !text "Shows them on the top line.", 0
 n_sto   !text "Save To", 0
 n_newer !text "Ask If Newer", 0
 n_loadb !text "  Load Backup  ", 0
@@ -2472,7 +2685,7 @@ irx     rts
         rts
 inisv   ldx #MI                  ; as it's saved
         jsr svone
-        ldx #PATHL - 1
+        ldx #PATHL + XN - 1
 -       lda gfolder,x
         sta sfolder,x
         dex
@@ -2484,7 +2697,7 @@ inidef  lda #$0b                 ; color, B / B
         sta cfg_sw+MI
         sta cfg_st+MI
         sta gfolder
-        rts
+        jmp xdefs
 isw     ldx #SVLEN * 2           ; what the file said about itself (is_..) is so now (w_..)
 -       lda is_saved,x
         sta w_saved,x
@@ -2574,7 +2787,9 @@ inhit   inc igot
 ++      lda #$ff
         sta igot
         rts
-+       cpx #IK_SAVED
++       cpx #IK_X
+        bcs inx_
+        cpx #IK_SAVED
         bcc +
         beq ++
         cpx #IK_KEPT
@@ -2601,7 +2816,8 @@ inhit   inc igot
 +       lda ihead
         bne innext
         cpx #IK_FOLD
-        beq infold
+        bne *+5
+        jmp infold
         lda (zs),y               ; a bit: its first letter says which
         cmp ini_v,x
         bne innext_
@@ -2614,6 +2830,47 @@ innext_ jmp innext
 +       lda cfg_sw+MI
         ora ini_m,x
         sta cfg_sw+MI
+        jmp innext
+inx_    lda ihead                ; a word: which one of them?
+        bne innext_
+        stx iniy
+        sty inixx
+        lda #0
+        sta ql
+-       sta tt
+        ldx iniy
+        lda xwordl-IK_X,x
+        sta zm
+        lda xwordh-IK_X,x
+        sta zm+1
+        jsr xskip
+        ldy inixx
+        ldx #0
+--      stx inixy
+        lda (zs),y
+        sta inixz
+        sty grow
+        ldy inixy
+        lda (zm),y
+        beq +
+        cmp inixz
+        bne ++
+        ldy grow
+        iny
+        inx
+        bne --
++       lda inixz                ; all of it: and the end of the line?
+        cmp #$20
+        bcs ++
+        ldx iniy
+        lda ql
+        sta xv-IK_X,x
+        jmp innext
+++      inc ql
+        ldx iniy
+        lda ql
+        cmp xcount-IK_X,x
+        bne -
         jmp innext
 infold  ldx #0
 -       lda (zs),y
@@ -2629,14 +2886,15 @@ infold  ldx #0
         sta gfolder,x
         jmp innext
 ; names; the value's first letter that isn't the default (TV's B), its bit
-ini_kl  !byte <ik_tc, <ik_rnd, <ik_ask, <ik_tv, <ik_l, <ik_r, <ik_p1, <ik_sto, <ik_new, <ik_fold, <ik_sav, <ik_kept, <ik_askd, <ik_fmt
-ini_kh  !byte >ik_tc, >ik_rnd, >ik_ask, >ik_tv, >ik_l, >ik_r, >ik_p1, >ik_sto, >ik_new, >ik_fold, >ik_sav, >ik_kept, >ik_askd, >ik_fmt
+ini_kl  !byte <ik_tc, <ik_rnd, <ik_ask, <ik_tv, <ik_l, <ik_r, <ik_p1, <ik_sto, <ik_new, <ik_fold, <ik_sav, <ik_kept, <ik_askd, <ik_fmt, <ik_sv, <ik_dl, <ik_hp, <ik_hs, <ik_sn, <ik_vo, <ik_fc
+ini_kh  !byte >ik_tc, >ik_rnd, >ik_ask, >ik_tv, >ik_l, >ik_r, >ik_p1, >ik_sto, >ik_new, >ik_fold, >ik_sav, >ik_kept, >ik_askd, >ik_fmt, >ik_sv, >ik_dl, >ik_hp, >ik_hs, >ik_sn, >ik_vo, >ik_fc
 INIK    = * - ini_kh
 IK_TV   = 3
 IK_FOLD = 9
 IK_SAVED = 10
 IK_KEPT = 11
 IK_FMT  = 13
+IK_X    = 14                     ; (xv: a word each, xwords)
 ini_v   !text "NPNBAA1BN"
 ini_sw  !byte 1, 1, 1, 0, 0, 0, 1, 1, 1
 ini_m   !byte 2, 4, NOASK, $08, $40, $80, 1, BOTH, NONEWER
@@ -2658,6 +2916,22 @@ ik_sav  !text "SAVED=", 0
 ik_kept !text "KEPT=", 0
 ik_askd !text "ASKED=", 0
 ik_fmt  !text "FORMAT=", 0
+ik_sv   !text "SAVER=", 0
+ik_dl   !text "SAVERDELAY=", 0
+ik_hp   !text "HINTPOS=", 0
+ik_hs   !text "HINTSTYLE=", 0
+ik_sn   !text "SOUNDS=", 0
+ik_vo   !text "SOUNDVOLUME=", 0
+ik_fc   !text "CPUREU=", 0
+xwordl  !byte <iw_sv, <iw_dl, <iw_hp, <iw_hs, <iw_sn, <iw_vo, <iw_fc
+xwordh  !byte >iw_sv, >iw_dl, >iw_hp, >iw_hs, >iw_sn, >iw_vo, >iw_fc
+iw_sv   !text "LOGO", 0, "BLANK", 0
+iw_dl   !text "OFF", 0, "1", 0, "2", 0, "5", 0, "10", 0
+iw_hp   !text "CENTERED", 0, "LEFT", 0
+iw_hs   !text "PLAIN", 0, "INVERTED", 0
+iw_sn   !text "OFF", 0, "WARNINGS", 0, "ALERTS", 0, "ALL", 0
+iw_vo   !text "LOW", 0, "MEDIUM", 0, "HIGH", 0
+iw_fc   !text "NO", 0, "YES", 0
 iv_off  !text "NO", 0
 iv_on   !text "YES", 0
 iv_play !text "PLAY", 0
@@ -3058,10 +3332,10 @@ initext lda #<inibuf
 +       lda #0
         sta iniy
 -       ldy iniy
-        jsr inikey
-        ldy iniy
         cpy #IK_FOLD
         beq ++
+        jsr inikey
+        ldy iniy
         lda ini_sw,y
         bne +
         lda cfg_swb+MI
@@ -3083,7 +3357,32 @@ initext lda #<inibuf
         jsr inicr
         inc iniy
         bne -
-++      lda #<gfolder
+++      lda #0                   ; the words
+        sta ql
+-       lda ql
+        clc
+        adc #IK_X
+        tay
+        jsr inikey
+        ldx ql
+        lda xv,x
+        sta tt
+        lda xwordl,x
+        sta zm
+        lda xwordh,x
+        sta zm+1
+        jsr xskip
+        lda zm
+        ldx zm+1
+        jsr inicat
+        jsr inicr
+        inc ql
+        lda ql
+        cmp #XN
+        bne -
+        ldy #IK_FOLD
+        jsr inikey
+        lda #<gfolder
         ldx #>gfolder
         jsr inicat
 inicr   lda #$0d
@@ -3121,3 +3420,4 @@ inicat  sta sp                   ; the text at A/X
 iniy    !byte 0
 inixx   !byte 0
 inixy   !byte 0
+inixz   !byte 0

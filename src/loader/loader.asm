@@ -10,7 +10,7 @@
 ;
 ; Memory while it runs ($01 = $35, no KERNAL, interrupts off):
 ;   $0801-      this program: the PRG up to $2000, MENU.OBJ from there
-;   $ac00-      CONFIG.OBJ (gui4.asm), from the REU; pictures go over it
+;   $a700-      CONFIG.OBJ (gui4.asm), from the REU; pictures go over it
 ;   REU $d00000 ENGINE.OBJ, the packed engine images; CONFIG.OBJ, MENU.OBJ
 ;   WORK        buffers                       GAMES the game table
 ;   BUFA        packed chunk (up to 4.2K)     BUFB  unpacked chunk (4K)
@@ -30,7 +30,8 @@ UDAT    = $df1e                  ; response data
 USTA    = $df1f                  ; status text
 
 IMGBANK = $e0                    ; REU bank of the program being built
-ENGBANK = $d0                    ; REU banks: the engine images, CONFIG.OBJ (+ 1), MENU.OBJ (+ 2)
+ENGBANK = $d0                    ; REU banks: the engine images, CONFIG.OBJ (+ 1), MENU.OBJ (+ 2),
+                                 ; what the screensaver covers (+ 3), LOOK.OBJ (+ 4)
 FILBANK = $f8                    ; REU bank of the loaded .c26
 
 zs      = $f0                    ; lzdec source / dest / match
@@ -41,10 +42,20 @@ sp      = $f8                    ; string pointer
 tp      = $fa                    ; table pointer
 cnt     = $fc                    ; 16-bit counter
 
+; the menu's settings with more than two choices, a byte each: xv (see gui4.asm)
+X_SAVER = 0                      ; Logo, Blank
+X_DELAY = 1                      ; Off, 1, 2, 5, 10 minutes
+X_HPOS  = 2                      ; hints: centered, left
+X_HSTY  = 3                      ; plain, inverted
+X_SND   = 4                      ; Off, Warnings, Alerts, All
+X_VOL   = 5                      ; Low, Medium, High
+X_FACTS = 6                      ; CPU and REU on the top line
+XN      = 7
+
 MAXG    = 63                     ; (the configs' 64th: the loader's own, MI)
 MENUAT  = $2000                  ; the PRG goes up to here, MENU.OBJ from here
-BOOTAT  = $9400                  ; the start-up code runs here (startup.asm)
-OVL     = $ac00                  ; Config and the folder picker run here (gui4.asm)
+BOOTAT  = $9200                  ; the start-up code runs here (startup.asm)
+OVL     = $a700                  ; Config and the folder picker run here (gui4.asm)
 MI      = 63
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
 ; +61 needs major, +62 needs minor, +63 status (0 ok, 1 newer, 2 kind)
@@ -68,6 +79,7 @@ warm    jsr setup
         bne -
         jsr savshots             ; its F7 screenshots -> screenshots/
         jsr ovget                ; (they used Config's memory)
+        jsr irqon
         lda wasview              ; the viewer: back to the game page
         beq +
         lda #0
@@ -168,6 +180,7 @@ start2  jsr bootgames            ; startup.asm: the settings, then the games
 +       lda #0
         sta cur
         jsr bootend
+        jsr irqon
         jmp mainpage
 
 ; ------------------------------------------------------------------ text
@@ -361,6 +374,9 @@ uack    lda UCTL
         pha
         lda #$02
         sta UCTL
+-       lda UCTL                 ; WORKAROUND W10 (1541ultimate #1278): until it has
+        and #$02                 ; taken that; else the next piece may never come
+        bne -
         pla
         rts
 
@@ -1053,6 +1069,7 @@ ckfont  !binary "ck.fnt", 2048, 2        ; the own font: the VIC reads it here
         !source "gui3.asm"
         !source "ui.asm"
         !source "shots.asm"
+        !source "look.asm"
 
 ; ------------------------------------------------------------------ running a game
 rungame lda #0                   ; (no pictures to view: play)
@@ -1117,6 +1134,7 @@ fatal   sta sp
         jsr getkey
         jsr setup                ; (the stack too)
         jsr ovget
+        jsr irqon
         jmp mainpage
 
 ; secent: A = section id -> goff (3 bytes), glen (3) from hdr's table
@@ -1523,7 +1541,8 @@ fbank   !byte FILBANK
 
 ; launch: the stub at $0200 copies the program from REU $e00801 to $0801 and
 ; starts it (this program is gone after the copy)
-launch  lda #$ff                 ; (the instructions' buffer is gone)
+launch  jsr irqoff
+        lda #$ff                 ; (the instructions' buffer is gone)
         sta ilgame
         ldx cur                  ; this game's config, for the game
         lda cfg_swb,x
@@ -1610,6 +1629,11 @@ ovsrc   !pseudopc OVL {          ; ---------------- CONFIG.OBJ
         !source "gui4.asm"
 OVLEND
         }
+lksrc   !pseudopc OVL {          ; ---------------- LOOK.OBJ
+        !source "gui5.asm"
+LKEND
+        }
+        !if LKEND > $d000 { !error "gui5.asm too big: ", LKEND }
         !if OVLEND > $d000 { !error "gui4.asm too big: ", OVLEND }
 WORK    = MENUEND                ; buffers: see below
 GAMES   = WORK + $1000           ; game table: 64 x 64 bytes

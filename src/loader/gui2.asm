@@ -158,8 +158,7 @@ gphint  lda #<t_plays
 +       sta sp
         sty sp+1
         ldx #22
-        lda #MGREY
-        jsr gcent
+        jsr ghint
 gpstat  jsr gpbar
         lda #0                   ; keys: F1, F3 gray if there's nothing
         ldx gpbad
@@ -457,7 +456,9 @@ l_lic   !text "License", 0
 ; what gui4.asm (Config) has to remember
 PATHL   = 96
 gfolder !fill PATHL, 0           ; the games folder, ASCII; "": c64u-2600/games
+xv      !byte 0, 2, 0, 0, 2, 1, 0    ; (right after it: saved and undone together) look.asm's X_...
 sfolder !fill PATHL, 0           ; as it's saved
+xs      !fill XN, 0
 ufolder !fill PATHL, 0           ; the one the list was read from
 hpath   !fill PATHL, 0           ; the program's own folder, a / at the end
 dpath   !fill PATHL + 8, 0       ; its games folder: hpath + games/

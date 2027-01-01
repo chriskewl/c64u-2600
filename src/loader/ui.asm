@@ -173,7 +173,8 @@ sbt     !byte 0
 ; getkey: waits for every key to be up, then for one of ours; A = K_...
 getkey  jsr scankey              ; wait for every key up, then for a key
         bne getkey
--       jsr scankey
+-       jsr idle                 ; (look.asm: the screensaver)
+        jsr scankey
         beq -
         sta gk1
         lda shift
@@ -212,8 +213,11 @@ getkey  jsr scankey              ; wait for every key up, then for a key
         sta gkseen
         dex
         bne --
-+       lda gk1
-        rts
++       lda #0
+        sta idl
+        sta idl+1
+        lda gk1
+        jmp keysnd
 gkfr    !byte 0
 gkseen  !byte 0
 gk1     !byte 0

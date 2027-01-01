@@ -588,7 +588,7 @@ fhno    sec
 
 ; findprog: into the program's folder; carry set if it's nowhere. What newer
 ; firmware says; where the DOS is; c64u-2600/ at the top of each drive; then
-; all of them, 4 levels deep, 400 folders at most (RUN/STOP stops it)
+; folder by folder, 400 at most each time (RUN/STOP stops it)
 findprog
         lda #0
         sta oldp
@@ -609,9 +609,11 @@ findprog
         lda #<junk
         ldy #>junk
         jsr fpcd
-        bcc fpyes
+        bcs *+5
+        jmp fpyes
 +       jsr fhere
-        bcc fpyes
+        bcs *+5
+        jmp fpyes
         lda #<s_root
         ldy #>s_root
         jsr cdsay
@@ -655,7 +657,17 @@ findprog
         jsr fpcd
         bcc fpyes
         }
-fpwalk  jsr walk
+fpwalk  lda #0                   ; 2 levels deep on the drives, 2 on the FTP server
+        ldx #2                   ; (it can be huge: WORKAROUND W12, it isn't in the
+        jsr walk                 ; list of drives either), then 4 on the drives
+        bcc fpyes
+        lda #1
+        ldx #2
+        jsr walk
+        bcc fpyes
+        lda #0
+        ldx #4
+        jsr walk
         bcc fpyes
         lda oldp                 ; only another build's: loading it says so
         beq +
@@ -683,15 +695,23 @@ wsay    !byte 0, 0
 ; walk: every folder from the top, each level's names at WNAMES + 1K x level
 WNAMES  = $4000                  ; (MENU.OBJ isn't there yet)
 WDEEP   = 4
-walk    ldx #0
-        stx wdep
-        stx wvis
-        stx wvis+1
-        stx wpath+1
-        lda #'/'
-        sta wpath
+; X levels deep, from / (A = 0) or /ftp/
+walk    stx wdeep
+        ldy #0
+        sty wdep
+        sty wvis
+        sty wvis+1
+        cmp #0
+        beq +
+        ldy #s_wftp - s_wroot
++       ldx #0
+-       lda s_wroot,y
+        sta wpath,x
+        beq +
+        iny
         inx
-        stx wlen
+        bne -
++       stx wlen
 wvisit  inc wvis
         bne +
         inc wvis+1
@@ -714,7 +734,7 @@ wvisit  inc wvis
         bcs +
         rts
 +       ldx wdep
-        cpx #WDEEP
+        cpx wdeep
         bcs wnext
         lda #<wpath              ; (fhere, or a folder that isn't there)
         ldy #>wpath
@@ -735,17 +755,9 @@ wnext   ldx wdep
         lda wi,x
         cmp wn,x
         bcc wgo
-        cpx #0                   ; the FTP server isn't among the drives: last
-        bne +
-        lda wftp
-        bne wno
-        inc wftp
-        lda #<s_ftpd
-        sta zd
-        lda #>s_ftpd
-        sta zd+1
-        bne wadd
-+       dec wdep
+        cpx #0
+        beq wno
+        dec wdep
         jmp wnext
 wno     sec
         rts
@@ -782,7 +794,9 @@ wadd    ldx wdep                 ; its name after this level's path
 wdep    !byte 0
 wvis    !byte 0, 0
 wlen    !byte 0
-wftp    !byte 0
+wdeep   !byte 0
+s_wroot !text "/", 0
+s_wftp  !text "/ftp/", 0
 wt      !byte 0
 wn      !fill WDEEP + 1, 0
 wi      !fill WDEEP + 1, 0
@@ -791,25 +805,25 @@ wpath   !fill PATHL + 1, 0
 oldp    !fill PATHL + 1, 0
 s_root  !text "/", 0
 s_cdir  !text "/c64u-2600", 0
-s_ftpd  !text "ftp", 0
         !if PUBLIC = 0 {
 s_test  !text "/ftp/CBM Folder/2600/v0.2-test", 0
         }
 
-PARTS   = 3
+PARTS   = 4
 pno     !byte 0
 ptries  !byte 0
 pofs    !byte 0, 0
 tailb   !byte 0, 0
-p_namel !byte <s_pmenu, <s_pconf, <s_peng
-p_nameh !byte >s_pmenu, >s_pconf, >s_peng
-p_bank  !byte ENGBANK + 2, ENGBANK + 1, ENGBANK
-p_lenl  !byte <MENULEN, <(OVLEND - OVL), <ENGLEN      ; (the data; 2 check bytes, version, build after it)
-p_lenh  !byte >MENULEN, >(OVLEND - OVL), >ENGLEN
+p_namel !byte <s_pmenu, <s_pconf, <s_plook, <s_peng
+p_nameh !byte >s_pmenu, >s_pconf, >s_plook, >s_peng
+p_bank  !byte ENGBANK + 2, ENGBANK + 1, ENGBANK + 4, ENGBANK
+p_lenl  !byte <MENULEN, <(OVLEND - OVL), <(LKEND - OVL), <ENGLEN      ; (the data; 2 check bytes, version, build after it)
+p_lenh  !byte >MENULEN, >(OVLEND - OVL), >(LKEND - OVL), >ENGLEN
 p_tol   !byte <MENUAT, <OVL
 p_toh   !byte >MENUAT, >OVL
 s_pmenu !text "MENU.OBJ", 0
 s_pconf !text "CONFIG.OBJ", 0
+s_plook !text "LOOK.OBJ", 0
 s_peng  !text "ENGINE.OBJ", 0
 
 ; bootgames: find the games; none: say so, and a key looks again

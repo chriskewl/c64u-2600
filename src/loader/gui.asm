@@ -73,7 +73,7 @@ frame_  lda #0
         ldy #23
         jsr text
         !text "v0.2", 0
-        rts
+        jmp facts                ; (look.asm)
 
 ; ------------------------------------------------------------------ text
 ; gst: start a text in buffer A/Y; gstr: add the one at A/Y; gnum: add A
@@ -306,6 +306,15 @@ gtbar   jsr bst
 gmsg    pha
         txa
         pha
+        cpx #LGREEN              ; Done and Warn have a sound
+        bne +
+        ldx #SN_DONE
+        jsr sound
++       cpx #LRED
+        bne +
+        ldx #SN_WARN
+        jsr sound
++
         jsr bst
         pla
         tax
@@ -599,6 +608,12 @@ dbrow   ldx gt
         ldx gcol
         jsr bput
         jsr blabel
+        ldx #SN_DING
+        lda dcol
+        cmp #LRED
+        bne +
+        ldx #SN_WARN
++       jsr sound
         lda #$a0
         ldx gcol
         jmp bput
@@ -1182,13 +1197,23 @@ dlrow   lda di
         jsr infoptr2
         jsr gtitle
         ldx #21
+        lda #LGREY
+        ldy #13
+        sta ghcol
+        stx ghrow
+        lda (zd),y
+        cmp #32                  ; (no players: it goes where a hint goes)
+        bne +
+        lda #LGREY
+        jsr ghintc
+        jmp dlstat
++       ldy #1
+        ldx #39
+        jsr ghstrip
+        ldx #21
         ldy #2
         lda #LGREY
         jsr print
-        ldy #13
-        lda (zd),y
-        cmp #32
-        beq dlstat
         lda #<gb3
         ldy #>gb3
         jsr gst
@@ -1221,6 +1246,14 @@ dlrow   lda di
         sta sp
         lda #>gb3
         sta sp+1
+        lda #MGREY               ; (its end of the strip: mid gray)
+        sta ghcol
+        lda #37
+        sec
+        sbc gn
+        tay
+        ldx #39
+        jsr ghstrip
         lda #38
         sec
         sbc gn
@@ -1228,6 +1261,7 @@ dlrow   lda di
         ldx #21
         lda #MGREY
         jsr print
+        jsr ghend
 dlstat  lda mwarn
         beq +
         lda #0
@@ -1290,8 +1324,7 @@ dlnone  lda #<t_nofav1
         lda #>t_nofav2
         sta sp+1
         ldx #21
-        lda #MGREY
-        jsr gcent
+        jsr ghint
 +       lda #<t_nofavs
         ldy #>t_nofavs
         ldx gfav

@@ -1,5 +1,5 @@
-"""C64U 2600 - builds c64u-2600.prg and the files next to it: MENU.OBJ, CONFIG.OBJ
-(src/loader) and ENGINE.OBJ (the engine images saved by tools/engine.py,
+"""C64U 2600 - builds c64u-2600.prg and the files next to it: MENU.OBJ, CONFIG.OBJ,
+LOOK.OBJ (src/loader) and ENGINE.OBJ (the engine images saved by tools/engine.py,
 out/engine/v0.bin, v1.bin). Each .OBJ: a load address, the data, version, build.
 by Chris Kewl
 usage: build_loader.py OUTDIR
@@ -19,7 +19,7 @@ import engine  # noqa: E402
 ROOT = os.path.join(HERE, '..')
 B = os.path.join(ROOT, 'build', 'loader')
 os.makedirs(B, exist_ok=True)
-for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'gui.asm', 'gui2.asm', 'gui3.asm', 'gui4.asm', 'bodies.asm', 'ck.ct', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
+for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'gui.asm', 'gui2.asm', 'gui3.asm', 'gui4.asm', 'gui5.asm', 'look.asm', 'bodies.asm', 'ck.ct', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
     shutil.copy(os.path.join(ROOT, 'src', 'loader', f), B)
 shutil.copy(os.path.join(ROOT, 'tools', 'fonts', 'ck.fnt'), B)
 public = os.environ.get('PUBLIC') == '1'
@@ -39,6 +39,9 @@ with open(os.path.join(B, 'build.asm'), 'w') as f:
     f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nVERTAG  = {VERTAG}\nBASE1   = {len(ENG[0])}\nENGLEN  = {len(eng)}\n')
 with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
     f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
+with open(os.path.join(B, 'buildtext2.asm'), 'w') as f:          # (the screensaver's copies of both)
+    f.write(f'        !scr "{"" if public else f"build {number} "}{made}", 0\n')
+open(os.path.join(B, 'logo2.asm'), 'w').write(open(os.path.join(B, 'logo.asm')).read().replace('logo\n', 'logo2\n', 1))
 with open(os.path.join(B, 'buildmade.asm'), 'w') as f:
     f.write(f't_made  !text "{made}", 0\n')
 subprocess.run(['acme', '-l', 'loader.lbl', 'loader.asm'], cwd=B, check=True)
@@ -87,6 +90,7 @@ def base_sums(d):
 parts = {'c64u-2600.prg': b'\x01\x08' + cut(0x0801, lbl['MENUAT']) + cut(lbl['bootsrc'], lbl['bootsrc'] + n),
          'MENU.OBJ': obj(lbl['MENUAT'], cut(lbl['MENUAT'], lbl['MENUEND'])),
          'CONFIG.OBJ': obj(lbl['OVL'], cut(lbl['ovsrc'], lbl['ovsrc'] + m)),
+         'LOOK.OBJ': obj(lbl['OVL'], cut(lbl['lksrc'], lbl['lksrc'] + lbl['LKEND'] - lbl['OVL'])),
          'ENGINE.OBJ': obj(0, eng)}
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'out', 'c64u-2600')
 os.makedirs(out, exist_ok=True)

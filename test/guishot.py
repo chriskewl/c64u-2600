@@ -33,9 +33,18 @@ cpu = ref2600.CPU(memory=mem); mem.cpu = cpu; cpu.cur_cycles = 0; cpu.pc = 0x080
 files = []
 lbl = {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
        for l in open(os.path.join(H, '..', 'build', 'loader', 'loader.lbl')) if '= $' in l.replace('\t', ' ')}
+# the menu's timer interrupt (look.asm): every IRQ cycles (fewer: time goes faster, for the screensaver)
+irqc, irqn, irqs = int(os.environ.get('IRQ', '200000')), 0, 0
 def run(c):
+    global irqn, irqs
     end = cpu.processorCycles + c
-    while cpu.processorCycles < end: cpu.step()
+    while cpu.processorCycles < end:
+        if cpu.processorCycles >= irqn and not cpu.p & 4 and mem.ram[lbl['idlem']]==0 and mem.ram[0xFFFF] * 256 + mem.ram[0xFFFE] == lbl['irq']:
+            irqn = cpu.processorCycles + irqc; irqs += 1
+            for b in (cpu.pc >> 8, cpu.pc & 255, cpu.p & ~0x10 | 0x20):
+                mem.ram[0x100 + cpu.sp] = b; cpu.sp = (cpu.sp - 1) & 255
+            cpu.p |= 4; cpu.pc = lbl['irq']
+        cpu.step()
 def shot(n):
     f = f'{pre}-{n}.bin'; files.append(f)
     open(f, 'wb').write(bytes(mem.ram[:0x800]) + bytes(mem.io) + bytes(mem.ram[0x2000:0x2800]) + bytes([mem.ram[lbl['spfont']], mem.ram[lbl['spend']]]))
