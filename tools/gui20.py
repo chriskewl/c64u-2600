@@ -588,6 +588,20 @@ def quit_box():
     return s
 
 
+def asks(s, title, what, text, a, b, safe):
+    """a question about the backup, in the standard's words (guidemo/src/save.c)"""
+    import textwrap
+    lines = textwrap.wrap(text, 30)
+    box(s, 7, 7 + len(lines), title, WHITE)
+    s.put(9, 5, what, WHITE)
+    for i, t in enumerate(lines):
+        s.put(10 + i, 5, t, LT)
+    r = 11 + len(lines)
+    button(s, r, 6, 13, a, safe == 0)
+    button(s, r, 21, 13, b, safe == 1)
+    return s
+
+
 def quit_unsaved():
     s = game_list()
     s.put(23, 23, '*', YELLOW)
@@ -648,7 +662,17 @@ def main():
             ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-playing', help_page('Help', 3, 4)),
             ('16c-help-config', help_config()), ('17-about', about()),
-            ('18-system', system_page()), ('19-thanks', thanks()), ('20-quit', quit_box()), ('20b-quit-unsaved', quit_unsaved())):
+            ('18-system', system_page()), ('19-thanks', thanks()), ('20-quit', quit_box()), ('20b-quit-unsaved', quit_unsaved()),
+            ('22-first-save', asks(config(1), 'First Save', 'There is no backup yet.',
+                                   "Save one too? You're only asked this once.", 'Save Backup', 'Flash Only', 0)),
+            ('23-newer', asks(game_list(), 'Newer Settings', 'A newer save has been found.',
+                              'Use it, or keep your current settings?', 'Use Newer', 'Keep Current', 1)),
+            ('24-found', asks(game_list(), 'Settings Found', 'Saved settings were found.',
+                              'Use them, or start with the defaults?', 'Use Saved', 'Use Defaults', 0)),
+            ('25-save-backup', asks(config(1), 'Save Backup', 'Replace the backup settings?',
+                                    'Your current settings take their place.', 'Replace', 'Cancel', 1)),
+            ('26-load-backup', asks(config(1), 'Load Backup', 'Load the backup settings?',
+                                    'They replace your current settings.', 'Load', 'Cancel', 1))):
         s.save(fonts, os.path.join(out, name + '.png'))
 
 
