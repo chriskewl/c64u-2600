@@ -10,7 +10,7 @@
 ;
 ; Memory while it runs ($01 = $35, no KERNAL, interrupts off):
 ;   $0801-      this program: the PRG up to $2000, MENU.OBJ from there
-;   $b400-      CONFIG.OBJ (gui4.asm), from the REU; pictures go over it
+;   $ac00-      CONFIG.OBJ (gui4.asm), from the REU; pictures go over it
 ;   REU $d00000 ENGINE.OBJ, the packed engine images; CONFIG.OBJ, MENU.OBJ
 ;   WORK        buffers                       GAMES the game table
 ;   BUFA        packed chunk (up to 4.2K)     BUFB  unpacked chunk (4K)
@@ -44,7 +44,7 @@ cnt     = $fc                    ; 16-bit counter
 MAXG    = 63                     ; (the configs' 64th: the loader's own, MI)
 MENUAT  = $2000                  ; the PRG goes up to here, MENU.OBJ from here
 BOOTAT  = $9400                  ; the start-up code runs here (startup.asm)
-OVL     = $b400                  ; Config and the folder picker run here (gui4.asm)
+OVL     = $ac00                  ; Config and the folder picker run here (gui4.asm)
 MI      = 63
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
 ; +61 needs major, +62 needs minor, +63 status (0 ok, 1 newer, 2 kind)
@@ -1636,6 +1636,6 @@ view    = WORK + $700            ; 64: the games in the list shown
 ginfo   = WORK + $c00            ; 64 x 16: genre, year, players for the list
 sv_swb  = WORK + $740            ; 64 each: cfg_swb, cfg_sw as they're saved
 sv_sw   = WORK + $780
-inibuf  = $f900                  ; 256: the settings file to write
+inibuf  = $f900                  ; 768: the settings file to write (pord: not at the same time)
 lists   = $f100                  ; MAXN x 32: the drives' names
         !if ginfo + $400 > GAMES { !error "buffers overlap the game table" }

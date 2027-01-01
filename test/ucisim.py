@@ -25,7 +25,7 @@ class UCIMem(c64sim.C64Mem):
         self.reu = bytearray(1 << 24)
         # a folder holding SD/, Flash/, Temp/, Usb1/ ... is a whole set of
         # drives; any other folder is the SD card alone
-        names = [n for n in sorted(os.listdir(sdroot)) if n in ('SD', 'Flash', 'Temp', 'Usb0', 'Usb1')]
+        names = [n for n in sorted(os.listdir(sdroot)) if n in ('SD', 'Flash', 'Temp', 'Usb0', 'Usb1', 'ftp')]
         self.vols = {n: os.path.join(sdroot, n) for n in names} if 'SD' in names else {'SD': sdroot}
         self.cwd = ['SD']
         self.cmd = []
@@ -181,6 +181,14 @@ class UCIMem(c64sim.C64Mem):
                 d = d[:len(d) // 2] if os.environ.get('SHORTAT') != 'mid' else d[:700] + d[707:]
             self.fpos += len(d)
             return self.answer([d[i:i + 512] for i in range(0, len(d), 512)], '')
+        if op == 0x26:                                   # GET_TIME (CLOCK=: what it says)
+            return self.answer([os.environ.get('CLOCK', '2027/01/01 08:00:00').encode()], '00,OK')
+        if op == 0x09:                                   # DELETE_FILE
+            p = self.host(self.cwd + [arg.decode('latin-1')])
+            if p is None:
+                return self.answer([], '82,FILE NOT FOUND')
+            os.remove(p)
+            return self.answer([], '00,OK')
         if op == 0x16:                                   # CREATE_DIR
             p = self.host(self.cwd)
             if p is None or self.host(self.cwd + [arg.decode('latin-1')]):

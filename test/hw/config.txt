@@ -2,11 +2,11 @@ TEST    Config, folder picker, settings file
 # v0.2 stage 2c. Needs v0.2-test/games with Qb and Strike Zone Xmas and no C64U2600.INI in /Flash/saves (delete it after).
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 26" WITHIN 30
+EXPECT  "BUILD 29" WITHIN 30
 WAIT    10
 EXPECT  "of 2" WITHIN 12
 KEYS    F5
-EXPECT  "Group 1/4" WITHIN 3
+EXPECT  "Group 1/5" WITHIN 3
 KEYS    RETURN
 WAIT    1
 KEYS    DOWN WAIT:400 DOWN WAIT:400 RETURN
@@ -23,14 +23,16 @@ EXPECT  "Use This Folder" WITHIN 6
 WAIT    1
 SHOT    ftp
 KEYS    BACK
-EXPECT  "Group 1/4" WITHIN 5
+EXPECT  "Group 1/5" WITHIN 5
 KEYS    RETURN
 EXPECT  "Use This Folder" WITHIN 6
 KEYS    F1
-EXPECT  "Group 1/4" WITHIN 5
+EXPECT  "Group 1/5" WITHIN 5
 WAIT    1
 SHOT    changed
 KEYS    F1
+EXPECT  "There is no backup yet" WITHIN 6
+KEYS    RIGHT WAIT:400 RETURN
 EXPECT  "Saved: Flash" WITHIN 6
 SHOT    saved
 KEYS    F5
@@ -41,7 +43,7 @@ RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
 WAIT    14
 EXPECT  "of 2" WITHIN 40
 KEYS    F5
-EXPECT  "Group 1/4" WITHIN 3
+EXPECT  "Group 1/5" WITHIN 3
 WAIT    1
 SHOT    again
 KEYS    BACK WAIT:600 "S"
@@ -62,6 +64,6 @@ WAIT    15
 KEYS    BACK
 EXPECT  "of 2" WITHIN 8
 KEYS    F5
-EXPECT  "Group 1/4" WITHIN 3
+EXPECT  "Group 1/5" WITHIN 3
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

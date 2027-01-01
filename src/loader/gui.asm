@@ -908,7 +908,10 @@ mainpage
         ldx #23
         jsr cstar
 mdraw   jsr drawlist
-        lda ngames
+        lda bkq
+        beq +
+        jmp offer                ; (gui4.asm)
++       lda ngames
         bne mloop
         lda nogseen
         bne mloop

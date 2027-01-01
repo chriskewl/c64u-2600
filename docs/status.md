@@ -340,7 +340,26 @@ there's one package.
   (C64U-Gold). On C64U-Starlight: build 23 startup, help-about, list-favorites. Not run since: ntsc.txt.
 - The tests are in 2600/v0.2-test/tests/ too. v0.2-test/games has Qb (Chris's private copy: only there, never in a zip).
 - Simulator: SHORT=, SHORTAT=mid, SHORTF= (files that arrive damaged), REUDROP= (a lost REU transfer).
-- Next, stage 3 part 2: settings backups (the Saving group in Config).
 - Workarounds have numbers now (GUI Standard, 2027-01-01): in our code W1, W3, W8 and W9, as WORKAROUND Wn. W2, W4 and W7
   don't touch us (no serial bus; a folder holds 63 games at most). W5 matters for the backups: they can be on an FTP
   folder. W6: we don't use FILE_STAT.
+
+### v0.2 stage 3, part 2 built (2027-01-01, build 29): settings backups
+
+- Config has the Saving group: Save To (Flash Only / Flash+Disk), Ask If Newer, Load Backup and Save Backup on one row
+  (left/right moves between them). Settings go to /Flash/saves/C64U2600.INI; the backup is the same file next to
+  the program (hpath). The five questions are the drawings' (askq in gui4.asm).
+- New lines: SAVETO=FLASH/BOTH, ASKNEWER=YES/NO, SAVED= (the Ultimate's clock, GET_TIME), KEPT= (a newer backup
+  that was turned down), ASKED=1. FORMAT=1 still; a higher one is left alone, and then the backup isn't written
+  either unless Save Backup or Save To: Flash+Disk says so.
+- Only the menu's settings: favorites and each game's own config stay with the games (GAMES.IDX).
+- A backup on the FTP server: the Ultimate's own copies are deleted before it's read (forget: W5), and it isn't
+  read back after a save. Tried on C64U-Gold: the file changed on the server between two Load Backups, and the
+  second one got the new one.
+- Quit's Save goes by Save To, asks nothing, and the first-save question can still come later.
+- OVL is $ac00 now (was $b400); gui4.asm ends at $cf2a, so 214 bytes are left below $d000. The folder picker
+  shows 180 entries at most (was 212).
+- Passed, build 29: backup.txt, backup-newer.txt, startup.txt, list-favorites.txt on C64U-Gold; config.txt and
+  help-about.txt on C64CU-Starlight. Not run on the U64-II (reserved): do it before the release.
+- After backup tests: delete C64U2600.INI in /Flash/saves and next to the program.
+- Next, stage 4: screensaver, sounds, joystick options and test, CPU and REU on the top line, crash screen.

@@ -1,0 +1,35 @@
+TEST    Settings backup
+# No C64U2600.INI in /Flash/saves and none next to the program before it. HANDS OFF while it loads.
+# During "WAIT 25" change the backup on the share (RANDOM=PLAY): the second Load Backup has to get that one, not the
+# Ultimate's own old copy (WORKAROUND W5). After: delete both files.
+RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
+EXPECT  "BUILD 29" WITHIN 30
+WAIT    10
+EXPECT  "of 2" WITHIN 12
+KEYS    F5
+EXPECT  "Group 1/5" WITHIN 3
+KEYS    "+" WAIT:400 "+" WAIT:400 "+"
+EXPECT  "Save To" WITHIN 3
+KEYS    F1
+EXPECT  "There is no backup yet" WITHIN 8
+SHOT    first-save
+KEYS    RETURN
+EXPECT  "Saved: Flash and Disk" WITHIN 10
+SHOT    saved-both
+KEYS    DOWN WAIT:400 DOWN WAIT:400 RETURN
+EXPECT  "Load the backup settings?" WITHIN 10
+SHOT    load
+KEYS    RETURN
+EXPECT  "Group 4/5" WITHIN 4
+WAIT    25
+KEYS    RETURN
+EXPECT  "Load the backup settings?" WITHIN 10
+KEYS    LEFT WAIT:400 RETURN
+EXPECT  "Backup Loaded" WITHIN 10
+KEYS    UP WAIT:400 UP WAIT:400 UP
+WAIT    1
+KEYS    "-" WAIT:400 "-" WAIT:400 "-"
+EXPECT  "Play It" WITHIN 4
+SHOT    loaded
+KEYS    RESET
+EXPECT  "READY." WITHIN 15

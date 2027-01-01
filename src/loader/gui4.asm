@@ -2,19 +2,24 @@
 ; the folder picker, No Games Found, and the menu's settings file
 ; (docs/mockups/v0.2, the GUI standard). by Chris Kewl
 ;
+; The settings are kept in /Flash/saves/C64U2600.INI, a backup of them next
+; to the program when it's asked for (the GUI standard, Settings and files).
+;
 ; This part runs at OVL, in the screenshots' work area (PICBUF, shots.asm):
 ; after anything that used that, ovget brings it back from the REU. What has
 ; to last is in gui2.asm's end, not here.
 ;
 ; A setting is a bit: in cfg_swb (TV, difficulties) or cfg_sw (1 player 1's
 ; port, 2 no title card, 4 F3 plays, $10 don't ask before removing a
-; favorite), at the game's number or MI, the menu's own. sv_swb / sv_sw: how
+; favorite, $20 save to both places, $40 don't ask if the backup is newer), at the game's number or MI, the menu's own. sv_swb / sv_sw: how
 ; they're saved: a row that differs has a yellow *, and F3 puts it back.
 NOASK   = $10
+BOTH    = $20
+NONEWER = $40
 OWNBITS = $01                    ; cfg_sw's bits that are settings of a game
 PK      = BUFB                   ; the picker's entries: 64 bytes each: kind, name, 0
 pord    = $fa00                  ; the entries, sorted (under the KERNAL)
-MAXP    = 212
+MAXP    = 180
 PROWS   = 13                     ; its rows, in two columns
 
         !convtab "ck.ct" {
@@ -26,6 +31,7 @@ C_CHECK = 3
 C_DROP  = 4
 C_PATH  = 5
 C_ACT   = 6
+C_ACTL  = 7                      ; a button on the left: the next one is on the same row
 I_TCARD = 0
 I_RAND  = 1
 I_ASK   = 2
@@ -34,8 +40,12 @@ I_LEFT  = 4
 I_RIGHT = 5
 I_P1    = 6
 I_P2    = 7
-I_FOLD  = 8
-I_DEF   = 9
+I_STO   = 8
+I_NEWER = 9
+I_FOLD  = 10
+I_DEF   = 11
+I_LOADB = 12
+I_SAVEB = 13
 c_main  !byte C_HEAD, 0, <h_menu, >h_menu
         !byte C_CHECK, I_TCARD, <n_tcard, >n_tcard
         !byte C_DROP, I_RAND, <n_rand, >n_rand
@@ -51,6 +61,13 @@ c_main  !byte C_HEAD, 0, <h_menu, >h_menu
         !byte C_DROP, I_LEFT, <n_left, >n_left
         !byte C_DROP, I_RIGHT, <n_right, >n_right
         !byte C_GAP, 0, 0, 0
+        !byte C_HEAD, 0, <h_sav, >h_sav
+        !byte C_DROP, I_STO, <n_sto, >n_sto
+        !byte C_CHECK, I_NEWER, <n_newer, >n_newer
+        !byte C_GAP, 0, 0, 0
+        !byte C_ACTL, I_LOADB, <n_loadb, >n_loadb
+        !byte C_ACT, I_SAVEB, <n_saveb, >n_saveb
+        !byte C_GAP, 0, 0, 0
         !byte C_HEAD, 0, <h_joy, >h_joy
         !byte C_DROP, I_P1, <n_p1, >n_p1
         !byte C_END
@@ -65,14 +82,14 @@ c_game2 !byte C_DROP, I_P2, <n_p2, >n_p2      ; (two players; else skipped)
         !byte C_GAP, 0, 0, 0
         !byte C_ACT, I_DEF, <n_def, >n_def
         !byte C_END
-;              title  random ask    TV     left   right  P1     P2
-i_sw    !byte 1,     1,     1,     0,     0,     0,     1,     1      ; in cfg_sw?
-i_mask  !byte 2,     4,     NOASK, $08,   $40,   $80,   1,     1
-i_first !byte 0,     0,     0,     $08,   0,     0,     0,     1      ; the bit for the first choice
-i_o1l   !byte 0, <o_show, 0, <o_color, <o_b, <o_b, <o_port2, <o_port2
-i_o1h   !byte 0, >o_show, 0, >o_color, >o_b, >o_b, >o_port2, >o_port2
-i_o2l   !byte 0, <o_play, 0, <o_bw, <o_a, <o_a, <o_port1, <o_port1
-i_o2h   !byte 0, >o_play, 0, >o_bw, >o_a, >o_a, >o_port1, >o_port1
+;              title  random ask    TV     left   right  P1     P2     save to newer
+i_sw    !byte 1,     1,     1,     0,     0,     0,     1,     1,     1,      1       ; in cfg_sw?
+i_mask  !byte 2,     4,     NOASK, $08,   $40,   $80,   1,     1,     BOTH,   NONEWER
+i_first !byte 0,     0,     0,     $08,   0,     0,     0,     1,     0,      0       ; the bit for the first choice
+i_o1l   !byte 0, <o_show, 0, <o_color, <o_b, <o_b, <o_port2, <o_port2, <o_flash, 0
+i_o1h   !byte 0, >o_show, 0, >o_color, >o_b, >o_b, >o_port2, >o_port2, >o_flash, 0
+i_o2l   !byte 0, <o_play, 0, <o_bw, <o_a, <o_a, <o_port1, <o_port1, <o_both, 0
+i_o2h   !byte 0, >o_play, 0, >o_bw, >o_a, >o_a, >o_port1, >o_port1, >o_both, 0
 
 ; mcfg / cfgpage: the menu's Config (F5 on the list), a game's (on its page)
 mcfg    lda #MI
@@ -196,13 +213,28 @@ cfkey   jsr getkey
         lda cgsel-2,x
         sta csel
         jmp cfdraw
++       cmp #K_RIGHT             ; the two buttons on one row
+        bne +
+        lda ck
+        cmp #C_ACTL
+        bne cfkey_
+        inc csel
+        jmp cfdraw
++       cmp #K_LEFT
+        bne +
+        lda ci
+        cmp #I_SAVEB
+        bne cfkey_
+        dec csel
+        jmp cfdraw
+cfkey_  jmp cfkey
 +       cmp #K_RET
         bne +
         jmp cfdo
 +       cmp #K_F1
         bne +
         jsr cfsave
-        jmp cfdraw
+        jmp cfshow               ; (there may have been a question over it)
 +       cmp #K_F3
         bne +
         jsr cundo
@@ -338,7 +370,11 @@ cs2     lda cid                  ; (player 2: only with two players)
         bcs +
         jsr cfrow
 +       inc cnum
-csnext  inc clines
+csnext  lda ckind
+        cmp #C_ACTL
+        beq +
+        inc clines
++
         lda cp
         clc
         adc #4
@@ -373,21 +409,27 @@ cfrow   lda #0
         cmp csel
         bne +
         inc con
-+       lda ckind
++       lda #20
+        sta cbcol
+        lda ckind
         cmp #C_ACT
+        beq ++
+        cmp #C_ACTL
         bne +
-        lda #CYAN                ; a button
+        lda #3
+        sta cbcol
+++      lda #CYAN                ; a button
         ldx con
-        bne ++
+        bne +++
         lda #LGREY
-++      sta gcol
++++     sta gcol
         lda #$80
         sta prev
         lda cnl
         ldy cnh
         jsr setsp_
         ldx crow
-        ldy #20
+        ldy cbcol
         lda gcol
         jsr print
         lda #0
@@ -596,8 +638,8 @@ cdirty  ldy cx
         rts
 ; cchg: carry set if setting ci isn't as it's saved
 cchg    ldx ci
-        cpx #I_DEF
-        beq +
+        cpx #I_DEF               ; (and the other buttons)
+        bcs +
         cpx #I_FOLD
         beq foldchg
         jsr cbit
@@ -669,8 +711,8 @@ cfhint  lda ci
         ldx #22
         lda #MGREY
         jmp gcent
-hintl   !byte <t_htc, <t_hrand, <t_hask, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hnew, 0, <t_hdef
-hinth   !byte >t_htc, >t_hrand, >t_hask, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hnew, 0, >t_hdef
+hintl   !byte <t_htc, <t_hrand, <t_hask, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hnew, <t_hsto, <t_hnewer, 0, <t_hdef, <t_hloadb, <t_hsaveb
+hinth   !byte >t_htc, >t_hrand, >t_hask, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hnew, >t_hsto, >t_hnewer, 0, >t_hdef, >t_hloadb, >t_hsaveb
 
 ; cfdo: RETURN on the picked setting
 cfdo    lda ck
@@ -679,9 +721,19 @@ cfdo    lda ck
         ldx ci
         jsr cflip
         jmp cfdraw
++       cmp #C_ACTL
+        bne +
+        jsr loadbk
+        jmp cfshow
 +       cmp #C_ACT
         bne +
-        jsr cfdefs
+        lda ci
+        cmp #I_SAVEB
+        bne ++
+        lda #1
+        jsr store
+        jmp cfshow
+++      jsr cfdefs
         jmp cfdraw
 +       cmp #C_PATH
         bne +
@@ -720,7 +772,7 @@ cfdo    lda ck
         ldx ci
         jsr cflip
 +       jmp cfshow
-i_name  !word n_tcard, n_rand, n_ask, n_tv, n_left, n_right, n_p1, n_p2
+i_name  !word n_tcard, n_rand, n_ask, n_tv, n_left, n_right, n_p1, n_p2, n_sto
 rwas    !byte 0
 
 ; cfdefs: Default Settings: the menu's as they came, or the game's own
@@ -745,36 +797,333 @@ cfdefs  lda cx
         sta cfg_st,x
         jmp cdirty
 
-; cfsave: F1: the menu's settings to /Flash/saves, a game's with the games
+; cfsave: F1: the menu's settings (store), a game's with the games
 cfsave  lda cx
         cmp #MI
-        beq +
-        jsr gmsave
-        bcs cfbad
+        bne +
+        lda #0
+        jmp store
++       jsr gmsave
+        bcs +
         lda #<t_svgame
         ldy #>t_svgame
-        bne cfgood
-+       jsr menusave
-        bcs cfbad
-        lda #<t_svflash
-        ldy #>t_svflash
-cfgood  ldx #LGREEN
-cfmsg   sta cmsgl
-        sty cmsgh
-        stx cmsgc
-        rts
-cfbad   ldx cx                   ; (still changed)
+        ldx #LGREEN
+        bne cfmsg
++       ldx cx                   ; (still changed)
         lda cfg_st,x
         ora #2
         sta cfg_st,x
         lda #<t_cant
         ldy #>t_cant
         ldx #LRED
-        bne cfmsg
-; menusave: the menu's settings; carry set if it didn't work
-menusave
+cfmsg   sta cmsgl
+        sty cmsgh
+        stx cmsgc
+        rts
+
+; store: the menu's settings are saved: to Flash, and next to the program
+; with A = 1 (Save Backup), Save To: Flash+Disk, or a yes at the first save.
+; The message for the status bar: cfmsg
+store   sta stboth
+        lda #0
+        sta stf
+        sta std
+        lda stboth
+        beq +
+        jsr bkhead               ; Save Backup: there's one already: sure?
+        beq stgo
+        ldx #Q_REPL
+        jsr askq
+        beq stgo
+        rts                      ; (Cancel: nothing at all)
++       lda cfg_sw+MI
+        and #BOTH
+        ora w_asked
+        ora flnew
+        ora stquit
+        bne stgo
+        lda hpath
+        beq stgo
+        jsr bkhead
+        bne stgo
+        ldx #Q_FIRST
+        jsr askq
+        bne stgo
+        inc stboth
+stgo    jsr menusave             ; (w_asked, the time, the Flash Disk)
+        bcs +
+        inc stf
++       lda cfg_sw+MI
+        and #BOTH
+        ora stboth
+        sta stboth
+        bne +
+        lda stf                  ; (no Flash: at least there. But not if it's
+        ora flnew                ; a newer program's: the backup may be too)
+        bne stmsg
++       lda #<t_svbk
+        ldy #>t_svbk
+        ldx #YELLOW
+        jsr gmsg
+        lda #1
+        jsr inisave
+        bcs stmsg
+        inc std
+        lda stf
+        bne stmsg
+        jsr setsaved             ; (only there: saved all the same)
+stmsg   lda std
+        asl
+        ora stf                  ; 0 neither, 1 Flash, 2 disk, 3 both
+        tax
+        beq ++
+        cpx #1
+        bne +
+        lda stboth
+        beq +
+        ldx #4
++       lda stml,x
+        ldy stmh,x
+        pha
+        lda stmc,x
+        tax
+        pla
+        jmp cfmsg
+++      lda #<t_cant
+        ldy #>t_cant
+        ldx flnew
+        beq +
+        lda #<t_cantn
+        ldy #>t_cantn
++       ldx #LRED
+        jmp cfmsg
+stml    !byte 0, <t_svflash, <t_svdisk, <t_svtwo, <t_svnod
+stmh    !byte 0, >t_svflash, >t_svdisk, >t_svtwo, >t_svnod
+stmc    !byte 0, LGREEN, LGREEN, LGREEN, LRED
+stboth  !byte 0
+stf     !byte 0
+std     !byte 0
+stquit  !byte 0                  ; 1: from Quit: no question, and it still can be asked
+
+; loadbk: the Load Backup button
+loadbk  jsr bkhead
+        cmp #1
+        beq ++
+        cmp #2
+        beq +
+        lda #<t_nobk
+        ldy #>t_nobk
+        ldx #LRED
+        bne cfmsg_
++       lda #<t_newbk
+        ldy #>t_newbk
+        ldx #LRED
+cfmsg_  jmp cfmsg
+++      ldx #Q_LOAD
+        jsr askq
+        beq takebk
+        rts
+; takebk: the backup's settings in place of the ones here, and on Flash too
+takebk  jsr inidef
+        lda #1
+        ldx #0
+        jsr iniload              ; (all of it)
+        cmp #1
+        beq ++
+        lda sv_swb+MI            ; (gone in the meantime: as it was)
+        sta cfg_swb+MI
+        lda sv_sw+MI
+        sta cfg_sw+MI
+        ldx #PATHL - 1
+-       lda sfolder,x
+        sta gfolder,x
+        dex
+        bpl -
+        lda #<t_nobk
+        ldy #>t_nobk
+        ldx #LRED
+        bne cfmsg_
+++
+        jsr isw                  ; saved when the backup was: it isn't newer
+        ldx #SVLEN - 1
+        lda #0
+-       sta w_kept,x
+        dex
+        bpl -
+        lda #1
+        sta w_asked
+        sta inifile
+        lda #0
         jsr inisave
         bcs +
+        jsr setsaved
+        lda #<t_loaded
+        ldy #>t_loaded
+        ldx #LGREEN
+        bne cfmsg_
++       lda #$ff                 ; (not on Flash: they still have to be saved)
+        sta sv_swb+MI
+        lda cfg_st+MI
+        ora #2
+        sta cfg_st+MI
+        lda #<t_loadno
+        ldy #>t_loadno
+        ldx #LRED
+        bne cfmsg_
+
+; offer: bkq's question, over the list, once
+offer   ldx #Q_NEWER
+        lda bkq
+        cmp #1
+        beq +
+        ldx #Q_FOUND
++       lda #0
+        sta bkq
+        jsr askq
+        bne ++
+        jsr takebk
+        lda #22
+        sta gmrow
+        lda cmsgl
+        ldy cmsgh
+        ldx cmsgc
+        jsr gmsg
+        lda #0
+        sta cmsgl
+        sta cmsgh
+        ldx #50
+-       jsr wframe
+        dex
+        bne -
+        jsr mapply               ; (as when Config closes)
+        jsr svall
+        jsr foldnew
+        bcc +
+        jsr refind
++       jmp mainpage
+++      jsr bkhead               ; no: not again for this one
+        ldx #SVLEN - 1
+-       lda is_saved,x
+        sta w_kept,x
+        dex
+        bpl -
+        lda #1
+        sta w_asked
+        lda #0
+        jsr inisave              ; (w_saved as it was)
+        jmp mainpage
+wframe  lda $d011                ; the next frame (X kept)
+        bpl wframe
+-       lda $d011
+        bmi -
+        rts
+
+; askq: question X: Z set for its first button
+askq    stx qn
+        lda q_dl,x
+        ldy q_dh,x
+        jsr dbox
+        ldx qn
+        lda q_tl,x
+        sta qp
+        lda q_th,x
+        sta qp+1
+        lda #0
+        sta ql
+-       lda qp                   ; three lines: the first one white
+        ldy qp+1
+        jsr setsp_
+        lda ql
+        clc
+        adc #9
+        tax
+        lda #WHITE
+        ldy ql
+        beq +
+        lda #LGREY
++       ldy #5
+        jsr print
+        lda qp
+        sta zm
+        lda qp+1
+        sta zm+1
+        ldy #$ff
+--      iny
+        lda (zm),y
+        bne --
+        tya
+        sec
+        adc qp
+        sta qp
+        bcc +
+        inc qp+1
++       inc ql
+        lda ql
+        cmp #3
+        bne -
+        jsr dask
+        cmp #0
+        rts
+qn      !byte 0
+ql      !byte 0
+qp      !word 0
+Q_FIRST = 0
+Q_NEWER = 1
+Q_FOUND = 2
+Q_REPL  = 3
+Q_LOAD  = 4
+q_dl    !byte <d_first, <d_newer, <d_found, <d_repl, <d_load
+q_dh    !byte >d_first, >d_newer, >d_found, >d_repl, >d_load
+q_tl    !byte <x_first, <x_newer, <x_found, <x_repl, <x_load
+q_th    !byte >x_first, >x_newer, >x_found, >x_repl, >x_load
+d_first !byte 7, 9, WHITE, 2, 0, 13
+        !text "First Save", 0
+        !byte 6
+        !text " Save Backup ", 0
+        !byte 21
+        !text "  Flash Only ", 0
+d_newer !byte 7, 9, WHITE, 2, 1, 13
+        !text "Newer Settings", 0
+        !byte 6
+        !text "  Use Newer  ", 0
+        !byte 21
+        !text " Keep Current", 0
+d_found !byte 7, 9, WHITE, 2, 0, 13
+        !text "Settings Found", 0
+        !byte 6
+        !text "  Use Saved  ", 0
+        !byte 21
+        !text " Use Defaults", 0
+d_repl  !byte 7, 9, WHITE, 2, 1, 13
+        !text "Save Backup", 0
+        !byte 6
+        !text "   Replace   ", 0
+        !byte 21
+        !text "    Cancel   ", 0
+d_load  !byte 7, 9, WHITE, 2, 1, 13
+        !text "Load Backup", 0
+        !byte 6
+        !text "     Load    ", 0
+        !byte 21
+        !text "    Cancel   ", 0
+x_first !text "There is no backup yet.", 0, "Save one too? You're only", 0, "asked this once.", 0
+x_newer !text "A newer save has been found.", 0, "Use it, or keep your current", 0, "settings?", 0
+x_found !text "Saved settings were found.", 0, "Use them, or start with the", 0, "defaults?", 0
+x_repl  !text "Replace the backup settings?", 0, "Your current settings take", 0, "their place.", 0
+x_load  !text "Load the backup settings?", 0, "They replace your current", 0, "settings.", 0
+
+; menusave: the menu's settings to Flash; carry set if it didn't work
+menusave
+        lda stquit
+        bne +
+        lda #1
+        sta w_asked
++       jsr now
+        lda #0
+        jsr inisave
+        bcc setsaved
+        rts
+setsaved                         ; what's here is what's saved
         ldx #MI
         jsr svone
         lda cfg_st+MI
@@ -786,7 +1135,7 @@ menusave
         dex
         bpl -
         clc
-+       rts
+        rts
 ; gmsave: game A's (GAMES.IDX has the saved ones: sv_..)
 gmsave  sta gsv
         tax
@@ -814,8 +1163,18 @@ gsv     !fill 4, 0
 ; saveall: whatever isn't saved (Quit); anydirty: carry set if there's any
 saveall jsr mdirty
         bcc +
-        jsr menusave
-        bcs ++
+        inc stquit
+        lda #0
+        jsr store
+        lda #0
+        sta stquit
+        sta cmsgl
+        sta cmsgh
+        lda stf
+        ora std
+        bne +
+        sec
+        rts
 +       lda #0
         sta bi
 -       ldx bi
@@ -864,6 +1223,7 @@ svall   ldx #MI - 1
 
 ctab    !word 0
 cp      !word 0
+cbcol   !byte 0
 cx      !byte 0                  ; whose settings: a game's number or MI
 c2p     !byte 0
 csel    !byte 0                  ; the picked setting (of cnum), its line
@@ -1982,6 +2342,26 @@ n_tcard !text "Title Card", 0
 n_rand  !text "Random Game", 0
 n_fold  !text "Games Folder", 0
 n_def   !text " Default Settings ", 0
+h_sav   !text "Saving", 0
+n_sto   !text "Save To", 0
+n_newer !text "Ask If Newer", 0
+n_loadb !text "  Load Backup  ", 0
+n_saveb !text "  Save Backup  ", 0
+o_flash !text "Flash Only", 0
+o_both  !text "Flash+Disk", 0
+t_hsto  !text "Where F1 puts your settings.", 0
+t_hnewer !text "Ask when the backup is newer.", 0
+t_hloadb !text "Puts the backup's settings here.", 0
+t_hsaveb !text "Saves them next to the program too.", 0
+t_svbk  !text "Saving: Backup", 0
+t_svdisk !text "Saved: Disk, Not in Flash", 0
+t_svtwo !text "Saved: Flash and Disk", 0
+t_svnod !text "Saved: Flash, Not on Disk", 0
+t_cantn !text "Can't Save: File Is Newer", 0
+t_nobk  !text "No Backup Found", 0
+t_newbk !text "Can't Load: File Is Newer", 0
+t_loaded !text "Backup Loaded", 0
+t_loadno !text "Backup Loaded, Not Saved", 0
 n_ask   !text "Ask to Remove", 0
 n_tv    !text "TV", 0
 n_left  !text "Left Difficulty", 0
@@ -2029,82 +2409,67 @@ s_up    !text "  UP", 0              ; (ASCII; its arrow is put in)
 s_ftp   !text "/ftp", 0
 
 ; ------------------------------------------------------------------ the settings file
-; /Flash/saves/C64U2600.INI (the GUI standard): a line each, NAME=VALUE.
-; iniread: the menu's settings from it; no file: inifile = 0, and the MENU
-; line v0.11 kept in GAMES.IDX counts
-iniread jsr inidef
-        lda #0
+; C64U2600.INI (the GUI standard): a line each, NAME=VALUE. Place 0 is
+; /Flash/saves, place 1 the program's folder (the backup): the same file.
+; SAVED= says when, by the Ultimate's clock; the program compares those.
+FORMAT  = 1                      ; goes up when an older program would get it wrong
+; iniread (start): the menu's settings from Flash, and bkq: is there
+; something to ask about the backup? No file: inifile = 0, and the MENU line
+; v0.11 kept in GAMES.IDX counts
+iniread lda #0
+        sta bkq
+        sta flnew
         sta inifile
-        jsr inicd
-        bcs +
-        jsr iniget
+        sta w_asked
+        ldx #SVLEN - 1
+-       sta w_saved,x
+        sta w_kept,x
+        dex
+        bpl -
+        jsr inidef
+        lda #0
+        tax
+        jsr iniload
+        cmp #1
         bcc ++
-+       jmp inisv
-++      inc inifile
-        ldx #0                   ; the lines
-inl1    ldy #0                   ; X = where the line starts (256 at most)
-        stx inix
-inl2    lda ini_kl,y             ; each name
-        sta zm
-        lda ini_kh,y
-        sta zm+1
-        sty iniy
-        ldx inix
-        ldy #0
--       lda (zm),y
-        beq inhit
-        cmp idxbuf,x
+        beq +
+        jsr inidef               ; a newer program's: the defaults, and hands off
+        inc flnew
+        inc inifile
+        jmp inisv
++       inc inifile
+        jsr isw
+++      jsr inisv
+        lda inifile
+        beq +
+        lda cfg_sw+MI
+        and #NONEWER
+        bne irx
++       jsr bkhead
+        cmp #1
+        bne irx
+        lda #2
+        ldx inifile
+        beq ++                   ; nothing here, but a backup
+        ldx #0                   ; saved later than the one here?
+-       lda is_saved,x
+        cmp w_saved,x
+        bcc irx
         bne +
         inx
-        iny
+        cpx #SVLEN
         bne -
-+       ldy iniy
-        iny
-        cpy #INIK
-        bne inl2
-innext  ldx inix                 ; the next line
--       lda idxbuf,x
-        beq inisv
-        inx
-        beq inisv
-        cmp #$0d
-        beq inl1
-        cmp #$0a
-        beq inl1
-        bne -
-inhit   lda iniy
-        cmp #INIK - 1
-        beq infold
-        tay                      ; a bit: its first letter says which
-        lda idxbuf,x
-        cmp ini_v,y
-        bne innext
-        lda ini_sw,y
+irx     rts
++       ldx #SVLEN - 1           ; and not turned down already?
+-       lda is_saved,x
+        cmp w_kept,x
         bne +
-        lda cfg_swb+MI
-        eor ini_m,y
-        sta cfg_swb+MI
-        jmp innext
-+       lda cfg_sw+MI
-        ora ini_m,y
-        sta cfg_sw+MI
-        jmp innext
-infold  ldy #0
--       lda idxbuf,x
-        beq +
-        cmp #$0d
-        beq +
-        cmp #$0a
-        beq +
-        cpy #PATHL - 1
-        beq +
-        sta gfolder,y
-        inx
-        iny
-        bne -
-+       lda #0
-        sta gfolder,y
-        jmp innext
+        dex
+        bpl -
+        rts
++       lda #1
+++      sta bkq
+        rts
 inisv   ldx #MI                  ; as it's saved
         jsr svone
         ldx #PATHL - 1
@@ -2120,19 +2485,165 @@ inidef  lda #$0b                 ; color, B / B
         sta cfg_st+MI
         sta gfolder
         rts
-inix    !byte 0
-iniy    !byte 0
+isw     ldx #SVLEN * 2           ; what the file said about itself (is_..) is so now (w_..)
+-       lda is_saved,x
+        sta w_saved,x
+        dex
+        bpl -
+        rts
+
+; bkhead: what the backup says about itself (is_..); A (and Z) as iniload
+bkhead  lda hpath
+        beq ++
+        jsr forget
+        lda #1
+        tax
+; iniload: the file at place A: over the settings here (X = 0), or just is_..
+; (X = 1). A (and Z) = 0 no file or no good, 1 read, 2 a newer program's
+iniload stx ihead
+        jsr inicd
+        bcs ++
+        jsr iniget
+        bcs ++
+        jsr inparse
+        lda igot
+        cmp #$ff
+        beq +
+        cmp #2
+        bcc ++
+        lda #1
+        rts
++       lda #2
+        rts
+++      lda #0
+        rts
+ihead   !byte 0
+igot    !byte 0
+is_saved !fill SVLEN, 0          ; (in w_saved's order)
+is_kept !fill SVLEN, 0
+is_asked !byte 0
+
+; inparse: the lines in idxbuf
+inparse ldx #SVLEN * 2
+        lda #0
+        sta igot
+-       sta is_saved,x
+        dex
+        bpl -
+        lda #<idxbuf
+        sta zs
+        lda #>idxbuf
+        sta zs+1
+inl1    ldx #0
+inl2    lda ini_kl,x             ; each name
+        sta zm
+        lda ini_kh,x
+        sta zm+1
+        ldy #0
+-       lda (zm),y
+        beq inhit
+        cmp (zs),y
+        bne +
+        iny
+        bne -
++       inx
+        cpx #INIK
+        bne inl2
+innext  ldy #0                   ; the next line
+-       lda (zs),y
+        beq inend
+        inc zs
+        bne +
+        inc zs+1
++       cmp #$0d
+        beq inl1
+        cmp #$0a
+        beq inl1
+        bne -
+inend   rts
+inhit   inc igot
+        cpx #IK_FMT
+        bne +
+        lda (zs),y               ; FORMAT: 1 digit, for now
+        cmp #$31 + FORMAT
+        bcs ++
+        iny
+        lda (zs),y
+        cmp #$30
+        bcc innext
+++      lda #$ff
+        sta igot
+        rts
++       cpx #IK_SAVED
+        bcc +
+        beq ++
+        cpx #IK_KEPT
+        beq +++
+        lda (zs),y               ; ASKED
+        cmp #'1'
+        bne innext
+        inc is_asked
+        bne innext
+++      ldx #0
+        !byte $2c
++++     ldx #SVLEN
+--      lda (zs),y
+        cmp #$20
+        bcc innext               ; (short: as far as it goes)
+        sta is_saved,x
+        inx
+        iny
+        cpx #SVLEN
+        beq innext
+        cpx #SVLEN * 2
+        bne --
+        beq innext
++       lda ihead
+        bne innext
+        cpx #IK_FOLD
+        beq infold
+        lda (zs),y               ; a bit: its first letter says which
+        cmp ini_v,x
+        bne innext_
+        lda ini_sw,x
+        bne +
+        lda cfg_swb+MI
+        eor ini_m,x
+        sta cfg_swb+MI
+innext_ jmp innext
++       lda cfg_sw+MI
+        ora ini_m,x
+        sta cfg_sw+MI
+        jmp innext
+infold  ldx #0
+-       lda (zs),y
+        cmp #$20
+        bcc +
+        cpx #PATHL - 1
+        beq +
+        sta gfolder,x
+        inx
+        iny
+        bne -
++       lda #0
+        sta gfolder,x
+        jmp innext
 ; names; the value's first letter that isn't the default (TV's B), its bit
-ini_kl  !byte <ik_tc, <ik_rnd, <ik_ask, <ik_tv, <ik_l, <ik_r, <ik_p1, <ik_fold
-ini_kh  !byte >ik_tc, >ik_rnd, >ik_ask, >ik_tv, >ik_l, >ik_r, >ik_p1, >ik_fold
+ini_kl  !byte <ik_tc, <ik_rnd, <ik_ask, <ik_tv, <ik_l, <ik_r, <ik_p1, <ik_sto, <ik_new, <ik_fold, <ik_sav, <ik_kept, <ik_askd, <ik_fmt
+ini_kh  !byte >ik_tc, >ik_rnd, >ik_ask, >ik_tv, >ik_l, >ik_r, >ik_p1, >ik_sto, >ik_new, >ik_fold, >ik_sav, >ik_kept, >ik_askd, >ik_fmt
 INIK    = * - ini_kh
-ini_v   !text "NPNBAA1"
-ini_sw  !byte 1, 1, 1, 0, 0, 0, 1
-ini_m   !byte 2, 4, NOASK, $08, $40, $80, 1
-ini_on  !byte <iv_off, <iv_play, <iv_off, <iv_bw, <iv_a, <iv_a, <iv_1
-ini_onh !byte >iv_off, >iv_play, >iv_off, >iv_bw, >iv_a, >iv_a, >iv_1
-ini_of  !byte <iv_on, <iv_show, <iv_on, <iv_color, <iv_b, <iv_b, <iv_2
-ini_ofh !byte >iv_on, >iv_show, >iv_on, >iv_color, >iv_b, >iv_b, >iv_2
+IK_TV   = 3
+IK_FOLD = 9
+IK_SAVED = 10
+IK_KEPT = 11
+IK_FMT  = 13
+ini_v   !text "NPNBAA1BN"
+ini_sw  !byte 1, 1, 1, 0, 0, 0, 1, 1, 1
+ini_m   !byte 2, 4, NOASK, $08, $40, $80, 1, BOTH, NONEWER
+ini_on  !byte <iv_off, <iv_play, <iv_off, <iv_bw, <iv_a, <iv_a, <iv_1, <iv_both, <iv_off
+ini_onh !byte >iv_off, >iv_play, >iv_off, >iv_bw, >iv_a, >iv_a, >iv_1, >iv_both, >iv_off
+ini_of  !byte <iv_on, <iv_show, <iv_on, <iv_color, <iv_b, <iv_b, <iv_2, <iv_flash, <iv_on
+ini_ofh !byte >iv_on, >iv_show, >iv_on, >iv_color, >iv_b, >iv_b, >iv_2, >iv_flash, >iv_on
 ik_tc   !text "TITLECARD=", 0
 ik_rnd  !text "RANDOM=", 0
 ik_ask  !text "ASKREMOVE=", 0
@@ -2140,7 +2651,13 @@ ik_tv   !text "TV=", 0
 ik_l    !text "LEFT=", 0
 ik_r    !text "RIGHT=", 0
 ik_p1   !text "PLAYER1=", 0
+ik_sto  !text "SAVETO=", 0
+ik_new  !text "ASKNEWER=", 0
 ik_fold !text "GAMES=", 0
+ik_sav  !text "SAVED=", 0
+ik_kept !text "KEPT=", 0
+ik_askd !text "ASKED=", 0
+ik_fmt  !text "FORMAT=", 0
 iv_off  !text "NO", 0
 iv_on   !text "YES", 0
 iv_play !text "PLAY", 0
@@ -2151,16 +2668,24 @@ iv_a    !text "A", 0
 iv_b    !text "B", 0
 iv_1    !text "1", 0
 iv_2    !text "2", 0
-ik_fmt  !text "FORMAT=1", $0d, 0
+iv_flash !text "FLASH", 0
+iv_both !text "BOTH", 0
 s_inid  !text "/Flash/saves", 0
 s_flash !text "/Flash", 0
 s_saves !text "saves", 0
 s_inif  !text "C64U2600.INI", 0
+s_cache !text "/Temp/cache/ftp", 0
 
-inicd   lda #<s_inid
+; inicd: to place A's folder
+inicd   cmp #0
+        bne +
+        lda #<s_inid
         ldy #>s_inid
         jmp cdpath
-; iniget: the file to idxbuf (255 bytes at most), a 0 after it; inlen
++       lda #<hpath
+        ldy #>hpath
+        jmp cdpath
+; iniget: the file to idxbuf (1023 bytes at most), a 0 after it; inlen
 iniget  lda #$02                 ; OPEN_FILE, read
         jsr cmd2
         lda #$01
@@ -2169,9 +2694,9 @@ iniget  lda #$02                 ; OPEN_FILE, read
         bcs +
         lda #$04                 ; READ_DATA
         jsr cmd2
-        lda #255
+        lda #<1023
         jsr addch
-        lda #0
+        lda #>1023
         jsr addch
         lda #<idxbuf
         sta dp
@@ -2181,11 +2706,14 @@ iniget  lda #$02                 ; OPEN_FILE, read
         sta cnt
         sta cnt+1
         jsr udo
+        ldy #0                   ; (dp: after the last one)
+        tya
+        sta (dp),y
+        lda cnt
+        sta inlen
+        lda cnt+1
+        sta inlen+1
         jsr fclose
-        ldx cnt
-        stx inlen
-        lda #0
-        sta idxbuf,x
         clc
 +       rts
 inifn   lda #<s_inif             ; the command + the file's name; carry set
@@ -2199,19 +2727,186 @@ inigo   lda #<junk
         sta dp+1
         jsr udo
         jmp uok
-inlen   !byte 0
+inlen   !word 0
+inwant  !word 0
 
-; inisave: write it, read it back, compare. Carry set if it isn't there as
-; it should be. (Back in the games folder after)
-inisave jsr inisav1
+; now: w_saved = the Ultimate's clock (GET_TIME: 2026/12/31 21:35:40); 0s if
+; it doesn't say, or nobody set it (2015)
+now     lda #$26
+        jsr cmd2
+        lda #0
+        sta cnt
+        sta cnt+1
+        jsr inigo
+        php
+        ldx #SVLEN - 1
+        lda #0
+-       sta w_saved,x
+        dex
+        bpl -
+        plp
+        bcs +
+        lda cnt
+        cmp #SVLEN
+        bne +
+        lda junk+2
+        cmp #'1'
+        bne ++
+        lda junk+3
+        cmp #'6'
+        bcc +
+++      ldx #SVLEN - 1
+-       lda junk,x
+        sta w_saved,x
+        dex
+        bpl -
+        lda #'-'
+        sta w_saved+4
+        sta w_saved+7
++       rts
+
+; forget: WORKAROUND W5 (1541ultimate #1226): the Ultimate keeps a copy of
+; every file it read from a network folder and never looks again, but another
+; computer may have saved a newer backup there. So those copies go first. On
+; its second DOS channel
+forget  jsr isftp
+        bne fgx
+        lda #8
+        sta fgn
+fgagain lda #<s_cache
+        ldy #>s_cache
+        jsr setsp_
+        lda #$11
+        jsr dos2
+        jsr addstr
+        jsr inigo
+        bcs fgx
+        lda #$13                 ; OPEN_DIR
+        jsr dos2
+        jsr inigo
+        bcs fgx
+        lda #0
+        sta ghit
+        lda #$14                 ; READ_DIR
+        jsr dos2
+        jsr ucmd
+fgnext  lda #<entry
+        sta dp
+        lda #>entry
+        sta dp+1
+        lda #0
+        sta cnt
+        sta cnt+1
+        jsr uread
+        lda ghit
+        bne +
+        jsr isours
+        bcs +
+        inc ghit
++       jsr uack
+        cmp #$30
+        bne +
+        jsr unext
+        jmp fgnext
++       lda ghit
+        beq fgx
+        lda #$09                 ; DELETE_FILE
+        jsr dos2
+        lda #<idxbuf
+        ldy #>idxbuf
+        jsr setsp_
+        jsr addstr
+        jsr inigo
+        bcs fgx
+        dec fgn
+        bne fgagain
+fgx     rts
+fgn     !byte 0
+ghit    !byte 0
+dos2    jsr cmd2
+        lda #$02
+        sta cmdbuf
+        rts
+; isours: entry (cnt bytes) has our file's name in it (any case): its name to
+; idxbuf, carry clear
+isours  lda cnt+1
+        bne +++
+        ldx cnt
+        cpx #13
+        bcc +++
+        cpx #140
+        bcs +++
+        lda #0
+        sta entry,x
+        ldx #1
+-       stx grow                 ; from each place in it
+        ldy #0
+--      lda s_inif,y
+        beq ++
+        cmp #'A'
+        bcc +
+        ora #$20
++       sta gt
+        lda entry,x
+        cmp #'A'
+        bcc +
+        ora #$20
++       cmp gt
+        bne +
+        inx
+        iny
+        bne --
++       ldx grow
+        inx
+        cpx cnt
+        bcc -
++++     sec
+        rts
+++      ldx #0
+-       lda entry+1,x
+        sta idxbuf,x
+        beq +
+        inx
+        bne -
++       clc
+        rts
+; isftp: Z set if the program's folder is on the FTP server
+isftp   ldx #2
+-       lda hpath+1,x
+        ora #$20
+        cmp s_ftp+1,x
+        bne +
+        dex
+        bpl -
+        lda #0
++       rts
+
+; inisave: to place A: write it, read it back, compare. Carry set if it isn't
+; there as it should be. A newer program's file is left alone (place 0: flnew)
+inisave sta iplace
+        jsr inisav1
         php
         lda gpath
         beq +
         jsr cdgames
 +       plp
         rts
-inisav1 jsr inicd
-        bcc +
+iplace  !byte 0
+inisav1 lda iplace
+        beq +
+        lda hpath
+        beq inibad_
+        jsr bkhead
+        cmp #2
+        beq inibad_
+        lda #1
+        bne ++
++       lda flnew
+        bne inibad_
+++      jsr inicd
+        bcc ++
+        lda iplace
+        bne inibad_
         lda #<s_flash            ; no saves folder yet: make it
         ldy #>s_flash
         jsr cdpath
@@ -2223,28 +2918,155 @@ inisav1 jsr inicd
         sta sp+1
         jsr addstr
         jsr inigo
-        jsr inicd
-        bcc +
-        rts
-+       ldx #0                   ; the text: to inibuf
-        stx inlen
-        lda #<ik_fmt
-        ldy #>ik_fmt
-        jsr inicat
         lda #0
+        jsr inicd
+        bcc ++
+inibad_ sec
+        rts
+++      jsr initext
+        lda #$02                 ; OPEN_FILE: write, create always
+        jsr cmd2
+        lda #$0a
+        jsr addch
+        jsr inifn
+        bcs inibad_
+        lda #<inibuf
+        sta zs
+        lda #>inibuf
+        sta zs+1
+-       lda #$05                 ; WRITE_DATA, 64 bytes at a time
+        jsr cmd2
+        lda #0
+        jsr addch
+        jsr addch
+--      lda zs                   ; all of it?
+        cmp zd
+        bne +
+        lda zs+1
+        cmp zd+1
+        beq ++
++       ldy #0
+        lda (zs),y
+        jsr addch
+        inc zs
+        bne +
+        inc zs+1
++       lda cmdlen
+        cmp #68
+        bne --
+++      lda cmdlen
+        cmp #5
+        bcc +                    ; (nothing left)
+        jsr inigo
+        bcs iniwx
+        lda zs
+        cmp zd
+        bne -
+        lda zs+1
+        cmp zd+1
+        bne -
++       clc
+iniwx   php
+        lda #$03                 ; CLOSE_FILE: did it all go there?
+        jsr cmd2
+        jsr inigo
+        bcs +
+        plp
+        bcc ++
+        rts
++       plp
+        sec
+        rts
+++      lda iplace
+        beq +
+        jsr isftp                ; (a network folder: the Ultimate may answer with its older copy,
+        bne +                    ; W5: its word is enough)
+        clc
+        rts
++       lda zd                   ; and back
+        sec
+        sbc #<inibuf
+        sta inwant
+        lda zd+1
+        sbc #>inibuf
+        sta inwant+1
+        jsr iniget
+        bcs inibad
+        lda inlen
+        cmp inwant
+        bne inibad
+        lda inlen+1
+        cmp inwant+1
+        bne inibad
+        lda #<inibuf
+        sta zs
+        lda #>inibuf
+        sta zs+1
+        lda #<idxbuf
+        sta zm
+        lda #>idxbuf
+        sta zm+1
+-       ldy #0
+        lda zs
+        cmp zd
+        bne +
+        lda zs+1
+        cmp zd+1
+        bne +
+        clc
+        rts
++       lda (zs),y
+        cmp (zm),y
+        bne inibad
+        inc zm
+        bne +
+        inc zm+1
++       inc zs
+        bne -
+        inc zs+1
+        bne -
+inibad  sec
+        rts
+
+; initext: the file's text to inibuf; zd = after its last letter
+initext lda #<inibuf
+        sta zd
+        lda #>inibuf
+        sta zd+1
+        ldy #IK_FMT
+        jsr inikey
+        lda #$30 + FORMAT
+        jsr inich
+        jsr inicr
+        lda w_saved
+        beq +
+        ldy #IK_SAVED
+        ldx #0
+        jsr inidate
++       lda w_kept
+        beq +
+        ldy #IK_KEPT
+        ldx #SVLEN
+        jsr inidate
++       lda w_asked
+        beq +
+        ldy #IK_KEPT + 1
+        jsr inikey
+        lda #'1'
+        jsr inich
+        jsr inicr
++       lda #0
         sta iniy
 -       ldy iniy
-        lda ini_kl,y
-        ldx ini_kh,y
-        jsr inicatx
+        jsr inikey
         ldy iniy
-        cpy #INIK - 1
+        cpy #IK_FOLD
         beq ++
         lda ini_sw,y
         bne +
         lda cfg_swb+MI
         and ini_m,y
-        cpy #3                   ; (TV: the bit on is the default)
+        cpy #IK_TV               ; (TV: the bit on is the default)
         bne +++
         eor #$08
         jmp +++
@@ -2254,85 +3076,48 @@ inisav1 jsr inicd
         beq +
         lda ini_on,y
         ldx ini_onh,y
-        jmp +++
+        bne +++
 +       lda ini_of,y
         ldx ini_ofh,y
-+++     jsr inicatx
++++     jsr inicat
         jsr inicr
         inc iniy
-        jmp -
+        bne -
 ++      lda #<gfolder
-        ldy #>gfolder
+        ldx #>gfolder
         jsr inicat
-        jsr inicr
-        lda #$02                 ; OPEN_FILE: write, create always
-        jsr cmd2
-        lda #$0a
-        jsr addch
-        jsr inifn
-        bcc +
-        rts
-+       lda #0
-        sta inix
--       lda #$05                 ; WRITE_DATA, 64 bytes at a time
-        jsr cmd2
-        lda #0
-        jsr addch
-        jsr addch
---      ldx inix
-        cpx inlen
-        beq +
-        lda inibuf,x
-        jsr addch
-        inc inix
-        lda cmdlen
-        cmp #68
-        bne --
-+       jsr iwsend
-        bcs +
-        lda inix
-        cmp inlen
-        bne -
-        clc
-+       php
-        jsr fclose
-        plp
-        bcs inibad
-        lda inlen
-        sta inix
-        jsr iniget               ; and back
-        bcs inibad
-        ldx inlen
-        cpx inix
-        bne inibad
--       dex
-        cpx #$ff
-        beq +
-        lda inibuf,x
-        cmp idxbuf,x
-        beq -
-inibad  sec
-        rts
-+       clc
-        rts
-inicatx stx inixx                ; A, X = the text
-        ldy inixx
-inicat  sta sp
-        sty sp+1
-        ldy #0
-        ldx inlen
--       lda (sp),y
-        beq +
-        sta inibuf,x
+inicr   lda #$0d
+inich   ldy #0
+        sta (zd),y
+        inc zd
+        bne +
+        inc zd+1
++       rts
+inidate stx inixx                ; name Y, the date at w_saved + X
+        jsr inikey
+        ldx inixx
+-       lda w_saved,x
+        jsr inich
         inx
-        beq ++                   ; (never: 9 short lines and a path)
-        iny
+        cpx #SVLEN
+        beq inicr
+        cpx #SVLEN * 2
         bne -
-+       stx inlen
-++      rts
-inicr   ldx inlen
-        lda #$0d
-        sta inibuf,x
-        inc inlen
-        rts
+        beq inicr
+inikey  lda ini_kl,y             ; name Y
+        ldx ini_kh,y
+inicat  sta sp                   ; the text at A/X
+        stx sp+1
+        ldx #0
+-       stx inixy
+        ldy inixy
+        lda (sp),y
+        beq +
+        jsr inich
+        ldx inixy
+        inx
+        bne -
++       rts
+iniy    !byte 0
 inixx   !byte 0
+inixy   !byte 0

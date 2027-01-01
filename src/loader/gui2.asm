@@ -461,6 +461,12 @@ sfolder !fill PATHL, 0           ; as it's saved
 ufolder !fill PATHL, 0           ; the one the list was read from
 hpath   !fill PATHL, 0           ; the program's own folder, a / at the end
 dpath   !fill PATHL + 8, 0       ; its games folder: hpath + games/
+SVLEN   = 19
+w_saved !fill SVLEN, 0           ; the settings file: when it was saved (2026-12-31 21:35:40; 0: not known),
+w_kept  !fill SVLEN, 0           ; the newer backup that was turned down,
+w_asked !byte 0                  ; 1: the question at the first save was asked
+flnew   !byte 0                  ; 1: the file there is a newer program's: hands off
+bkq     !byte 0                  ; to ask once the list is up: 1 a newer backup, 2 no settings here but a backup
 nogseen !byte 0                  ; 1: No Games Found was put away
 inifile !byte 0                  ; 1: the settings file was there (or v0.11's read)
 ; ovget: gui4.asm (CONFIG.OBJ) from the REU to OVL
