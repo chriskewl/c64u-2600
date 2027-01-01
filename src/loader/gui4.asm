@@ -126,7 +126,12 @@ cfgpage lda cur
         lda #23
         sta gmrow
 cfshow  jsr frame_
+        ldx #SC_GC
         lda cx
+        cmp #MI
+        bne *+4
+        ldx #SC_CF
+        stx scrid
         cmp #MI
         bne +
         lda #<t_cfg
@@ -1799,7 +1804,9 @@ pkshow  lda #0
         bne +
         lda #$ff
 +       sta psel
-pkdraw0 jsr frame_
+pkdraw0 lda #SC_FP
+        sta scrid
+        jsr frame_
         lda #<t_gfold
         ldy #>t_gfold
         jsr setsp_

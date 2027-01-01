@@ -385,6 +385,13 @@ pgood   ldy #0                   ; LOADED MENU.OBJ, a * for each extra try (test
         jsr step
         ldx pno
         rts
+bootstuck
+        ldx #$ff
+        txs
+        lda #<b_stuck
+        ldy #>b_stuck
+        jsr badline
+        jmp halt_
 reubad  lda #<b_reubad
         ldy #>b_reubad
         jsr badline
@@ -1721,6 +1728,7 @@ b_not   !scr ", not ", 0
 b_whole !scr "it didn't arrive whole, 3 times", 0
 b_again !scr "start the program again", 0
 b_copy  !scr "copy all the files again", 0
+b_stuck !scr "the ultimate stopped answering", 0
 b_reubad !scr "the reu isn't answering", 0
 b_found !scr "found ", 0
 b_games !scr " games", 0

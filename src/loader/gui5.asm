@@ -1,8 +1,10 @@
-; C64U 2600 - LOOK.OBJ: the screensaver (the GUI standard). by Chris Kewl
+; C64U 2600 - LOOK.OBJ: the screensaver, and the crash screen (gui6.asm). by Chris Kewl
 ; Runs at OVL while it's needed (saver in look.asm): what it changes there is
 ; gone after. The screen waits in the RAM under the KERNAL, $e000-$e7ff
 SVSCR   = $e000
-        ldx #0
+        jmp s5run                ; (saver in look.asm)
+        jmp crash                ; (brk_ there)
+s5run   ldx #0
 -       lda $0400,x
         sta SVSCR,x
         lda $0500,x
@@ -210,3 +212,4 @@ s5t5    !scr "by chris kewl", 0
 s5t6    !source "buildtext2.asm"
 S5WIDE  = 9 + * - s5t6 - 1       ; (the build line is the longest)
         !source "logo2.asm"
+        !source "gui6.asm"

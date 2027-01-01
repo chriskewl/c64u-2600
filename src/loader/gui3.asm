@@ -157,7 +157,9 @@ hpage   !byte 0
 pgn     !byte 0
 
 ; ------------------------------------------------------------------ Help
-help    lda #0
+help    lda #SC_HP
+        sta scrid
+        lda #0
         jsr helpat
         jmp mainpage
 helpat  sta hpage                ; (from page A + 1)
@@ -192,7 +194,9 @@ setsp_  sta sp
 
 ; howto: a game's Help: its Order page if it has one, the keys while you
 ; play, then the game's own pages (loadinstr)
-howto   lda cur
+howto   lda #SC_GH
+        sta scrid
+        lda cur
         cmp ilgame
         beq +
         jsr loadinstr
@@ -269,7 +273,9 @@ about   lda #0
         sta pgn
         lda #23
         sta gmrow
-abshow  jsr frame_
+abshow  lda #SC_AB
+        sta scrid
+        jsr frame_
         lda #<t_about
         ldy #>t_about
         ldx hpage
@@ -332,7 +338,9 @@ abkey   jsr pgkey
 +       jmp mainpage
 
 ; system: System Properties, behind About's button
-system  jsr frame_
+system  lda #SC_SP
+        sta scrid
+        jsr frame_
         lda #<t_system
         ldy #>t_system
         jsr setsp_

@@ -884,6 +884,8 @@ nview   !byte 0
 
 ; mainpage: the list
 mainpage
+        lda gfav                 ; (SC_GL, or 1)
+        sta scrid
         jsr frame_
         jsr mkview
         lda #22
@@ -1011,7 +1013,17 @@ mopen   jmp gamepage
         bne -
         jmp mloop
 +       jmp mgo
-mkeys   cmp #K_F2
+mkeys
+        !if PUBLIC = 0 {
+        cmp #K_AT                ; test builds: @ crashes, to see its screen
+        bne +
+        lda #SC_ZZ
+        sta scrid
+        brk
+        nop
++
+        }
+        cmp #K_F2
         bne +
         jsr reread
         jmp mainpage
@@ -1401,7 +1413,9 @@ d_unfav !byte 7, 10, WHITE, 2, 1, 14
         !text "     Keep    ", 0
 
 ; quit: the question over the list
-quit    jsr anydirty
+quit    lda #SC_QT
+        sta scrid
+        jsr anydirty
         bcs quits
         lda #<d_quit
         ldy #>d_quit

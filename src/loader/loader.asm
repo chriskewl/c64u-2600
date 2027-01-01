@@ -52,6 +52,23 @@ X_VOL   = 5                      ; Low, Medium, High
 X_FACTS = 6                      ; CPU and REU on the top line
 XN      = 7
 
+; which screen it is, for a crash report (gui6.asm has their codes)
+SC_GL   = 0                      ; the list (1: the favorites)
+SC_GP   = 2
+SC_GC   = 3
+SC_CF   = 4
+SC_GH   = 5
+SC_HP   = 6
+SC_AB   = 7
+SC_SP   = 8
+SC_QT   = 9
+SC_TC   = 10
+SC_SC   = 11
+SC_FP   = 12
+SC_SV   = 13
+SC_GM   = 14
+SC_ZZ   = 15                     ; a test (the @ key)
+
 MAXG    = 63                     ; (the configs' 64th: the loader's own, MI)
 MENUAT  = $2000                  ; the PRG goes up to here, MENU.OBJ from here
 BOOTAT  = $9200                  ; the start-up code runs here (startup.asm)
@@ -77,6 +94,8 @@ warm    jsr setup
         lda $dc01
         cmp #$ff
         bne -
+        lda #SC_SC
+        sta scrid
         jsr savshots             ; its F7 screenshots -> screenshots/
         jsr ovget                ; (they used Config's memory)
         jsr irqon
@@ -181,6 +200,7 @@ start2  jsr bootgames            ; startup.asm: the settings, then the games
         sta cur
         jsr bootend
         jsr irqon
+        inc started
         jmp mainpage
 
 ; ------------------------------------------------------------------ text
@@ -284,19 +304,10 @@ clrrow  lda rowlo,x
         bpl -
         rts
 
-; toscr: the 0-terminated ASCII text at sp to screen codes, in place
-toscr   ldy #0
--       lda (sp),y
-        beq +
-        jsr asc2scr
-        sta (sp),y
-        iny
-        bne -
-+       rts
-
 ; ------------------------------------------------------------------ UCI
 ; ucmd: send cmdlen bytes of cmdbuf, push, wait for the answer; A = state
-ucmd    lda UCTL
+ucmd    jsr utnew
+        lda UCTL
         and #$08
         beq +
         lda #$08                 ; clear an old error
@@ -306,7 +317,8 @@ ucmd    lda UCTL
         beq +
         lda #$04                 ; not idle: abort what was going on
         sta UCTL
--       lda UCTL
+-       jsr pollst
+        lda UCTL
         and #$30
         bne -
 +       ldx #0
@@ -331,7 +343,18 @@ unext   jsr pollst
 +       rts
 
 ; pollst: RUN/STOP or <- pressed while waiting: noted in stopk (the search)
-pollst  lda #$7f
+pollst  lda $d011                ; WORKAROUND W10 (1541ultimate #1278): 20 seconds at
+        eor utf                  ; most, counted in half frames
+        bpl +
+        eor utf
+        sta utf
+        inc utm
+        bne +
+        inc utm+1
+        lda utm+1
+        cmp #8
+        bcs ustuck
++       lda #$7f
         sta $dc00
         lda $dc01
         and #$82
@@ -340,6 +363,23 @@ pollst  lda #$7f
         sta stopk
         rts
 stopk   !byte 0
+utf     !byte 0
+utm     !byte 0, 0
+started !byte 0                  ; 1: the menu is up
+; ustuck: it won't answer any more: give that up
+ustuck  lda #$04
+        sta UCTL
+        jsr utnew
+        ldx started
+        bne +
+        jmp bootstuck            ; (startup.asm)
++       lda #<t_stuck
+        ldy #>t_stuck
+        jmp fatal
+utnew   lda #0
+        sta utm
+        sta utm+1
+        rts
 
 ; uread: the data of this answer to (dp), the status text to stat; cnt =
 ; bytes read (adds to cnt)
@@ -374,7 +414,9 @@ uack    lda UCTL
         pha
         lda #$02
         sta UCTL
--       lda UCTL                 ; WORKAROUND W10 (1541ultimate #1278): until it has
+        jsr utnew
+-       jsr pollst
+        lda UCTL                 ; WORKAROUND W10 (1541ultimate #1278): until it has
         and #$02                 ; taken that; else the next piece may never come
         bne -
         pla
@@ -1006,17 +1048,15 @@ rowlo   !for r, 0, 24 { !byte <($0400 + r * 40) }
 rowhi   !for r, 0, 24 { !byte >($0400 + r * 40) }
 
 t_head  !scr "c64u 2600 v0.2", 0
-t_newer !scr "requires a newer c64u 2600", 0
-t_kind  !scr "this kind of game isn't in v0.2", 0
-t_load  !scr "loading...", 0
 t_lderr !scr "could not load the game", 0
 t_anykey !scr "press a key", 0
+t_stuck !scr "the ultimate stopped answering", 0
+scrid   !byte 0
 s_ours  !text "/c64u-2600/games", 0
 s_games !text "games/", 0
 s_title !text "TITLE="
 
 cur     !byte 0
-top     !byte 0
 ig      !byte 0
 ngames  !byte 0
 ivol    !byte 0

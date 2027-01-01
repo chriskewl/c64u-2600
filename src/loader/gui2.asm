@@ -4,6 +4,8 @@
         !convtab "ck.ct" {
 ; ------------------------------------------------------------------ the game page
 gamepage
+        lda #SC_GP
+        sta scrid
         jsr frame_
         lda #23
         sta gmrow

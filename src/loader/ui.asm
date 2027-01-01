@@ -32,36 +32,11 @@ K_PLUS  = 14
 K_MINUS = 15
 K_LEFT  = 16
 K_RIGHT = 17
+K_AT    = 18                     ; (test builds)
 
 
 ; ------------------------------------------------------------------ screens
-; scrn: A/Y = a packed screen (codes, then colors) -> the screen; sprites off
-scrn    jsr scrbuf
-        jsr rfont
-        lda #0
-        sta $d015
-        sta $d020                ; black (every screen sets it again)
-        sta $d021
-        ldx #0
--       lda BUFB,x
-        sta $0400,x
-        lda BUFB + $100,x
-        sta $0500,x
-        lda BUFB + $200,x
-        sta $0600,x
-        lda BUFB + $2e8,x
-        sta $06e8,x
-        lda BUFB + 1000,x
-        sta $d800,x
-        lda BUFB + 1000 + $100,x
-        sta $d900,x
-        lda BUFB + 1000 + $200,x
-        sta $da00,x
-        lda BUFB + 1000 + $2e8,x
-        sta $dae8,x
-        inx
-        bne -
-        rts
+; scrbuf: A/Y packed -> BUFB
 scrbuf  sta zs                   ; A/Y packed -> BUFB
         sty zs+1
         lda #<BUFB
@@ -310,11 +285,11 @@ scankey jsr rsplit
         rts
 shift   !byte 0
 ;               RET    CRSR>    F7     F1     F3     F5     CRSRv   <-      *      +      -
-kcol    !byte $fe,   $fe,     $fe,   $fe,   $fe,   $fe,   $fe,    $7f,    $bf,   $df,   $df
-kbit    !byte $02,   $04,     $08,   $10,   $20,   $40,   $80,    $02,    $02,   $01,   $08
-kcod    !byte K_RET, K_RIGHT, K_F7,  K_F1,  K_F3,  K_F5,  K_DOWN, K_BACK, K_STAR, K_PLUS, K_MINUS
-kshf    !byte K_RET, K_LEFT,  K_F8,  K_F2,  K_F4,  K_F6,  K_UP,   K_BACK, K_STAR, K_PLUS, K_MINUS
-NKEYS   = 11
+kcol    !byte $fe,   $fe,     $fe,   $fe,   $fe,   $fe,   $fe,    $7f,    $bf,   $df,   $df,   $df
+kbit    !byte $02,   $04,     $08,   $10,   $20,   $40,   $80,    $02,    $02,   $01,   $08,   $40
+kcod    !byte K_RET, K_RIGHT, K_F7,  K_F1,  K_F3,  K_F5,  K_DOWN, K_BACK, K_STAR, K_PLUS, K_MINUS, K_AT
+kshf    !byte K_RET, K_LEFT,  K_F8,  K_F2,  K_F4,  K_F6,  K_UP,   K_BACK, K_STAR, K_PLUS, K_MINUS, K_AT
+NKEYS   = 11 + 1 - PUBLIC
 kcl     !byte 0
 ; columns 1-7, rows 0-7: the key's letter or digit (ASCII), 0: not used
 kltr    !byte $33, $57, $41, $34, $5a, $53, $45, 0
@@ -452,78 +427,7 @@ fbuf    !fill 40, 0
 flen    !byte 30                 ; longest value field gives
 t_dash  !scr "----", 0
 
-; fprint: field A/Y at row X, column fcol, color fclr
-fprint  stx frow
-        pha
-        lda #40                  ; (no further than the right edge)
-        sec
-        sbc fcol
-        sta flen
-        pla
-        jsr field
-        lda #30
-        sta flen
-        lda #<fbuf
-        sta sp
-        lda #>fbuf
-        sta sp+1
-        ldx frow
-        ldy fcol
-        lda fclr
-        jmp print
-frow    !byte 0
-fcol    !byte 0
-fclr    !byte 0
-
 ; ------------------------------------------------------------------ shared with the older screens
-; colrow: X = row in light grey (keeps X); colrow2: in color A
-colrow  lda #LGREY
-colrow2 pha
-        lda rowlo,x
-        sta dp
-        lda rowhi,x
-        clc
-        adc #$d4
-        sta dp+1
-        pla
-        ldy #39
--       sta (dp),y
-        dey
-        bpl -
-        rts
-
-; mul8 / div8: A * X -> A (8-bit), A = mres / A
-mul8    sta mres
-        lda #0
--       cpx #0
-        beq +
-        clc
-        adc mres
-        dex
-        jmp -
-+       sta mres
-        rts
-div8    sta dv
-        ldx #0
-        lda mres
--       cmp dv
-        bcc +
-        sbc dv
-        inx
-        jmp -
-+       txa
-        rts
-mres    !byte 0
-dv      !byte 0
-
-catfld  jsr field                ; field A/Y + "  " (nothing if it's
-        bcs +                    ; missing; carry set then)
-        jsr catfb
-        lda #<t_2sp
-        ldy #>t_2sp
-        jsr catstr
-        clc
-+       rts
 catfb   lda #<fbuf
         ldy #>fbuf
         jmp catstr
@@ -1361,6 +1265,8 @@ i_p12   !text " PORTS=1+2", 0
 ; author, its region, players and speed, which port is whose, LOADING
 ; (docs/mockups/loader-titlecard.png). tp = the game, hdr read.
 titlecard
+        lda #SC_TC
+        sta scrid
         lda #0
         sta $d015
         sta $d020
@@ -1694,7 +1600,6 @@ tby     !byte 0
 tlens   !fill 3, 0
 tlines  !fill 33, 32
 t_3sp   !scr "   ", 0
-t_1sp   !scr " ", 0
 t_p1    !scr "player 1", 0, "port 2", 0
 t_p2    !scr "player 2", 0, "port 1", 0
 t_p1s   !scr "player 1", 0, "port 1", 0
@@ -1716,6 +1621,5 @@ k_diff  !text "DIFFICULTY="
 t_s     !scr "s", 0
 t_2sp   !scr "  ", 0
 t_player !scr " player", 0
-t_by    !scr "by ", 0
 
         !source "screens.asm"

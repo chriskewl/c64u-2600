@@ -44,6 +44,10 @@ irqoff  sei
 irq     pha
         txa
         pha
+        tsx
+        lda $0103,x              ; a BRK? that's a crash
+        and #$10
+        bne brk_
         lda $dc0d
         inc idl
         bne +
@@ -56,6 +60,40 @@ irq     pha
         pla
         rti
 idl     !byte 0, 0
+; brk_: the registers as they were, then the crash screen (gui6.asm) from the
+; REU. No way back from it
+brk_    pla
+        sta crx
+        pla
+        sta cra
+        sty cry
+        pla
+        sta crp
+        pla                      ; (the BRK itself: 2 before)
+        sec
+        sbc #2
+        sta crpc
+        pla
+        sbc #0
+        sta crpc+1
+        tsx
+        stx crsp
+        ldx #$ff
+        txs
+        cld
+        lda #$35
+        sta $01
+        lda #$91
+        ldx #ENGBANK + 4
+        jsr svgo
+        cli
+        jmp OVL + 3
+crpc    !byte 0, 0
+cra     !byte 0
+crx     !byte 0
+cry     !byte 0
+crsp    !byte 0
+crp     !byte 0
 
 ; the standard's sounds, as in GUI Demo's snd.s: one voice, no noise, attack,
 ; decay and release always 0; it fades by lowering the sustain level
@@ -208,7 +246,11 @@ idle    ldx xv + X_DELAY
 ++
 ; saver: gui5.asm (LOOK.OBJ) runs where Config is: that goes to the REU as it
 ; is, and back after
-saver   ldx #15
+saver   lda scrid
+        pha
+        lda #SC_SV
+        sta scrid
+        ldx #15
 -       lda $f0,x
         sta svzp,x
         dex
@@ -228,6 +270,8 @@ saver   ldx #15
         sta $f0,x
         dex
         bpl -
+        pla
+        sta scrid
         lda #0
         sta idl
         sta idl+1

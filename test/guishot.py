@@ -6,13 +6,13 @@ import os, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..', 'tools')]
 K = {'down': [(0, 7)], 'up': [(0, 7), (1, 7)], 'ret': [(0, 1)], 'f1': [(0, 4)], 'f3': [(0, 5)], 'f5': [(0, 6)],
      'f7': [(0, 3)], 'f2': [(0, 4), (1, 7)], 'f4': [(0, 5), (1, 7)], 'f6': [(0, 6), (1, 7)], 'f8': [(0, 3), (1, 7)],
-     'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)], 'right': [(0, 2)], 'left': [(0, 2), (1, 7)], 'stop': [(7, 7)], 'z': [(1, 4)], 'm': [(4, 4)], 'i': [(4, 1)]}
+     'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)], 'right': [(0, 2)], 'left': [(0, 2), (1, 7)], 'stop': [(7, 7)], 'at': [(5, 6)], 'z': [(1, 4)], 'm': [(4, 4)], 'i': [(4, 1)]}
 if sys.argv[1] == '--render':
     from PIL import Image
     import gui20 as G
     for f in sys.argv[3:]:
         b = open(f, 'rb').read(); ram, io, own = b[:0x800], b[0x800:0x1800], b[0x1800:0x2000]
-        rom = open(sys.argv[2], 'rb').read(); font = own if io[0x18] & 0x0E == 8 else rom
+        rom = open(sys.argv[2], 'rb').read(); font = own if io[0x18] & 0x0E == 8 else rom[2048:] if io[0x18] & 0x0E == 6 else rom
         sp, se = b[-2], b[-1]                    # gui3.asm's rsplit: rows 3 to spend in a C64 font
         fonts = [(rom[2048:] if sp == 0x17 else rom) if sp and 51 + r * 8 < se and r > 2 else own if sp else font for r in range(25)]
         im = Image.new('RGB', (384, 272), G.PAL[io[0x20] & 15]); px = im.load()
@@ -44,6 +44,11 @@ def run(c):
             for b in (cpu.pc >> 8, cpu.pc & 255, cpu.p & ~0x10 | 0x20):
                 mem.ram[0x100 + cpu.sp] = b; cpu.sp = (cpu.sp - 1) & 255
             cpu.p |= 4; cpu.pc = lbl['irq']
+        if mem.ram[cpu.pc] == 0 and cpu.pc < 0xD000:           # BRK
+            for b in ((cpu.pc + 2) >> 8, (cpu.pc + 2) & 255, cpu.p | 0x30):
+                mem.ram[0x100 + cpu.sp] = b; cpu.sp = (cpu.sp - 1) & 255
+            cpu.p |= 4; cpu.pc = mem.ram[0xFFFE] | mem.ram[0xFFFF] << 8
+            continue
         cpu.step()
 def shot(n):
     f = f'{pre}-{n}.bin'; files.append(f)

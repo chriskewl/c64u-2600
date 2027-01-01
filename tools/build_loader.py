@@ -19,7 +19,7 @@ import engine  # noqa: E402
 ROOT = os.path.join(HERE, '..')
 B = os.path.join(ROOT, 'build', 'loader')
 os.makedirs(B, exist_ok=True)
-for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'gui.asm', 'gui2.asm', 'gui3.asm', 'gui4.asm', 'gui5.asm', 'look.asm', 'bodies.asm', 'ck.ct', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
+for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'gui.asm', 'gui2.asm', 'gui3.asm', 'gui4.asm', 'gui5.asm', 'gui6.asm', 'qrbase.asm', 'look.asm', 'bodies.asm', 'ck.ct', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
     shutil.copy(os.path.join(ROOT, 'src', 'loader', f), B)
 shutil.copy(os.path.join(ROOT, 'tools', 'fonts', 'ck.fnt'), B)
 public = os.environ.get('PUBLIC') == '1'
