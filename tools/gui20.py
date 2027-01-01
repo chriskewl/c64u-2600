@@ -268,6 +268,10 @@ def options(s, rows, sel, first=0, h=18, col=20, w=16):
         if kind == 'act':
             s.put(r, col, f' {name} ', CYAN if on else LT, rev=True)
             continue
+        if kind == 'act2':          # two buttons that belong together
+            s.put(r, 3, name.center(15), LT, rev=True)
+            s.put(r, 20, val.center(15), CYAN if on else LT, rev=True)
+            continue
         if changed:
             s.put(r, 1, '*', YELLOW)
         s.put(r, 3, name, WHITE if on else LT)
@@ -292,13 +296,15 @@ def options(s, rows, sel, first=0, h=18, col=20, w=16):
 
 
 CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0), None,
+          ('Default Settings', 'act', 0, 0), None,
           'Favorites', ('Ask to Remove', 'check', 1, 0), None,
           'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
           ('Right Difficulty', 'drop', 'B (Easy)', 0), None,
           'Look and Sound', ('Screensaver', 'drop', 'Logo', 0), ('Saver Delay', 'num', '2 Min', 0),
           ('Hint Position', 'drop', 'Centered', 0), ('Hint Style', 'drop', 'Plain', 0), ('Sounds', 'drop', 'Alerts', 0),
           ('Sound Volume', 'drop', 'Medium', 0), ('CPU and REU', 'check', 0, 0), None,
-          'Saving', ('Backup Saves', 'check', 1, 0), None, ('Default Settings', 'act', 0, 0), None,
+          'Saving', ('Save To', 'drop', 'Flash Only', 0), ('Ask If Newer', 'check', 1, 0), None,
+          ('Load Backup', 'act2', 'Save Backup', 0), None,
           'Joystick', ('Player 1', 'drop', 'Port 2', 0), ('Buttons', 'drop', '1 Button', 0), ('Hold Time', 'num', '2 Sec', 0), None,
           ('Test Joystick', 'act', 0, 0))
 
@@ -309,9 +315,9 @@ def config(part=0):
     top(s)
     bar(s, 1, ('Config', 'Title'))
     total = sum(2 if isinstance(r, str) else 1 for r in CONFIG)
-    sel, first, group, n, tip = ((3, 0, 'New Games Start With', 3, "A game's own Config comes first."),
-                                 (13, 15, 'Saving', 5, 'Keeps a copy with the program too.'),
-                                 (16, total - 18, 'Joystick', 6, 'RETURN or fire opens the list.'))[part]
+    sel, first, group, n, tip = ((4, 0, 'New Games Start With', 3, "A game's own Config comes first."),
+                                 (14, 17, 'Saving', 5, 'Where F1 puts your settings.'),
+                                 (18, total - 18, 'Joystick', 6, 'RETURN or fire opens the list.'))[part]
     options(s, CONFIG, sel, first)
     hint(s, tip)
     bar(s, 22, (group, 'Info'), (f'Group {n}/6', 'Info'))

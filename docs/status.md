@@ -168,7 +168,7 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    Game instructions: heading at column 1, text at column 3, 36 wide (rewrap the
    game.txt pages). Parts 1-3 (screens 1-9) approved;
    no holiday scene. Parts 4 and 5 (10-16) approved too; 17 About still open.
-   About as GUI Standard v1.21 (released 2026-12-31): words at column 17, System button (RETURN or
+   About as GUI Standard v1.22 (released 2027-01-01): words at column 17, System button (RETURN or
    fire) opens System Properties. Tagline: Atari 2600 Player. License: GPL-3.0-or-later (Chris, 2026-12-30), the
    games not included; put LICENSE in the release zip too. Top line: name and
    version only; Config > Look and Sound > CPU and REU (off) adds them.
@@ -185,11 +185,15 @@ Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
    names orange, values light red. No build date there.
    Test crashes (screen code ZZ) aren't mailed: see mailbox/shared/crash-tests.txt.
    We have no crash page or short link yet; needed before v0.2's crash screen.
-   Settings (standard v1.21): C64U2600.INI in /Flash/saves/, a backup in the
-   program's folder (Config > Saving > Backup Saves, on; turning it off asks).
-   Flash wins; when it's gone, restore the newest backup and say so. First line
-   FORMAT=n; never overwrite a newer one. Favorites stay with the games. The first
-   version reads v0.11's settings. Messages: Saved: Flash, Backup in Folder, ...
+   Settings (standard v1.22): F1 saves C64U2600.INI to /Flash/saves/ only. Config >
+   Saving: Save To (Flash Only / Flash+Disk), Ask If Newer, Load Backup + Save
+   Backup on one row; the backup goes in the program's folder. The first save asks
+   once (There is no backup yet.); at the start, over the list: A newer save has
+   been found. / Saved settings were found. SAVED=, KEPT=, ASKED=, FORMAT=n lines;
+   compare dates, never show them. Delete the backup's copy from /Temp/cache/ftp
+   before reading it. Favorites stay with the games. The first version reads
+   v0.11's settings. Crash screen: Restart starts over (restart.s); test builds
+   have the @ key. Mail about the standard goes to mailbox/gui-standard now.
    Load .OBJ files up to 3 times (a file can arrive short). Turbo comes 2.6 s
    late: check it in step 2, wait up to 3.5 s. Say computer, never machine.
    Code to copy (guidemo/src): save.c and saveio.s, about.c, boot.c.
