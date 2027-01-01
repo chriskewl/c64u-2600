@@ -233,7 +233,7 @@ there's one package.
 - **Decided (Chris, 2027-01-01): games belong in c64u-2600/games/, and if they aren't there
   the program says so.** Config gets Menu > Games Folder (the standard's folder picker, saved
   with the settings) for anyone who keeps them somewhere else. Build 7 does the first half
-  (passed on C64CU-Starlight); Config is stage 2. Drawn, waiting for his OK: 04 (a Folder
+  (passed on C64CU-Starlight); Config is stage 2. Drawn and approved (2027-01-01): 04 (a Folder
   button, so someone without games can get to the picker), 13 / 13d (the row), 13e (the picker).
   When built: read the setting before looking for games; folder gone = No Games Found naming it.
 - Idea (Chris, same day): games as add-ons (DLC), some of them paid: someone buys the C64U
