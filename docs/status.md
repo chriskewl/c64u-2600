@@ -240,3 +240,6 @@ there's one package.
   release of a game and puts its .c26 in the games folder. Nothing in the program has to change
   for that. Needs the game's author to agree first, each time.
 - The menu now runs with $d031 = $8f (no badlines) like the games: 633 ticks instead of 800, 63 MHz instead of about 50.
+- GUI Standard "After 1.22" (2027-01-01, still v1.22; taken up at our next release when Chris says so): F4
+  on an item's own screen is free for the program (never favorites); the crash screen needs our own
+  code in both the QR (gen.py) and the text (misc.c), not 63ba (SIDAmp) or 8a6d (GUI Demo).
