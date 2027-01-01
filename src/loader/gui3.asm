@@ -371,13 +371,26 @@ system  jsr frame_
         ldx #14
         jsr sysval
         jsr syssids              ; (from row 16; srow = the next one)
+        lda #<t_pdrive
+        ldy #>t_pdrive
+        jsr syslab
+        lda #<(hpath + 1)
+        ldx #>(hpath + 1)
+        jsr sysdrv
+        lda srow                 ; (with 4 rows of SIDs there's no room)
+        cmp #20
+        bcs +
         lda #<t_gdrive
         ldy #>t_gdrive
         jsr syslab
-        lda #<(gpath + 1)        ; (the games' drive)
-        sta zd
-        lda #>(gpath + 1)
-        sta zd+1
+        lda #<(gpath + 1)
+        ldx #>(gpath + 1)
+        jsr sysdrv
++       lda #<t_video
+        ldy #>t_video
+        jmp sysvid
+sysdrv  sta zd                   ; the drive of the path at A/X, on row srow
+        stx zd+1
         lda #<gb1
         sta zm
         lda #>gb1
@@ -388,9 +401,8 @@ system  jsr frame_
         ldx srow
         jsr sysval
         inc srow
-        lda #<t_video
-        ldy #>t_video
-        jsr syslab
+        rts
+sysvid  jsr syslab
         lda #<t_pal
         ldy #>t_pal
         ldx systv
@@ -505,45 +517,10 @@ sysid1  lda sidchip,x
         inc srow
         inc sidx
         jmp sysid0
-; sidhex: A/Y = SID X's address as text
-sidhex  lda sidhi,x
-        pha
-        lda sidlo,x
-        ldx #3
-        jsr hex2
-        pla
-        ldx #1
-        jsr hex2
-        lda #<hexbuf
-        ldy #>hexbuf
-        rts
-hex2    pha                      ; A in hex to hexbuf + X
-        lsr
-        lsr
-        lsr
-        lsr
-        jsr hex1
-        pla
-        and #15
-hex1    cmp #10
-        bcc +
-        adc #6                   ; (carry set: 7)
-+       adc #$30
-        sta hexbuf,x
-        inx
-        rts
-hexbuf  !text "$0000", 0
 srow    !byte 0
 sidx    !byte 0
 spair   !byte 0
 schip   !byte 0
-nsid    !byte 1                  ; (found by startup.asm)
-sidlo   !fill 8, 0
-sidhi   !byte $d4, 0, 0, 0, 0, 0, 0, 0
-sidchip !fill 8, 2               ; 0 a 6581, 1 an 8580, 2 neither
-sysname !fill 26, 0              ; (filled in by startup.asm)
-sysmhz  !byte 0
-systv   !byte 0
 sidl    !byte <t_6581, <t_8580, <t_sidunk, <t_sidmix
 sidh    !byte >t_6581, >t_8580, >t_sidunk, >t_sidmix
 
@@ -570,6 +547,7 @@ t_sidunk !text "  Unknown", 0
 t_sidmix !text "  Mixed", 0
 t_sid   !text "SID ", 0
 t_space !text " ", 0
+t_pdrive !text "Program Drive", 0
 t_gdrive !text "Games Drive", 0
 t_video !text "Video", 0
 t_pal   !text "PAL", 0

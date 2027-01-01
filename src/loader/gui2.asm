@@ -459,29 +459,19 @@ PATHL   = 96
 gfolder !fill PATHL, 0           ; the games folder, ASCII; "": c64u-2600/games
 sfolder !fill PATHL, 0           ; as it's saved
 ufolder !fill PATHL, 0           ; the one the list was read from
+hpath   !fill PATHL, 0           ; the program's own folder, a / at the end
+dpath   !fill PATHL + 8, 0       ; its games folder: hpath + games/
 nogseen !byte 0                  ; 1: No Games Found was put away
 inifile !byte 0                  ; 1: the settings file was there (or v0.11's read)
-; ovget: gui4.asm from the REU to OVL; ovput: there, from the program (start)
-ovget   lda #$91
-        bne +
-ovput   lda #$90
-+       pha
-        ldx #6
+; ovget: gui4.asm (CONFIG.OBJ) from the REU to OVL
+ovget   ldx #6
 -       lda ovregs,x
         sta $df02,x
         dex
         bpl -
-        pla
-        pha
-        cmp #$91
-        bne +
-        lda #<OVL
-        sta $df02
-        lda #>OVL
-        sta $df03
-+       lda #0
+        lda #0
         sta $df0a
-        pla
+        lda #$91
         sta $df01
         rts
-ovregs  !byte <ovsrc, >ovsrc, 0, 0, ENGBANK + 1, <(ovend - ovsrc), >(ovend - ovsrc)
+ovregs  !byte <OVL, >OVL, 0, 0, ENGBANK + 1, <(OVLEND - OVL), >(OVLEND - OVL)

@@ -1,11 +1,10 @@
 TEST    NTSC: startup, system page, game, back
-# The machine must be switched to NTSC first (System Mode, never saved), and back after. Needs v0.2-test/games with Strike Zone Xmas.
+# The machine must be switched to NTSC first (System Mode, never saved), and back after. Needs v0.2-test/games with Qb and Strike Zone Xmas.
+# HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 21" WITHIN 30
-EXPECT  ", NTSC" WITHIN 3
-EXPECT  "64 MHZ" WITHIN 6
-SHOT    startup
-EXPECT  "1 of 1" WITHIN 12
+EXPECT  "BUILD 26" WITHIN 30
+WAIT    10
+EXPECT  "of 2" WITHIN 12
 SHOT    list
 KEYS    F6
 EXPECT  "Page 1/2" WITHIN 3
@@ -16,7 +15,9 @@ SHOT    system
 KEYS    BACK
 EXPECT  "Page 1/2" WITHIN 3
 KEYS    BACK
-EXPECT  "1 of 1" WITHIN 3
+EXPECT  "of 2" WITHIN 3
+KEYS    "S"
+EXPECT  "2 of 2" WITHIN 3
 KEYS    RETURN
 EXPECT  "7 Shots" WITHIN 6
 KEYS    RETURN
@@ -30,7 +31,7 @@ SHOT    play
 WAIT    5
 SHOT    play2
 KEYS    BACK
-EXPECT  "1 of 1" WITHIN 10
+EXPECT  "of 2" WITHIN 10
 SHOT    back
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

@@ -63,7 +63,7 @@ built or referenced).
     ./build.sh QB.bin qb games/qb                     # single-bank engine
     python3 tools/engine.py save build/qb 0           # when the engine changed: the menu's engine images
     python3 tools/engine.py save build/sz 1           #   (then rebuild the games: their .C26 hold what differs)
-    python3 tools/build_loader.py                     # -> out/c64u-2600/c64u-2600.prg
+    python3 tools/build_loader.py                     # -> out/c64u-2600/: c64u-2600.prg, MENU.OBJ, CONFIG.OBJ, ENGINE.OBJ
     tools/release.sh 0.11 out/games/STRIKEZONEXMAS.C26
 
 Test builds for Chris go **unzipped into `/mnt/media/cbm/2600`** on the share
@@ -317,3 +317,27 @@ there's one package.
 - NTSC: build 19 passed ntsc.txt on C64CU-Starlight switched to NTSC (and back to PAL). Only the title screen of
   Strike Zone Xmas was seen, in still pictures: its speed and sound on NTSC are not judged yet. Ultimate 64 on NTSC: not run.
 - The highlighted ... is its own character, $ed ($eb is the plain one, and +$80 doesn't reverse it): print does it (build 21).
+
+### v0.2 stage 3, part 1 built (2027-01-01, build 26): the program in four files, both engines
+
+- c64u-2600.prg (11K: $0801-$1fff and the start-up code, which moves itself to $9400), MENU.OBJ ($2000-),
+  CONFIG.OBJ (gui4.asm at $b400), ENGINE.OBJ (engines v0 and v1, packed, to the REU). One assembly, cut up by
+  tools/build_loader.py. Code the start-up needs before MENU.OBJ is there has to sit below $2000 (MENUAT).
+  Qb and other single-bank games work again.
+- Each .OBJ: load address, data, two check bytes, version (VERTAG, 20 = v0.2: change it with the version), build.
+  Up to 3 tries; a test build shows a * for each extra one. Another build's file stops with its number.
+- Finding them (startup.asm findprog): DOS command $15 (newer firmware), the folder the DOS is in,
+  /DRIVE/c64u-2600, then all folders 4 deep, 400 at most. Copies from another build are skipped.
+  So hpath is the program's own folder, and games/ in it comes first now, then /DRIVE/c64u-2600/games.
+- REU transfers at the start are checked and repeated (reugo: the GUI Standard's W1, 1541ultimate #1329).
+- **Bytes can go missing in the middle of a file** read through the command interface, with no error: on the
+  U64-II (3.16) while the lab hub's EXPECT reads the memory: 24 of 64 files. With WAIT instead: 0 of 64, twice.
+  C64Us (1.2.1): 0 of 64. Test program: probe/ucirate.asm. So hub tests use WAIT while something loads, and the
+  menu checks: .OBJ files by length and sums, games by the length in their header (3 tries, then
+  "could not load the game", and a key goes back to the list).
+  Not checked: GAMES.IDX when it's read.
+- Passed, build 26: startup.txt (U64-II, C64U-Gold), config.txt (U64-II), help-about.txt and list-favorites.txt
+  (C64U-Gold). On C64U-Starlight: build 23 startup, help-about, list-favorites. Not run since: ntsc.txt.
+- The tests are in 2600/v0.2-test/tests/ too. v0.2-test/games has Qb (Chris's private copy: only there, never in a zip).
+- Simulator: SHORT=, SHORTAT=mid, SHORTF= (files that arrive damaged), REUDROP= (a lost REU transfer).
+- Next, stage 3 part 2: settings backups (the Saving group in Config).

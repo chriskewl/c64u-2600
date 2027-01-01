@@ -48,14 +48,22 @@ class UCIMem(c64sim.C64Mem):
         if 'reu' in self.missing:
             return
         r = self.reg
+        # REUDROP=n: the nth transfer is lost, like the Ultimate 64's REU dropping out at the start (1541ultimate #1329)
+        self.reuno = getattr(self, 'reuno', 0) + 1
+        drop = self.reuno == int(os.environ.get('REUDROP', '0'))
         c = r[2] | r[3] << 8
         e = r[4] | r[5] << 8 | r[6] << 16
         n = (r[7] | r[8] << 8) or 0x10000
         fixc = r[10] & 0x80
         for i in range(n):
             ca = c if fixc else (c + i) & 0xFFFF
+            if drop:
+                break
             if cmd & 3 == 1:
                 self[ca] = self.reu[(e + i) & self.reumask]
+            elif cmd & 3 == 3:                           # compare
+                if self.reu[(e + i) & self.reumask] != self[ca]:
+                    r[0] |= 0x20
             elif cmd & 3 == 0:
                 self.reu[(e + i) & self.reumask] = self[ca]
         if not fixc:
@@ -152,14 +160,25 @@ class UCIMem(c64sim.C64Mem):
                 return self.answer([], '00,OK')
             if p and os.path.isfile(p):
                 self.file = open(p, 'rb').read()
+                self.fname = p
                 self.fpos = 0
                 return self.answer([], '00,OK')
             return self.answer([], '62,FILE NOT FOUND')
+        if op == 0x06:                                   # FILE_SEEK
+            if self.file is None:
+                return self.answer([], '85,NO FILE OPEN')
+            self.fpos = int.from_bytes(arg[:4], 'little')
+            return self.answer([], '00,OK')
         if op == 0x04:                                   # READ_DATA
             if self.file is None:
                 return self.answer([], '85,NO FILE OPEN')
             n = arg[0] | arg[1] << 8
             d = self.file[self.fpos:self.fpos + n]
+            # SHORT=n: the first n long reads stop early, with no error
+            # (SHORTF=.C26: only such files; SHORTAT=mid: 7 bytes lost in the middle)
+            if n > 1000 and len(d) > 1000 and os.environ.get('SHORTF', '') in self.fname and int(os.environ.get('SHORT', '0')) > getattr(self, 'shorts', 0):
+                self.shorts = getattr(self, 'shorts', 0) + 1
+                d = d[:len(d) // 2] if os.environ.get('SHORTAT') != 'mid' else d[:700] + d[707:]
             self.fpos += len(d)
             return self.answer([d[i:i + 512] for i in range(0, len(d), 512)], '')
         if op == 0x16:                                   # CREATE_DIR

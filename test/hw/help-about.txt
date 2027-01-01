@@ -1,16 +1,16 @@
 TEST    Help, About, a game's Help
-# v0.2 stage 2b. BUILD: see build-number.txt. Needs v0.2-test/games with Strike Zone Xmas.
+# v0.2 stage 2b. BUILD: see build-number.txt. Needs v0.2-test/games with Qb and Strike Zone Xmas.
+# HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 21" WITHIN 30
-EXPECT  "SID 1 AT $D400" WITHIN 6
-SHOT    startup
-EXPECT  "1 of 1" WITHIN 12
+EXPECT  "BUILD 26" WITHIN 30
+WAIT    10
+EXPECT  "of 2" WITHIN 12
 KEYS    F7
 EXPECT  "Page 1/4" WITHIN 3
 KEYS    "+"
 EXPECT  "Page 2/4" WITHIN 3
 KEYS    STOP
-EXPECT  "1 of 1" WITHIN 3
+EXPECT  "of 2" WITHIN 3
 KEYS    F6
 EXPECT  "Page 1/2" WITHIN 3
 SHOT    about
@@ -20,9 +20,9 @@ SHOT    system
 KEYS    BACK
 EXPECT  "Page 1/2" WITHIN 3
 KEYS    F6
-EXPECT  "1 of 1" WITHIN 3
+EXPECT  "of 2" WITHIN 3
 KEYS    "S"
-EXPECT  "1 of 1" WITHIN 3
+EXPECT  "of 2" WITHIN 3
 KEYS    RETURN
 EXPECT  "7 Shots" WITHIN 6
 KEYS    F7
@@ -39,6 +39,6 @@ KEYS    RETURN
 WAIT    20
 SHOT    game
 KEYS    BACK
-EXPECT  "1 of 1" WITHIN 8
+EXPECT  "of 2" WITHIN 8
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

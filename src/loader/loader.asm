@@ -4,12 +4,14 @@
 ; Finds its games/ folder, reads each .c26 file's header for the title,
 ; shows a list; RETURN (or fire) loads the game into the REU, undoes the
 ; scrambling, rebuilds the game program in the REU from the engine image of
-; its kind (carried here) plus the game's own chunks, then copies it to
+; its kind (ENGINE.OBJ) plus the game's own chunks, then copies it to
 ; $0801-$cfff and starts it. Files go through the Ultimate command interface
 ; (docs: 1541u-documentation, "Ultimate DOS target").
 ;
 ; Memory while it runs ($01 = $35, no KERNAL, interrupts off):
-;   $0801-      this program and the packed engine images
+;   $0801-      this program: the PRG up to $2000, MENU.OBJ from there
+;   $b400-      CONFIG.OBJ (gui4.asm), from the REU; pictures go over it
+;   REU $d00000 ENGINE.OBJ, the packed engine images; CONFIG.OBJ, MENU.OBJ
 ;   WORK        buffers                       GAMES the game table
 ;   BUFA        packed chunk (up to 4.2K)     BUFB  unpacked chunk (4K)
 ;   REU $e00000 the game program being built  REU $f80000 the .c26 file
@@ -28,7 +30,7 @@ UDAT    = $df1e                  ; response data
 USTA    = $df1f                  ; status text
 
 IMGBANK = $e0                    ; REU bank of the program being built
-ENGBANK = $d0                    ; REU bank of the engine images
+ENGBANK = $d0                    ; REU banks: the engine images, CONFIG.OBJ (+ 1), MENU.OBJ (+ 2)
 FILBANK = $f8                    ; REU bank of the loaded .c26
 
 zs      = $f0                    ; lzdec source / dest / match
@@ -40,6 +42,8 @@ tp      = $fa                    ; table pointer
 cnt     = $fc                    ; 16-bit counter
 
 MAXG    = 63                     ; (the configs' 64th: the loader's own, MI)
+MENUAT  = $2000                  ; the PRG goes up to here, MENU.OBJ from here
+BOOTAT  = $9400                  ; the start-up code runs here (startup.asm)
 OVL     = $b400                  ; Config and the folder picker run here (gui4.asm)
 MI      = 63
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
@@ -71,26 +75,26 @@ warm    jsr setup
         jmp gamepage
 +       jmp mainpage
 
+; start: the PRG is this file up to MENUAT and the start-up code, which goes
+; up out of the way. It checks the computer, finds the program's folder and
+; loads the .OBJ files from there.
 start   sei                      ; (no KERNAL interrupt with the KERNAL out)
         lda #$35
         sta $01
-        jsr setup
-        jsr boot                 ; startup.asm: the logo and the checks (or no return)
-                                 ; the engine images -> REU ENGBANK (their
-                                 ; place here becomes the buffers)
-        ldx #6
--       lda engregs,x
-        sta $df02,x
+        ldy #0
+        ldx #>(BOOTLEN + 255)
+stcopy  lda MENUAT,y
+stto    sta BOOTAT,y
+        iny
+        bne stcopy
+        inc stcopy+2
+        inc stto+2
         dex
-        bpl -
-        lda #0
-        sta $df0a
-        lda #$90
-        sta $df01
-        jsr ovput
-        jsr ovget
+        bne stcopy
+        jsr setup
+        jsr boot                 ; the logo and the checks (or no return)
+        jsr loadall              ; the folder and the files (or no return)
         jmp start2
-engregs !byte <base0, >base0, 0, 0, ENGBANK, <(progend - base0), >(progend - base0)
 setup   pla                      ; (return address: the stack is reset)
         sta sp
         pla
@@ -221,6 +225,39 @@ print   sta pcol
 +       rts
 pcol    !byte 0
 prev    !byte 0                  ; $80 for reversed text
+
+; text: X = row, Y = column, A = color, then the string's address follows
+; the JSR (0-terminated screen codes)
+text    sta pcol
+        stx trow
+        sty tcol
+        pla
+        sta sp
+        pla
+        sta sp+1
+        inc sp
+        bne +
+        inc sp+1
++       ldy #0
+-       lda (sp),y
+        beq +
+        iny
+        bne -
++       tya                      ; return after the string
+        clc
+        adc sp
+        tax
+        lda sp+1
+        adc #0
+        pha
+        txa
+        pha
+        ldx trow
+        ldy tcol
+        lda pcol
+        jmp print
+trow    !byte 0
+tcol    !byte 0
 
 ; clrrow: X = row
 clrrow  lda rowlo,x
@@ -389,10 +426,10 @@ addch   ldx cmdlen
 
 ; ------------------------------------------------------------------ finding games/
 ; findgames: carry clear when the current directory is a c64u-2600/games/
-; folder with .c26 files in it: the one at the top of the first drive that has
-; it. Nowhere else, no search (Chris, 2027-01-01). Config gets a Games Folder
-; for those who keep them somewhere else. (The Ultimate can't say which folder
-; a program was started from: its DOS is where the last program left it.)
+; folder with .c26 files in it: the one next to the program (hpath), or the
+; one at the top of the first drive that has it. Nowhere else, no search
+; (Chris, 2027-01-01). Config has a Games Folder for those who keep them
+; somewhere else.
 NAMEL   = 32                     ; bytes a name (31 + 0)
 MAXN    = 32                     ; drives
 findgames
@@ -404,6 +441,14 @@ findgames
         ldy #>gfolder
         jsr addsay
         jmp cdtry
++       lda #$11                 ; next to the program
+        jsr cmd2
+        lda #<dpath
+        ldy #>dpath
+        jsr addsay
+        jsr cdtry
+        bcs +
+        rts
 +       lda #$11                 ; the drives
         jsr cmd2
         lda #'/'
@@ -440,15 +485,7 @@ findgames
         bcc +++
         inc ivol
         jmp -
-++      !if PUBLIC = 0 {         ; test builds: the test folder on the server
-        lda #$11
-        jsr cmd2
-        lda #<s_test
-        ldy #>s_test
-        jsr addsay
-        jsr cdtry
-        bcc +++
-        }
+++
         sec
 +++     rts
 ndrv    !byte 0
@@ -735,7 +772,24 @@ nametitle
         rts
 
 ; readhdr: the first 512 bytes of the game at tp to hdr; carry set on error
-readhdr lda #$02                 ; OPEN_FILE, read
+; (not all of it arrived: again, 3 times at most)
+readhdr lda #3
+        sta rtries
+-       jsr readhd1
+        bcs +
+        lda cnt+1
+        cmp #>512
+        bne +
+        lda cnt
+        beq ++
++       dec rtries
+        bne -
+        sec
+        rts
+++      clc
+        rts
+rtries  !byte 0
+readhd1 lda #$02                 ; OPEN_FILE, read
         jsr cmd2
         lda #$01
         jsr addch
@@ -761,7 +815,15 @@ readhdr lda #$02                 ; OPEN_FILE, read
         sta cnt
         sta cnt+1
         jsr udo
+        lda cnt                  ; (fclose's answer counts too)
+        pha
+        lda cnt+1
+        pha
         jsr fclose
+        pla
+        sta cnt+1
+        pla
+        sta cnt
         lda hdr
         cmp #'C'
         bne rherr
@@ -812,9 +874,7 @@ parsehdr
         bne +
         lda hdr+6                ; a kind of game this loader has an engine for?
         and #3
-        !if ENGINE0 {
         beq +                    ; 0: single bank
-        }
         cmp #3
         beq +                    ; 3: bank-switched with collisions
         lda #2
@@ -925,9 +985,69 @@ asc2scr cmp #'@'
         rts
 +       rts
 
+; ------------------------------------------------------------------ data the start-up code needs too
+rowlo   !for r, 0, 24 { !byte <($0400 + r * 40) }
+rowhi   !for r, 0, 24 { !byte >($0400 + r * 40) }
+
+t_head  !scr "c64u 2600 v0.2", 0
+t_newer !scr "requires a newer c64u 2600", 0
+t_kind  !scr "this kind of game isn't in v0.2", 0
+t_load  !scr "loading...", 0
+t_lderr !scr "could not load the game", 0
+t_anykey !scr "press a key", 0
+s_ours  !text "/c64u-2600/games", 0
+s_games !text "games/", 0
+s_title !text "TITLE="
+
+cur     !byte 0
+top     !byte 0
+ig      !byte 0
+ngames  !byte 0
+ivol    !byte 0
+nlist   !byte 0
+cmdlen  !byte 0
+
+
+; what it found out about the computer
+nsid    !byte 1                  ; (found by startup.asm)
+sidlo   !fill 8, 0
+sidhi   !byte $d4, 0, 0, 0, 0, 0, 0, 0
+sidchip !fill 8, 2               ; 0 a 6581, 1 an 8580, 2 neither
+sysname !fill 26, 0              ; (filled in by startup.asm)
+sysmhz  !byte 0
+systv   !byte 0
+; sidhex: A/Y = SID X's address as text
+sidhex  lda sidhi,x
+        pha
+        lda sidlo,x
+        ldx #3
+        jsr hex2
+        pla
+        ldx #1
+        jsr hex2
+        lda #<hexbuf
+        ldy #>hexbuf
+        rts
+hex2    pha                      ; A in hex to hexbuf + X
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr hex1
+        pla
+        and #15
+hex1    cmp #10
+        bcc +
+        adc #6                   ; (carry set: 7)
++       adc #$30
+        sta hexbuf,x
+        inx
+        rts
+hexbuf  !text "$0000", 0
+
         !source "gui.asm"
-        !if * > $2000 { !error "gui.asm goes past $2000: ", * }
-        * = $2000
+        !if * > MENUAT { !error "gui.asm goes past MENUAT: ", * }
+        * = MENUAT               ; ---------------- MENU.OBJ
 ckfont  !binary "ck.fnt", 2048, 2        ; the own font: the VIC reads it here
         !source "gui2.asm"
         !source "gui3.asm"
@@ -968,9 +1088,9 @@ bldgame jsr loadfile             ; the whole file to REU $f80000
         lda hdr+6
         and #3
         beq +
-        lda #<(base1 - base0)
+        lda #<BASE1
         sta rp
-        lda #>(base1 - base0)
+        lda #>BASE1
         sta rp+1
 +       jsr basechunks
         lda #FILBANK
@@ -981,11 +1101,23 @@ lderr   lda #<t_lderr
         ldy #>t_lderr
 fatal   sta sp
         sty sp+1
+        jsr cls                  ; (the title card is there)
         ldx #12
         ldy #1
         lda #7
         jsr print
--       jmp -
+        lda #<t_anykey           ; a key: back to the list
+        sta sp
+        lda #>t_anykey
+        sta sp+1
+        ldx #14
+        ldy #1
+        lda #15
+        jsr print
+        jsr getkey
+        jsr setup                ; (the stack too)
+        jsr ovget
+        jmp mainpage
 
 ; secent: A = section id -> goff (3 bytes), glen (3) from hdr's table
 secent  sta sid
@@ -1019,8 +1151,66 @@ goff    !byte 0, 0, 0
 glen    !byte 0, 0, 0
 
 ; loadfile: the game at tp, all of it, to REU $f80000 (512-byte packets
-; through BUFA); carry set on error
+; through BUFA); carry set on error. Its length has to be what the header's
+; table says: bytes can go missing with no error (see psum in startup.asm).
+; If not: again, 3 times at most
 loadfile
+        lda #3
+        sta rtries
+-       jsr loadfil1
+        bcs +
+        jsr filelen
+        lda rofs
+        cmp flend
+        bne +
+        lda rofs+1
+        cmp flend+1
+        beq ++
++       dec rtries
+        bne -
+        sec
+        rts
+++      clc
+        rts
+; filelen: flend = where the last section ends (hdr's table)
+filelen lda #0
+        sta flend
+        sta flend+1
+        lda #<(hdr + 10)
+        sta zm
+        lda #>(hdr + 10)
+        sta zm+1
+        ldx hdr+9
+-       ldy #2
+        lda (zm),y
+        ldy #5
+        clc
+        adc (zm),y
+        sta flt
+        ldy #3
+        lda (zm),y
+        ldy #6
+        adc (zm),y
+        ldy flt
+        cmp flend+1
+        bcc +
+        bne ++
+        cpy flend
+        bcc +
+++      sta flend+1
+        sty flend
++       lda zm
+        clc
+        adc #8
+        sta zm
+        bcc +
+        inc zm+1
++       dex
+        bne -
+        rts
+flend   !byte 0, 0
+flt     !byte 0
+loadfil1
         lda #$02                 ; OPEN_FILE
         jsr cmd2
         lda #$01
@@ -1406,43 +1596,22 @@ stubend
         !source "lzdec.asm"
 
 ; ------------------------------------------------------------------ data
-rowlo   !for r, 0, 24 { !byte <($0400 + r * 40) }
-rowhi   !for r, 0, 24 { !byte >($0400 + r * 40) }
-
-t_head  !scr "c64u 2600 v0.2", 0
-t_newer !scr "requires a newer c64u 2600", 0
-t_kind  !scr "this kind of game isn't in v0.2", 0
-t_load  !scr "loading...", 0
-t_lderr !scr "could not load the game", 0
-s_ours  !text "/c64u-2600/games", 0
-        !if PUBLIC = 0 {
-s_test  !text "/ftp/CBM Folder/2600/v0.2-test/games", 0
-        }
-s_title !text "TITLE="
-
-cur     !byte 0
-top     !byte 0
-ig      !byte 0
-ngames  !byte 0
-ivol    !byte 0
-nlist   !byte 0
-cmdlen  !byte 0
-
         !align 255, 0
-base0   !binary "base0.bin"      ; engine images (tools/build_loader.py): to
-base1   !binary "base1.bin"      ; the REU at the start, then this is WORK
-progend
+MENUEND
+MENULEN = MENUEND - MENUAT
+bootsrc !pseudopc BOOTAT {       ; ---------------- the rest of the PRG
         !source "startup.asm"    ; start-up only: buffers later
         !source "logo.asm"
         !if * > OVL { !error "start-up code past OVL" }
-ovsrc   !pseudopc OVL {
+BOOTEND
+        }
+BOOTLEN = BOOTEND - BOOTAT
+ovsrc   !pseudopc OVL {          ; ---------------- CONFIG.OBJ
         !source "gui4.asm"
 OVLEND
         }
-ovend
         !if OVLEND > $d000 { !error "gui4.asm too big: ", OVLEND }
-        !if * > $d000 { !error "loader too big" }
-WORK    = base0                  ; buffers: see below
+WORK    = MENUEND                ; buffers: see below
 GAMES   = WORK + $1000           ; game table: 64 x 64 bytes
 BUFA    = $e000                  ; (RAM under the KERNAL) packed chunk (the converter keeps each under 4K)
 BUFB    = GAMES + $1000           ; unpacked chunk, 4K

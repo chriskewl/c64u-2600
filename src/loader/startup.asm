@@ -10,8 +10,7 @@ S_WARN  = 14
 ; boot: the logo, the name and the checks: turbo, REU (16 MB: the games sit
 ; in its top banks) and command interface are all required. All there:
 ; returns. If not: says what's missing and how to turn it on, then a key
-; resets. (Before the engine images go to the REU: nothing lost. That's why
-; it has its own UCI code: cmdbuf and the answers go over the images.)
+; resets.
 boot    jsr cls
         jsr drawlogo
         ldx #0
@@ -114,7 +113,7 @@ boot    jsr cls
         lda #<b_cfg2
         ldy #>b_cfg2
         jsr more
-        inc brow
+halt_   inc brow
         lda #<b_cant
         ldy #>b_cant
         jsr bleft
@@ -131,6 +130,688 @@ boot    jsr cls
         sta $01
         jmp ($fffc)
 
+; ------------------------------------------------------------------ the program's files
+; loadall: finds the program's folder (WORKAROUND W3, 1541ultimate #1185:
+; official firmware can't say which one it was started from) and loads the
+; .OBJ files there into the REU; MENU.OBJ and CONFIG.OBJ to their places.
+; Every one ends with its version and build: no mix of old and new
+loadall lda #<b_look
+        ldy #>b_look
+        jsr busy
+        lda #0
+        sta stopk
+        jsr findprog
+        bcc +
+        lda #<b_nofile
+        ldy #>b_nofile
+        jsr badline
+        lda #<b_keep1
+        ldy #>b_keep1
+        jsr more
+        lda #<b_keep2
+        ldy #>b_keep2
+        jsr more
+        jmp halt_
++       lda #<b_folder
+        ldy #>b_folder
+        jsr pathline
+        ldx #0
+-       jsr part
+        inx
+        cpx #PARTS
+        bne -
+        ldx #0                   ; the menu, and Config
+        jsr placed
+        ldx #1
+        jsr placed
+        lda #$12                 ; where we are: hpath (GET_PATH, a / at the end)
+        jsr cmd2
+        jsr junkdp
+        sta cnt
+        sta cnt+1
+        jsr udo
+        ldx cnt
+        cpx #PATHL - 1
+        bcc +
+        ldx #0                   ; (too long to keep: games/ on a drive's top then)
++       lda #0
+        sta junk,x
+        tay
+        tax
+-       lda junk,x
+        sta hpath,x
+        sta dpath,x
+        beq +
+        inx
+        bne -
++       cpx #0
+        beq +
+        lda hpath-1,x
+        cmp #'/'
+        beq ++
+        lda #'/'
+        sta hpath,x
+        sta dpath,x
+        inx
+++      ldy #0
+-       lda s_games,y
+        sta dpath,x
+        beq +
+        inx
+        iny
+        bne -
++       rts
+junkdp  lda #<junk
+        sta dp
+        lda #>junk
+        sta dp+1
+        lda #0
+        rts
+
+; placed: part X from the REU to where it runs
+placed  jsr partreg
+        lda #0
+        sta rreg+2
+        sta rreg+3
+        lda p_lenl,x
+        sta rreg+5
+        lda p_lenh,x
+        sta rreg+6
+        lda #$91
+        jsr reugo
+        bcs +
+        rts
++       jmp reubad
+partreg lda p_tol,x              ; (X kept)
+        sta rreg
+        lda p_toh,x
+        sta rreg+1
+        lda p_bank,x
+        sta rreg+4
+        rts
+
+; part: file X to its REU bank, checked; up to 3 tries (one can arrive
+; short); no return if it isn't right. X kept
+part    stx pno
+        lda #0
+        sta ptries
+        ldy #0                   ; LOADING MENU.OBJ
+        ldx #0
+-       lda b_loading,y
+        beq +
+        sta bbuf,x
+        inx
+        iny
+        bne -
++       jsr pname
+        jsr bufsp
+        lda sp
+        ldy sp+1
+        jsr busy
+ptry    jsr popen
+        bcc +
+        lda #<b_notf
+        ldy #>b_notf
+        jmp pfail
++       jsr junkdp               ; its load address: not needed
+        sta cnt
+        sta cnt+1
+        lda #2
+        ldx #0
+        jsr pread
+        jsr udo
+        lda #0
+        sta pofs
+        sta pofs+1
+        sta psum1
+        sta psum2
+        lda #$ff
+        tax
+        jsr pread                ; the rest of it
+        jsr ucmd
+pnext   lda #<BUFA
+        sta dp
+        sta rreg
+        lda #>BUFA
+        sta dp+1
+        sta rreg+1
+        lda #0
+        sta cnt
+        sta cnt+1
+        jsr uread
+        jsr psum
+        lda cnt                  ; this packet to the REU
+        sta rreg+5
+        ora cnt+1
+        beq +
+        lda cnt+1
+        sta rreg+6
+        lda pofs
+        sta rreg+2
+        lda pofs+1
+        sta rreg+3
+        ldx pno
+        lda p_bank,x
+        sta rreg+4
+        lda #$90
+        jsr reugo
+        bcc ++
+        jmp reubad
+++      lda pofs
+        clc
+        adc cnt
+        sta pofs
+        lda pofs+1
+        adc cnt+1
+        sta pofs+1
++       jsr uack
+        cmp #$30
+        bne +
+        jsr unext
+        jmp pnext
++       jsr fclose
+        lda #0                   ; its last two bytes
+        sta tailb
+        sta tailb+1
+        lda pofs
+        sec
+        sbc #2
+        sta rreg+2
+        lda pofs+1
+        sbc #0
+        sta rreg+3
+        bcc +                    ; (empty)
+        lda #<tailb
+        sta rreg
+        lda #>tailb
+        sta rreg+1
+        lda #2
+        sta rreg+5
+        lda #0
+        sta rreg+6
+        lda #$91
+        jsr reugo
+        bcs reubad
+        ldx pno                  ; all of it, ours?
+        lda rreg+2               ; (where the version is: 2 past the data)
+        sec
+        sbc #2
+        tay
+        lda rreg+3
+        sbc #0
+        cmp p_lenh,x
+        bne +
+        tya
+        cmp p_lenl,x
+        bne +
+        lda psum1                ; (0 and 0: nothing changed on the way)
+        ora psum2
+        bne +
+        jsr tailok
+        beq pgood
++       jsr tailok
+        beq +                    ; ours, but not whole: again
+        lda tailb
+        cmp #VERTAG
+        beq pwrong               ; another build
++       inc ptries
+        lda ptries
+        cmp #3
+        beq pwrong
+        jmp ptry
+pgood   ldy #0                   ; LOADED MENU.OBJ, a * for each extra try (test builds)
+        ldx #0
+-       lda b_loaded,y
+        beq +
+        sta bbuf,x
+        inx
+        iny
+        bne -
++       jsr pname
+        !if PUBLIC = 0 {
+        ldy ptries
+        beq +
+        lda #'*'
+-       sta bbuf,x
+        inx
+        dey
+        bne -
+        tya
+        sta bbuf,x
++
+        }
+        jsr bufsp
+        ldx #S_OK
+        jsr step
+        ldx pno
+        rts
+reubad  lda #<b_reubad
+        ldy #>b_reubad
+        jsr badline
+        jmp halt_
+pwrong  jsr pfname
+        jsr tailok
+        bne +
+        lda #<b_whole
+        ldy #>b_whole
+        jsr more
+        lda #<b_again
+        ldy #>b_again
+        jsr more
+        jmp halt_
++       !if PUBLIC = 0 {
+        lda tailb
+        cmp #VERTAG
+        bne +
+        ldx #0                   ; IT'S FROM BUILD 20, NOT 21
+-       lda b_from,x
+        beq ++
+        sta bbuf,x
+        inx
+        bne -
+++      lda tailb+1
+        jsr bnum
+        ldy #0
+-       lda b_not,y
+        beq ++
+        sta bbuf,x
+        inx
+        iny
+        bne -
+++      lda #BUILDNO
+        jsr bnum
+        lda #0
+        sta bbuf,x
+        jsr bufsp
+        lda sp
+        ldy sp+1
+        jsr more
+        jmp pcopy
++
+        }
+        lda #<b_match
+        ldy #>b_match
+        jsr more
+pcopy   lda #<b_copy
+        ldy #>b_copy
+        jsr more
+        jmp halt_
+pfail   pha                      ; the file, and A/Y: why
+        tya
+        pha
+        jsr pfname
+        pla
+        tay
+        pla
+        jsr more
+        jmp pcopy
+pfname  ldx #0
+        jsr pname
+        jsr bufsp
+        ldx #S_FAIL
+        jmp step
+tailok  lda tailb
+        cmp #VERTAG
+        bne +
+        lda tailb+1
+        cmp #<BUILDNO
++       rts
+; pname: file pno's name to bbuf + X
+pname   ldy pno
+        lda p_namel,y
+        sta sp
+        lda p_nameh,y
+        sta sp+1
+        ldy #0
+-       lda (sp),y
+        sta bbuf,x
+        beq +
+        jsr asc2scr
+        sta bbuf,x
+        inx
+        iny
+        bne -
++       rts
+; psum: this packet (cnt bytes in BUFA) into the sums: every byte, and every
+; sum so far. build_loader.py puts two bytes in each file that bring both to 0.
+; (Bytes can go missing in the middle of a file, with no error: measured on an
+; Ultimate 64-II when something reads its memory over the network meanwhile)
+psum    lda #<BUFA
+        sta zd
+        lda #>BUFA
+        sta zd+1
+        ldx cnt+1                ; whole pages, then the rest
+        ldy #0
+-       cpx #0
+        bne +
+        cpy cnt
+        beq ++
++       lda (zd),y
+        clc
+        adc psum1
+        sta psum1
+        clc
+        adc psum2
+        sta psum2
+        iny
+        bne -
+        inc zd+1
+        dex
+        jmp -
+++      rts
+psum1   !byte 0
+psum2   !byte 0
+
+; popen: OPEN_FILE file pno, to read; carry set if it isn't there
+popen   lda #$02
+        jsr cmd2
+        lda #$01
+        jsr addch
+        ldx pno
+        lda p_namel,x
+        ldy p_nameh,x
+        jsr addsay
+        jmp cdsend
+pread   pha                      ; READ_DATA, A/X bytes at most
+        lda #$04
+        jsr cmd2
+        pla
+        jsr addch                ; (X: addch's own)
+        lda cmdbuf+2
+        cmp #$ff
+        beq +
+        lda #0
++       jmp addch
+
+; fhere: carry clear if this folder has our MENU.OBJ: this version, this
+; build. Another one's: the folder is kept in oldp, if there's nothing better
+fhere   lda #0
+        sta pno
+        sta tailb
+        sta tailb+1
+        jsr popen
+        bcs fhno
+        lda #$06                 ; FILE_SEEK: to its last two bytes
+        jsr cmd2
+        lda #<(MENULEN + 4)
+        jsr addch
+        lda #>(MENULEN + 4)
+        jsr addch
+        lda #0
+        jsr addch
+        lda #0
+        jsr addch
+        jsr cdsend
+        lda #2
+        ldx #0
+        jsr pread
+        lda #0
+        sta cnt
+        sta cnt+1
+        lda #<junk
+        sta dp
+        lda #>junk
+        sta dp+1
+        jsr udo
+        lda cnt
+        cmp #2
+        bne +
+        lda junk
+        sta tailb
+        lda junk+1
+        sta tailb+1
++       jsr fclose
+        jsr tailok
+        bne +
+        clc
+        rts
++       lda oldp
+        bne fhno
+        lda #$12
+        jsr cmd2
+        jsr junkdp
+        sta cnt
+        sta cnt+1
+        jsr udo
+        ldx cnt
+        cpx #PATHL
+        bcs fhno
+        lda #0
+        sta junk,x
+-       lda junk,x
+        sta oldp,x
+        dex
+        cpx #$ff
+        bne -
+fhno    sec
+        rts
+
+; findprog: into the program's folder; carry set if it's nowhere. What newer
+; firmware says; where the DOS is; c64u-2600/ at the top of each drive; then
+; all of them, 4 levels deep, 400 folders at most (RUN/STOP stops it)
+findprog
+        lda #0
+        sta oldp
+        lda #$15                 ; COPY_UI_PATH
+        jsr cmd2
+        jsr junkdp
+        sta cnt
+        sta cnt+1
+        jsr udo
+        jsr uok
+        bcs +
+        ldx cnt
+        beq +
+        cpx #PATHL
+        bcs +
+        lda #0
+        sta junk,x
+        lda #<junk
+        ldy #>junk
+        jsr fpcd
+        bcc fpyes
++       jsr fhere
+        bcc fpyes
+        lda #<s_root
+        ldy #>s_root
+        jsr cdsay
+        bcs fpwalk
+        lda #<lists
+        sta tp
+        lda #>lists
+        sta tp+1
+        jsr dirlist1
+        stx ndrv
+        lda #0
+        sta ivol
+-       lda ivol
+        cmp ndrv
+        bcs +
+        lda #$11                 ; /drive/c64u-2600
+        jsr cmd2
+        lda #'/'
+        jsr addch
+        lda ivol
+        jsr name32
+        clc
+        adc #<lists
+        sta tp
+        tya
+        adc #>lists
+        sta tp+1
+        jsr addnam
+        lda #<s_cdir
+        ldy #>s_cdir
+        jsr addsay
+        jsr cdsend
+        bcs ++
+        jsr fhere
+        bcc fpyes
+++      inc ivol
+        jmp -
++       !if PUBLIC = 0 {         ; (test builds: a quick look first)
+        lda #<s_test
+        ldy #>s_test
+        jsr fpcd
+        bcc fpyes
+        }
+fpwalk  jsr walk
+        bcc fpyes
+        lda oldp                 ; only another build's: loading it says so
+        beq +
+        lda #<oldp
+        ldy #>oldp
+        jmp cdsay
++       sec
+        rts
+fpyes   clc
+        rts
+fpcd    jsr cdsay
+        bcs +
+        jmp fhere
++       rts
+cdsay   sta wsay                 ; CHANGE_DIR to the path at A/Y
+        sty wsay+1
+        lda #$11
+        jsr cmd2
+        lda wsay
+        ldy wsay+1
+        jsr addsay
+        jmp cdsend
+wsay    !byte 0, 0
+
+; walk: every folder from the top, each level's names at WNAMES + 1K x level
+WNAMES  = $4000                  ; (MENU.OBJ isn't there yet)
+WDEEP   = 4
+walk    ldx #0
+        stx wdep
+        stx wvis
+        stx wvis+1
+        stx wpath+1
+        lda #'/'
+        sta wpath
+        inx
+        stx wlen
+wvisit  inc wvis
+        bne +
+        inc wvis+1
++       lda wvis
+        cmp #<400
+        lda wvis+1
+        sbc #>400
+        bcs wno
+        lda stopk
+        bne wno
+        ldx wdep
+        lda #0
+        sta wi,x
+        sta wn,x
+        lda wlen
+        sta wl,x
+        lda #<wpath
+        ldy #>wpath
+        jsr fpcd
+        bcs +
+        rts
++       ldx wdep
+        cpx #WDEEP
+        bcs wnext
+        lda #<wpath              ; (fhere, or a folder that isn't there)
+        ldy #>wpath
+        jsr cdsay
+        bcs wnext
+        lda #<WNAMES
+        sta tp
+        lda wdep
+        asl
+        asl
+        adc #>WNAMES
+        sta tp+1
+        jsr dirlist1
+        txa
+        ldx wdep
+        sta wn,x
+wnext   ldx wdep
+        lda wi,x
+        cmp wn,x
+        bcc wgo
+        cpx #0                   ; the FTP server isn't among the drives: last
+        bne +
+        lda wftp
+        bne wno
+        inc wftp
+        lda #<s_ftpd
+        sta zd
+        lda #>s_ftpd
+        sta zd+1
+        bne wadd
++       dec wdep
+        jmp wnext
+wno     sec
+        rts
+wgo     inc wi,x
+        jsr name32
+        sta zd
+        txa
+        asl
+        asl
+        sty wt
+        adc wt
+        adc #>WNAMES
+        sta zd+1
+wadd    ldx wdep                 ; its name after this level's path
+        lda wl,x
+        tax
+        ldy #0
+-       lda (zd),y
+        beq +
+        sta wpath,x
+        inx
+        iny
+        cpx #PATHL - 2
+        bcc -
+        bcs wnext                ; (too long)
++       lda #'/'
+        sta wpath,x
+        inx
+        lda #0
+        sta wpath,x
+        stx wlen
+        inc wdep
+        jmp wvisit
+wdep    !byte 0
+wvis    !byte 0, 0
+wlen    !byte 0
+wftp    !byte 0
+wt      !byte 0
+wn      !fill WDEEP + 1, 0
+wi      !fill WDEEP + 1, 0
+wl      !fill WDEEP + 1, 0
+wpath   !fill PATHL + 1, 0
+oldp    !fill PATHL + 1, 0
+s_root  !text "/", 0
+s_cdir  !text "/c64u-2600", 0
+s_ftpd  !text "ftp", 0
+        !if PUBLIC = 0 {
+s_test  !text "/ftp/CBM Folder/2600/v0.2-test", 0
+        }
+
+PARTS   = 3
+pno     !byte 0
+ptries  !byte 0
+pofs    !byte 0, 0
+tailb   !byte 0, 0
+p_namel !byte <s_pmenu, <s_pconf, <s_peng
+p_nameh !byte >s_pmenu, >s_pconf, >s_peng
+p_bank  !byte ENGBANK + 2, ENGBANK + 1, ENGBANK
+p_lenl  !byte <MENULEN, <(OVLEND - OVL), <ENGLEN      ; (the data; 2 check bytes, version, build after it)
+p_lenh  !byte >MENULEN, >(OVLEND - OVL), >ENGLEN
+p_tol   !byte <MENUAT, <OVL
+p_toh   !byte >MENUAT, >OVL
+s_pmenu !text "MENU.OBJ", 0
+s_pconf !text "CONFIG.OBJ", 0
+s_peng  !text "ENGINE.OBJ", 0
+
 ; bootgames: find the games; none: say so, and a key looks again
 bootgames
         lda brow
@@ -140,7 +821,15 @@ bootgames
         jsr findgames
         bcc +
         jmp nogames
-+        lda #$12                 ; GET_PATH: the folder they're in
++       lda #<b_gamesin
+        ldy #>b_gamesin
+        jsr pathline
+        jmp found
+; pathline: A/Y and the folder we're in, as a step
+pathline
+        sta plpre+1
+        sty plpre+2
+        lda #$12                 ; GET_PATH
         jsr cmd2
         lda #<junk
         sta dp
@@ -180,11 +869,11 @@ bootgames
         bcc ++
         inc sp+1
 ++      ldx #0
--       lda b_folder,x
+plpre   lda b_folder,x
         beq +
         sta bbuf,x
         inx
-        bne -
+        bne plpre
 +       ldy #0
 -       lda (sp),y
         beq +
@@ -199,8 +888,8 @@ bootgames
         sta bbuf,x
         jsr bufsp
         ldx #S_OK
-        jsr step
-        ldx #0                   ; FOUND n GAMES
+        jmp step
+found   ldx #0                   ; FOUND n GAMES
 -       lda b_found,x
         beq +
         sta bbuf,x
@@ -256,6 +945,8 @@ step    lda sp
         pha
         txa
         pha
+        ldx brow                 ; (over what it was busy with)
+        jsr clrrow
         lda #<b_brack
         ldy #>b_brack
         jsr setsp
@@ -291,6 +982,12 @@ step    lda sp
         jsr bprow
         inc brow
         rts
+busy    jsr setsp                ; what it's doing now: the next step goes over it
+        ldx brow
+        jsr clrrow
+        lda #LGREY
+        ldy #9
+        jmp bprow
 more    jsr setsp
         lda #LGREY
         ldy #9
@@ -735,22 +1432,77 @@ reuchk  lda #$5a
 +       clc
         rts
 rput    lda #$90                 ; C64 -> REU: rbyte to bank Y, offset 0
-rgo     pha
-        lda #<rbyte
-        sta $df02
-        lda #>rbyte
-        sta $df03
-        lda #0
-        sta $df04
-        sta $df05
-        sty $df06
-        sta $df08
-        sta $df0a
-        lda #1
-        sta $df07
+rgo     sty rreg+4
+        pha
+        stx rgox
+        ldx #<rbyte
+        stx rreg
+        ldx #>rbyte
+        stx rreg+1
+        ldx #0
+        stx rreg+2
+        stx rreg+3
+        stx rreg+6
+        inx
+        stx rreg+5
         pla
-        sta $df01
+        jsr reugo
+        ldx rgox
         rts
+rgox    !byte 0
+; reugo: WORKAROUND W1 (1541ultimate #1329), as the GUI standard's demo: A =
+; $90 to the REU, $91 from it; $df02-$df08 from rreg. Firmware 3.16 and older
+; turns the REU off for 0.1 ms, once, from 7 ms to over 3 seconds after it
+; starts a program, and what goes to it right then is lost. So: read the
+; registers back, move, compare, and again if it didn't arrive. Carry set:
+; not in 8 tries
+reugo   sta rcmd
+        lda #8
+        sta rtry
+rgagain lda rcmd
+rgtwo   sta rnow
+rgset   lda #0
+        sta $df0a
+        ldy #6
+-       lda rreg,y
+        sta $df02,y
+        dey
+        bpl -
+        ldy #6
+-       lda $df02,y
+        eor rreg,y
+        cpy #4                   ; (the bank: a real REU has 3 bits of it)
+        bne +
+        and #7
++       tax
+        bne rgbad
+        dey
+        bpl -
+        lda rnow
+        sta $df01
+        ldx $df00                ; (reading it clears it)
+        cmp #$93
+        beq +
+        lda #$93
+        bne rgtwo
++       txa
+        and #$60                 ; finished, and no difference
+        cmp #$40
+        beq rgok
+        dec rtry
+        bne rgagain
+        sec
+        rts
+rgbad   dec rtry
+        bne rgset
+        sec
+        rts
+rgok    clc
+        rts
+rreg    !fill 7, 0
+rcmd    !byte 0
+rnow    !byte 0
+rtry    !byte 0
 rwrap   !byte $78, $38, $18, $08, $00
 NWRAP   = * - rwrap
 rbyte   !byte 0
@@ -941,6 +1693,21 @@ b_chiph !byte >b_6581, >b_8580
 b_turbo !scr "turbo: ", 0
 b_mhz   !scr " mhz", 0
 b_folder !scr "folder ", 0
+b_gamesin !scr "games ", 0
+b_look  !scr "looking for the program files", 0
+b_nofile !scr "menu.obj not found", 0
+b_keep1 !scr "keep all its files together in", 0
+b_keep2 !scr "a folder named c64u-2600", 0
+b_loading !scr "loading ", 0
+b_loaded !scr "loaded ", 0
+b_notf  !scr "file not found", 0
+b_match !scr "doesn't match this release", 0
+b_from  !scr "it's from build ", 0
+b_not   !scr ", not ", 0
+b_whole !scr "it didn't arrive whole, 3 times", 0
+b_again !scr "start the program again", 0
+b_copy  !scr "copy all the files again", 0
+b_reubad !scr "the reu isn't answering", 0
 b_found !scr "found ", 0
 b_games !scr " games", 0
 b_nouci !scr "needs the command interface", 0

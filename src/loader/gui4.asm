@@ -1084,9 +1084,9 @@ foldtxt sta tt
         sta zd+1
         lda gpath
         bne pathtxt
-        lda #<s_deff
+        lda #<dpath
         sta zd
-        lda #>s_deff
+        lda #>dpath
         sta zd+1
 pathtxt ldy #$ff                 ; the path at zd, tt letters at most, to gb2
 -       iny
@@ -2027,7 +2027,6 @@ k_conf  !byte 24, 1
 dnames  !fill 11 * 12, 0
 s_up    !text "  UP", 0              ; (ASCII; its arrow is put in)
 s_ftp   !text "/ftp", 0
-s_deff  !text "/SD/c64u-2600/games/", 0
 
 ; ------------------------------------------------------------------ the settings file
 ; /Flash/saves/C64U2600.INI (the GUI standard): a line each, NAME=VALUE.

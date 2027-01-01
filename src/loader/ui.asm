@@ -169,39 +169,6 @@ sbp     !byte 0
 sbe     !byte 0
 sbt     !byte 0
 
-; text: X = row, Y = column, A = color, then the string's address follows
-; the JSR (0-terminated screen codes)
-text    sta pcol
-        stx trow
-        sty tcol
-        pla
-        sta sp
-        pla
-        sta sp+1
-        inc sp
-        bne +
-        inc sp+1
-+       ldy #0
--       lda (sp),y
-        beq +
-        iny
-        bne -
-+       tya                      ; return after the string
-        clc
-        adc sp
-        tax
-        lda sp+1
-        adc #0
-        pha
-        txa
-        pha
-        ldx trow
-        ldy tcol
-        lda pcol
-        jmp print
-trow    !byte 0
-tcol    !byte 0
-
 ; ------------------------------------------------------------------ keys
 ; getkey: waits for every key to be up, then for one of ours; A = K_...
 getkey  jsr scankey              ; wait for every key up, then for a key

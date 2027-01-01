@@ -1,5 +1,6 @@
-"""C64U 2600 Loader - builds c64u-2600.prg (src/loader) with the engine
-images saved by tools/engine.py (out/engine/v0.bin, v1.bin).
+"""C64U 2600 - builds c64u-2600.prg and the files next to it: MENU.OBJ, CONFIG.OBJ
+(src/loader) and ENGINE.OBJ (the engine images saved by tools/engine.py,
+out/engine/v0.bin, v1.bin). Each .OBJ: a load address, the data, version, build.
 by Chris Kewl
 usage: build_loader.py OUTDIR
 A test build: the startup screen says BUILD n and when it was made; n is kept
@@ -25,31 +26,71 @@ public = os.environ.get('PUBLIC') == '1'
 nfile = os.path.join(ROOT, 'build-number.txt')
 number = int(open(nfile).read()) + (not public) if os.path.exists(nfile) else 1
 made = datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%Y-%m-%d %H:%M')
-# Until the engines are .OBJ files (stage 3) both don't fit next to the new menu: test
-# builds leave v0 (single-bank games: Qb) out, and those games show gray. ENGINE0=1: in
-engine0 = public or os.environ.get('ENGINE0') == '1'
-with open(os.path.join(B, 'build.asm'), 'w') as f:
-    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nENGINE0 = {int(engine0)}\n')
-with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
-    f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
-with open(os.path.join(B, 'buildmade.asm'), 'w') as f:
-    f.write(f't_made  !text "{made}", 0\n')
+VERTAG = 20                      # the version in the .OBJ files' last two bytes, then the build: v0.2 = 20
+ENG = []
 for v in (0, 1):
     base = engine.load_base(v)
     if base is None:
         raise SystemExit(f'build_loader: no engine image v{v}: build the reference games first')
-    data = engine.base_chunks(base) if v or engine0 else b'\0\0'
-    open(os.path.join(B, f'base{v}.bin'), 'wb').write(data)
-    biggest = 0
-    i = 2
-    for _ in range(data[0] | data[1] << 8):
-        pl = data[i + 4] | data[i + 5] << 8
-        biggest = max(biggest, pl)
-        i += 6 + pl
-    print(f'engine v{v}: {len(data)} bytes, biggest chunk {biggest}')
+    ENG.append(engine.base_chunks(base))
+    print(f'engine v{v}: {len(ENG[v])} bytes')
+eng = ENG[0] + ENG[1]
+with open(os.path.join(B, 'build.asm'), 'w') as f:
+    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nVERTAG  = {VERTAG}\nBASE1   = {len(ENG[0])}\nENGLEN  = {len(eng)}\n')
+with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
+    f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
+with open(os.path.join(B, 'buildmade.asm'), 'w') as f:
+    f.write(f't_made  !text "{made}", 0\n')
 subprocess.run(['acme', '-l', 'loader.lbl', 'loader.asm'], cwd=B, check=True)
+lbl = {}
+for line in open(os.path.join(B, 'loader.lbl')):
+    k, _, v = line.partition('=')
+    v = v.split(';')[0].strip()
+    lbl[k.strip()] = int(v[1:], 16) if v.startswith('$') else None
+img = open(os.path.join(B, 'c64u-2600.prg'), 'rb').read()[2:]        # one assembly, from $0801: cut into the files
+
+
+def cut(a, b):
+    return img[a - 0x0801:b - 0x0801]
+
+
+n = lbl['BOOTEND'] - lbl['BOOTAT']
+tail = bytes([VERTAG, number & 255])
+m = lbl['OVLEND'] - lbl['OVL']
+
+
+def obj(at, d):
+    """load address, data, two check bytes, version, build: the sum of all bytes after the address and the sum
+    of those sums both end at 0 (startup.asm: psum)"""
+    for c in range(65536):
+        s1, s2 = base_sums(d)
+        for b in (c & 255, c >> 8) + tuple(tail):
+            s1 = (s1 + b) & 255
+            s2 = (s2 + s1) & 255
+        if not s1 | s2:
+            return bytes([at & 255, at >> 8]) + d + bytes([c & 255, c >> 8]) + tail
+
+
+SUMS = {}
+
+
+def base_sums(d):
+    if d not in SUMS:
+        s1 = s2 = 0
+        for b in d:
+            s1 = (s1 + b) & 255
+            s2 = (s2 + s1) & 255
+        SUMS[d] = s1, s2
+    return SUMS[d]
+
+
+parts = {'c64u-2600.prg': b'\x01\x08' + cut(0x0801, lbl['MENUAT']) + cut(lbl['bootsrc'], lbl['bootsrc'] + n),
+         'MENU.OBJ': obj(lbl['MENUAT'], cut(lbl['MENUAT'], lbl['MENUEND'])),
+         'CONFIG.OBJ': obj(lbl['OVL'], cut(lbl['ovsrc'], lbl['ovsrc'] + m)),
+         'ENGINE.OBJ': obj(0, eng)}
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'out', 'c64u-2600')
 os.makedirs(out, exist_ok=True)
-shutil.copy(os.path.join(B, 'c64u-2600.prg'), out)
+for name, d in parts.items():
+    open(os.path.join(out, name), 'wb').write(d)
 open(nfile, 'w').write(f'{number}\n')
-print('built', os.path.join(out, 'c64u-2600.prg'), os.path.getsize(os.path.join(B, 'c64u-2600.prg')), 'bytes')
+print('built', out, ', '.join(f'{k} {len(d)}' for k, d in parts.items()))
