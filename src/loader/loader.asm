@@ -118,7 +118,7 @@ setup   pla                      ; (return address: the stack is reset)
 +       lda lturbo
         cmp #$ff                 ; ($ff: no turbo registers)
         beq +
-        lda #$0f                 ; full speed while the loader runs (reading
+        lda #$8f                 ; full speed (bit 7: no badlines) while the loader runs (reading
         sta $d031                ; and writing pictures, packing, the lists)
 +       lda #<nmirti             ; RESTORE: nothing
         sta $fffa

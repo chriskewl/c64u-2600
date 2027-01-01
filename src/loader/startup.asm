@@ -496,7 +496,7 @@ turbochk
         cpx #$ff
         bne +
         sta lturbo
-+       lda #$0f
++       lda #$8f                 ; (bit 7: no badlines)
         sta $d031
         clc
         rts

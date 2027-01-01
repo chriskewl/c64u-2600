@@ -218,7 +218,7 @@ there's one package.
 - Menu features from the mockups not built yet (favorites, F4).
 - More games; the desktop converter.
 
-### v0.2 stage 1 built (2027-01-01, build 4): startup screen, no drive search
+### v0.2 stage 1 built (2027-01-01, build 6): startup screen, no drive search
 
 - Passed on C64CU-Starlight (1.2.1) and U64-II (3.16): test/hw/startup.txt. Simulator:
   test/bootshot.py (MISSING=, UNAME=, TURBOMHZ=, TURBOAT=), loadertest.py.
@@ -231,3 +231,4 @@ there's one package.
   partition's start ("1:/"); the partition's own path isn't in it. Not used yet.
 - The turbo really starts about 2.6 s after the program: mhzline waits for it, then times it again (the first time it can come on halfway).
 - Chris still has to OK the places (above) and the No Games words.
+- The menu now runs with $d031 = $8f (no badlines) like the games: 633 ticks instead of 800, 63 MHz instead of about 50.
