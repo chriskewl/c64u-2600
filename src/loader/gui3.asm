@@ -158,7 +158,9 @@ pgn     !byte 0
 
 ; ------------------------------------------------------------------ Help
 help    lda #0
-        sta hpage
+        jsr helpat
+        jmp mainpage
+helpat  sta hpage                ; (from page A + 1)
         lda #4
         sta pgn
         lda #23
@@ -181,7 +183,7 @@ hlshow  jsr frame_
         beq +
         cmp #K_F7
         bne -
-+       jmp mainpage
++       rts
 hlb     !byte <b_list, <b_game, <b_play, <b_conf
 hlbh    !byte >b_list, >b_game, >b_play, >b_conf
 setsp_  sta sp
@@ -348,8 +350,8 @@ system  jsr frame_
         ldy #>t_made
         ldx #8
         jsr sysval
-        lda #<t_gfold
-        ldy #>t_gfold
+        lda #<t_sflash
+        ldy #>t_sflash
         ldx #9
         jsr sysval
         lda #<sysname
@@ -373,8 +375,17 @@ system  jsr frame_
         ldy sidh,x
         ldx #16
         jsr sysval
-        lda #<sysdrv
-        ldy #>sysdrv
+        lda #<(gpath + 1)        ; (the games' drive)
+        sta zd
+        lda #>(gpath + 1)
+        sta zd+1
+        lda #<gb1
+        sta zm
+        lda #>gb1
+        sta zm+1
+        jsr drvtext
+        lda #<gb1
+        ldy #>gb1
         ldx #17
         jsr sysval
         lda #<t_pal
@@ -412,7 +423,6 @@ sysval  jsr setsp_               ; the text at A/Y on row X
         lda #WHITE
         jmp print
 sysname !fill 26, 0              ; (filled in by startup.asm)
-sysdrv  !fill 20, 0
 sysmhz  !byte 0
 syssid  !byte 2
 systv   !byte 0
@@ -434,6 +444,7 @@ t_f6    !text "F6", 0
 t_f7    !text "F7", 0
 t_larrow !text "{", 0
 t_gfold !text "Games Folder", 0
+t_sflash !text "/Flash/saves", 0
 t_turbo_ !text " MHz Turbo", 0
 t_6581  !text "$D400  6581", 0
 t_8580  !text "$D400  8580", 0

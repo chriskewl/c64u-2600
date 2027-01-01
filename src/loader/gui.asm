@@ -443,7 +443,7 @@ gsbar   sta gsn
         sta gt
 -       lda gt
         clc
-        adc #2
+        adc gsrow
         tax
         lda rowlo,x
         sta dp
@@ -500,6 +500,7 @@ gsn     !byte 0
 gsth    !byte 0
 gsp     !byte 0
 gstop   !byte 0
+gsrow   !byte 2                  ; its first row
 
 ; ------------------------------------------------------------------ dialog boxes
 ; dbox: a box 34 wide at column 3, the rest of the screen dimmed. A/Y = its
@@ -613,7 +614,9 @@ dbr     !byte 0
 dnext   !word 0
 
 ; dask: draw the buttons, wait; A = the button pressed, $ff for <- (cancel)
-dask    lda dnext
+dask    jsr dbtns
+        jmp dakey
+dbtns   lda dnext
         sta zm
         lda dnext+1
         sta zm+1
@@ -658,6 +661,7 @@ dask    lda dnext
         lda bi
         cmp dnum
         bne -
+        rts
 dakey   jsr getkey
         cmp #K_RIGHT
         beq danext
@@ -892,10 +896,23 @@ mainpage
         beq +
         lda #<t_favs
         ldy #>t_favs
++       ldx ngames
+        bne +
+        lda #<t_gms
+        ldy #>t_gms
 +       sta sp
         sty sp+1
         jsr gtbar
+        jsr mdirty               ; settings not saved: a * by Config
+        bcc mdraw
+        ldx #23
+        jsr cstar
 mdraw   jsr drawlist
+        lda ngames
+        bne mloop
+        lda nogseen
+        bne mloop
+        jmp nogames_
 mloop   jsr getkey
         ldx nview
         bne +
@@ -1022,17 +1039,7 @@ random  lda $d012                ; A = a place in the list
 +       rts
 rseed   !byte $5a
 
-reread  lda #<t_reading          ; F2: the games folder again
-        ldy #>t_reading
-        ldx #YELLOW
-        jsr gmsg
-        jsr listgames
-        jsr readheads
-        jsr idxread
-        jsr mapply
-        lda #0
-        sta vcur
-        rts
+reread  = refind                 ; F2: the games folder again (gui4.asm)
 
 ; drawlist: the page with the cursor on it, the hint and the status bar
 drawlist
@@ -1317,6 +1324,9 @@ togfav  ldx cur
         lda cfg_sw,x
         and #FAVBIT
         beq +
+        lda cfg_sw+MI            ; (Config: don't ask)
+        and #NOASK
+        bne +
         lda #<d_unfav
         ldy #>d_unfav
         jsr dbox
@@ -1355,14 +1365,12 @@ d_unfav !byte 7, 10, WHITE, 2, 1, 14
         !text "     Keep    ", 0
 
 ; quit: the question over the list
-quit    lda #<d_quit
+quit    jsr anydirty
+        bcs quits
+        lda #<d_quit
         ldy #>d_quit
         jsr dbox
-        ldx #10
-        ldy #5
-        lda #WHITE
-        jsr text
-        !text "Quit C64U 2600?", 0
+        jsr quitq
         ldx #11
         ldy #5
         lda #LGREY
@@ -1370,13 +1378,53 @@ quit    lda #<d_quit
         !text "The C64 will reset to BASIC.", 0
         jsr dask
         cmp #0
-        beq +
+        beq quitnow
         jmp mainpage
-+       jsr slowdown
+quits   lda #<d_quits            ; settings not saved
+        ldy #>d_quits
+        jsr dbox
+        jsr quitq
+        ldx #11
+        ldy #5
+        lda #LGREY
+        jsr text
+        !text "Some settings aren't saved.", 0
+        jsr dask
+        cmp #1
+        beq quitnow
+        cmp #0
+        bne +
+        jsr saveall
+        bcc quitnow
+        inc mwarn
++       jmp mainpage
+quitnow jsr slowdown
         sei
         lda #$37
         sta $01
         jmp ($fffc)
+quitq   ldx #10
+        ldy #5
+        lda #WHITE
+        jsr text
+        !text "Quit C64U 2600?", 0
+        rts
+d_quits !byte 8, 8, WHITE, 3, 2, 13
+        !text "Quit", 0
+        !byte 6
+        !text "  Save  ", 0
+        !byte 16
+        !text "  Quit  ", 0
+        !byte 26
+        !text "  Stay  ", 0
+; cstar: a yellow * in F5's place on row X
+cstar   lda #<t_star
+        sta sp
+        lda #>t_star
+        sta sp+1
+        ldy #23
+        lda #YELLOW
+        jmp print
 d_quit  !byte 8, 8, WHITE, 2, 1, 13
         !text "Quit", 0
         !byte 6
@@ -1393,6 +1441,7 @@ k_favs2 !byte 24, 2
 k_game  !byte 24, 1
         !text "Play", 0, "Shots", 0, "Config", 0, "Help", 0
 t_all   !text "Games: All", 0
+t_gms   !text "Games", 0
 t_favs  !text "Games: Favorites", 0
 t_heart !text "~", 0
 t_player1 !text " Player", 0

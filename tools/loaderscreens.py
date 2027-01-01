@@ -70,12 +70,6 @@ def main():
     total = 0
 
     g = dict(C.SZ)
-    # a game's CONFIG: its title bar, the settings and the status for the loader
-    s = C.game_config(g)
-    for r in [1, 22] + list(range(4, 17)):
-        clear(s, r)
-    total += emit(f, 'sc_config', s)
-
     # big letters for the title card (as c64screen.big_text): screen codes
     # 0-63, each 4x4 characters made of quarter blocks
     q = C.quad_chars(font)

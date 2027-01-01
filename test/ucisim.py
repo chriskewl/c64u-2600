@@ -162,6 +162,12 @@ class UCIMem(c64sim.C64Mem):
             d = self.file[self.fpos:self.fpos + n]
             self.fpos += len(d)
             return self.answer([d[i:i + 512] for i in range(0, len(d), 512)], '')
+        if op == 0x16:                                   # CREATE_DIR
+            p = self.host(self.cwd)
+            if p is None or self.host(self.cwd + [arg.decode('latin-1')]):
+                return self.answer([], '86,DIRECTORY ERROR')
+            os.mkdir(os.path.join(p, arg.decode('latin-1')))
+            return self.answer([], '00,OK')
         if op == 0x05:                                   # WRITE_DATA: 2 dummy bytes, then the data
             if getattr(self, 'wfile', None) is None:
                 return self.answer([], '85,NO FILE OPEN')

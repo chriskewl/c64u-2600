@@ -40,6 +40,7 @@ tp      = $fa                    ; table pointer
 cnt     = $fc                    ; 16-bit counter
 
 MAXG    = 63                     ; (the configs' 64th: the loader's own, MI)
+OVL     = $b400                  ; Config and the folder picker run here (gui4.asm)
 MI      = 63
 ; game table entry: +0 file name (31 + 0), +32 title (27 + 0), +60 flags,
 ; +61 needs major, +62 needs minor, +63 status (0 ok, 1 newer, 2 kind)
@@ -62,6 +63,7 @@ warm    jsr setup
         cmp #$ff
         bne -
         jsr savshots             ; its F7 screenshots -> screenshots/
+        jsr ovget                ; (they used Config's memory)
         lda wasview              ; the viewer: back to the game page
         beq +
         lda #0
@@ -85,6 +87,8 @@ start   sei                      ; (no KERNAL interrupt with the KERNAL out)
         sta $df0a
         lda #$90
         sta $df01
+        jsr ovput
+        jsr ovget
         jmp start2
 engregs !byte <base0, >base0, 0, 0, ENGBANK, <(progend - base0), >(progend - base0)
 setup   pla                      ; (return address: the stack is reset)
@@ -153,14 +157,12 @@ slowdown
         sta $d031
 +       rts
 
-start2  jsr bootgames            ; startup.asm: until there are games
-        jsr getpaths             ; this folder and screenshots/
-        jsr readheads
-        jsr idxread              ; the saved configs
-        jsr mapply               ; the loader's for games with none
-        lda #0
+start2  jsr bootgames            ; startup.asm: the settings, then the games
+        lda ngames
+        beq +
+        jsr loadlist             ; (gui4.asm)
++       lda #0
         sta cur
-        sta top
         jsr bootend
         jmp mainpage
 
@@ -389,7 +391,15 @@ addch   ldx cmdlen
 NAMEL   = 32                     ; bytes a name (31 + 0)
 MAXN    = 32                     ; drives
 findgames
-        lda #$11                 ; the drives
+        lda gfolder              ; picked in Config: there, and nowhere else
+        beq +
+        lda #$11
+        jsr cmd2
+        lda #<gfolder
+        ldy #>gfolder
+        jsr addsay
+        jmp cdtry
++       lda #$11                 ; the drives
         jsr cmd2
         lda #'/'
         jsr addch
@@ -1419,17 +1429,25 @@ base1   !binary "base1.bin"      ; the REU at the start, then this is WORK
 progend
         !source "startup.asm"    ; start-up only: buffers later
         !source "logo.asm"
+        !if * > OVL { !error "start-up code past OVL" }
+ovsrc   !pseudopc OVL {
+        !source "gui4.asm"
+OVLEND
+        }
+ovend
+        !if OVLEND > $d000 { !error "gui4.asm too big: ", OVLEND }
         !if * > $d000 { !error "loader too big" }
 WORK    = base0                  ; buffers: see below
-GAMES   = WORK + $1800           ; game table: 64 x 64 bytes
+GAMES   = WORK + $1000           ; game table: 64 x 64 bytes
 BUFA    = $e000                  ; (RAM under the KERNAL) packed chunk (the converter keeps each under 4K)
 BUFB    = GAMES + $1000           ; unpacked chunk, 4K
 IBUF    = BUFB + $800            ; HOW TO pages (unpacked I section, 2K)
         !if BUFB + $4300 > $d000 { !error "picture buffers (shots.asm) past $d000" }
+        !if BUFB + MAXP * 64 > OVL { !error "the picker's entries past OVL" }
         !if BUFB + $1000 > $d000 { !error "buffers past $d000" }
 
 ; buffers
-cmdbuf  = WORK                   ; 80
+cmdbuf  = WORK + $500            ; 160
 stat    = WORK + $50             ; 64
 entry   = WORK + $90             ; 260 (one directory entry)
 junk    = WORK + $1a0            ; 260 (answers not needed)
@@ -1437,10 +1455,13 @@ hdr     = WORK + $2b0            ; 512: a game's first 512 bytes
 cfg_swb = WORK + $600            ; 64: each game's SWCHB (TV, difficulties)
 cfg_sw  = WORK + $640            ; 64: 1: players' ports swapped
 cfg_st  = WORK + $680            ; 64: bit 0 saved in GAMES.IDX, bit 1 changed
-idxbuf  = WORK + $800            ; 2K: GAMES.IDX read (lists: only at the start)
-idxkeep = WORK + $1000           ; 1K: its lines for games not here, kept
+idxbuf  = $f100                  ; 2K: GAMES.IDX read (lists: not at the same time)
+idxkeep = WORK + $800            ; 1K: its lines for games not here, kept
 order   = WORK + $6c0            ; 64: the games by title
 view    = WORK + $700            ; 64: the games in the list shown
-ginfo   = WORK + $1400           ; 64 x 16: genre, year, players for the list
-lists   = WORK + $800            ; MAXN x 32: the drives' names
-        !if lists + MAXN * NAMEL > GAMES { !error "buffers overlap the game table" }
+ginfo   = WORK + $c00            ; 64 x 16: genre, year, players for the list
+sv_swb  = WORK + $740            ; 64 each: cfg_swb, cfg_sw as they're saved
+sv_sw   = WORK + $780
+inibuf  = $f900                  ; 256: the settings file to write
+lists   = $f100                  ; MAXN x 32: the drives' names
+        !if ginfo + $400 > GAMES { !error "buffers overlap the game table" }

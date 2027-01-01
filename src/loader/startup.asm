@@ -134,12 +134,12 @@ boot    jsr cls
 bootgames
         lda brow
         sta brow0
-bgagain lda brow0
-        sta brow
+        jsr iniread              ; the menu's settings: another games folder?
+        jsr usefold
         jsr findgames
-        bcc *+5
+        bcc +
         jmp nogames
-        lda #$12                 ; GET_PATH: the folder they're in
++        lda #$12                 ; GET_PATH: the folder they're in
         jsr cmd2
         lda #<junk
         sta dp
@@ -152,7 +152,6 @@ bgagain lda brow0
         ldy #0
         tya
         sta (dp),y
-        jsr drvname
         lda cnt                  ; its last 24 letters
         sec
         sbc #24
@@ -224,29 +223,13 @@ bgagain lda brow0
         ldx #S_OK
         jmp step
 
-nogames lda #<b_nogames
+nogames lda #0                   ; none: the menu says so, and asks
+        sta ngames
+        lda #<b_nogames
         ldy #>b_nogames
-        jsr badline
-        lda #<b_ng1
-        ldy #>b_ng1
-        jsr more
-        lda #<b_ng2
-        ldy #>b_ng2
-        jsr more
-        lda #<b_ng3
-        ldy #>b_ng3
-        jsr more
-        inc brow
-        lda #<b_again
-        ldy #>b_again
-        jsr bleft
-        jsr anykey
-        ldx brow0                ; clear those rows, and look again
--       jsr clrrow
-        inx
-        cpx #16
-        bne -
-        jmp bgagain
+        jsr setsp
+        ldx #S_WARN
+        jmp step
 
 ; bootend: about a second to read it, then the logo off
 bootend ldx #50
@@ -470,42 +453,6 @@ sidtype lda $d031
         pla
         sta $d031
         rts
-
-; drvname: sysdrv = the drive in the path in junk: SD Card, FTP Server, or
-; its name
-drvname ldx #0
--       lda junk+1,x
-        beq +
-        cmp #'/'
-        beq +
-        jsr asc2ck
-        sta sysdrv,x
-        inx
-        cpx #19
-        bne -
-+       lda #0
-        sta sysdrv,x
-        cpx #2
-        bne +                    ; SD?
-        ldy #0
--       lda b_sdcard,y
-        sta sysdrv,y
-        beq ++
-        iny
-        bne -
-+       cpx #3                   ; ftp?
-        bne ++
-        lda junk+1
-        and #$df
-        cmp #'F'
-        bne ++
-        ldy #0
--       lda b_ftp,y
-        sta sysdrv,y
-        beq ++
-        iny
-        bne -
-++      rts
 
 ; reuchk: carry clear if there are 16 MB: a byte in bank $f8 has to survive
 ; writes where a smaller REU would wrap around to
@@ -749,12 +696,4 @@ b_cant  !scr "this program can't run here.", 0
 b_nothing !scr "nothing was loaded.", 0
 b_reset !scr "press any key to reset", 0
 b_nogames !scr "no games found", 0
-b_ng1   !scr "put your .c26 games in", 0
-b_ng2   !scr "/c64u-2600/games/ on the sd", 0
-b_ng3   !scr "card or a usb stick", 0
-        !convtab "ck.ct" {
-b_sdcard !text "SD Card", 0
-b_ftp   !text "FTP Server", 0
-        }
-b_again !scr "press any key to look again", 0
         !source "buildtext.asm"

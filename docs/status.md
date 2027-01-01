@@ -275,3 +275,20 @@ there's one package.
 - Chris OK'd the empty Favorites page's words.
 - Next: Config with the folder picker and a game's Config, No Games Found, the title card.
 - Order page: the words next to the QR code start at column 17, 22 wide, under ORDER (Chris, 2027-01-01).
+
+### v0.2 stage 2c built (2027-01-01, build 17): Config, folder picker, a game's Config, No Games Found, title card
+
+- Hub tests, build 17: config.txt passed on C64U-Gold (build 16 on C64CU-Starlight too), help-about.txt on
+  C64CU-Starlight, list-favorites.txt on C64U-Gold. The first list-favorites run on Gold STOPPED: sending the
+  key timed out while the game was running fine; the same build passed when run again.
+- src/loader/gui4.asm is assembled for $b400 (shared with the screenshot buffer) and kept in the REU;
+  ovget brings it back. Variables that must last are at the end of gui2.asm.
+- Menu settings: /Flash/saves/C64U2600.INI (FORMAT=1), read back and compared after saving. A game's
+  settings and FAVORITE stay in games/GAMES.IDX. v0.11's MENU line is read only if there is no INI.
+- Changed rows show a yellow *; F3 undoes; Quit asks if something isn't saved.
+- The Ultimate's list of drives leaves out the FTP server: the picker tries /ftp and adds it.
+- config.txt leaves C64U2600.INI on the machine: delete it after the test (only that file).
+- Different from the drawings: long paths keep their end, with ... in front (GUI Standard); settings for
+  things that don't exist yet are left out until they work (Chris, 2027-01-01): screensaver, sounds,
+  joystick options, backups.
+- Next, stage 3: .OBJ files (so engine v0 fits again), backups, version checks. Then stage 4.

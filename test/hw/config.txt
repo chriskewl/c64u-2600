@@ -1,0 +1,62 @@
+TEST    Config, folder picker, settings file
+# v0.2 stage 2c. Needs v0.2-test/games with Strike Zone Xmas and no C64U2600.INI in /Flash/saves (delete it after).
+RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
+EXPECT  "BUILD 17" WITHIN 30
+EXPECT  "1 of 1" WITHIN 12
+KEYS    F5
+EXPECT  "Group 1/4" WITHIN 3
+KEYS    RETURN
+WAIT    1
+KEYS    DOWN WAIT:400 DOWN WAIT:400 RETURN
+EXPECT  "Use This Folder" WITHIN 6
+SHOT    picker
+KEYS    UP
+WAIT    1
+KEYS    RETURN
+EXPECT  "RETURN Picks One" WITHIN 6
+EXPECT  "FTP Server" WITHIN 2
+SHOT    drives
+KEYS    RETURN
+EXPECT  "Use This Folder" WITHIN 6
+WAIT    1
+SHOT    ftp
+KEYS    BACK
+EXPECT  "Group 1/4" WITHIN 5
+KEYS    RETURN
+EXPECT  "Use This Folder" WITHIN 6
+KEYS    F1
+EXPECT  "Group 1/4" WITHIN 5
+WAIT    1
+SHOT    changed
+KEYS    F1
+EXPECT  "Saved: Flash" WITHIN 6
+SHOT    saved
+KEYS    F5
+EXPECT  "1 of 1" WITHIN 8
+KEYS    RESET
+EXPECT  "READY." WITHIN 15
+RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
+EXPECT  "1 of 1" WITHIN 40
+KEYS    F5
+EXPECT  "Group 1/4" WITHIN 3
+WAIT    1
+SHOT    again
+KEYS    BACK WAIT:600 RETURN
+EXPECT  "7 Shots" WITHIN 8
+KEYS    F5
+EXPECT  "Group 1/2" WITHIN 3
+KEYS    RETURN WAIT:500 DOWN WAIT:400 RETURN
+WAIT    1
+SHOT    game-config
+KEYS    F3
+WAIT    1
+KEYS    BACK
+EXPECT  "7 Shots" WITHIN 8
+KEYS    RETURN
+WAIT    15
+KEYS    BACK
+EXPECT  "1 of 1" WITHIN 8
+KEYS    F5
+EXPECT  "Group 1/4" WITHIN 3
+KEYS    RESET
+EXPECT  "READY." WITHIN 15

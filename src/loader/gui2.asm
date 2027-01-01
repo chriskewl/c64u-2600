@@ -172,6 +172,12 @@ gpstat  jsr gpbar
         lda #<k_game
         ldy #>k_game
         jsr gkeys
+        ldx cur
+        lda cfg_st,x
+        and #2
+        beq gpkeys
+        ldx #24
+        jsr cstar
 gpkeys  jsr getkey
         cmp #K_F1
         beq gpplay
@@ -186,8 +192,6 @@ gpkeys  jsr getkey
         jmp picview
 +       cmp #K_F5
         bne +
-        lda #0
-        sta cfgm
         jmp cfgpage
 +       cmp #K_F7
         bne +
@@ -298,7 +302,14 @@ gpb2    jsr bst
         jmp bdraw
 
 ; byline: By A & B (the last comma), light green, centered under the title
-byline  ldx #34
+byline  jsr byname
+        bcs +
+        ldx #2
+        lda #LGREEN
+        jmp gcent
++       rts
+; byname: gb3 (and sp) = By A & B; carry set if the author isn't there
+byname  ldx #34
         stx flen
         lda #<k_author
         ldy #>k_author
@@ -351,9 +362,8 @@ byline  ldx #34
         sta sp
         lda #>gb3
         sta sp+1
-        ldx #2
-        lda #LGREEN
-        jmp gcent
+        clc
+        rts
 
 ; released: RELEASED=YYYY-MM-DD as December 8, 2023 in fbuf (else as it is)
 released
@@ -443,3 +453,35 @@ l_reg   !text "Region", 0
 l_lic   !text "License", 0
 
         }
+
+; what gui4.asm (Config) has to remember
+PATHL   = 96
+gfolder !fill PATHL, 0           ; the games folder, ASCII; "": c64u-2600/games
+sfolder !fill PATHL, 0           ; as it's saved
+ufolder !fill PATHL, 0           ; the one the list was read from
+nogseen !byte 0                  ; 1: No Games Found was put away
+inifile !byte 0                  ; 1: the settings file was there (or v0.11's read)
+; ovget: gui4.asm from the REU to OVL; ovput: there, from the program (start)
+ovget   lda #$91
+        bne +
+ovput   lda #$90
++       pha
+        ldx #6
+-       lda ovregs,x
+        sta $df02,x
+        dex
+        bpl -
+        pla
+        pha
+        cmp #$91
+        bne +
+        lda #<OVL
+        sta $df02
+        lda #>OVL
+        sta $df03
++       lda #0
+        sta $df0a
+        pla
+        sta $df01
+        rts
+ovregs  !byte <ovsrc, >ovsrc, 0, 0, ENGBANK + 1, <(ovend - ovsrc), >(ovend - ovsrc)
