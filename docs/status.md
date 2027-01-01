@@ -274,3 +274,4 @@ there's one package.
   says Games Folder until stage 3 saves to /Flash/saves/.
 - Chris OK'd the empty Favorites page's words.
 - Next: Config with the folder picker and a game's Config, No Games Found, the title card.
+- Order page: the words next to the QR code start at column 17, 22 wide, under ORDER (Chris, 2027-01-01).

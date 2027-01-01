@@ -141,7 +141,7 @@ def order_page(fields):
     qr = qr_codes(url)
     if len(qr) > 15:
         raise SystemExit(f'c26: BUY link too long for the QR code ({len(qr)} rows, 15 at most): use a short link')
-    col = 16
+    col = 17
     width = 39 - col
     right = {r: (17, LGREEN, c) for r, c in enumerate(BIG_ORDER)}
     txt = lambda c, t: (col, c, [help_code(x) for x in t])
