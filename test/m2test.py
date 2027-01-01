@@ -19,7 +19,8 @@ cpu=ref2600.CPU(memory=mem); cpu.cur_cycles=0; cpu.pc=L['rt_start']
 REGION=os.environ.get('REGION','ntsc'); LPF=int(os.environ.get('LPF','262')); TOP=int(os.environ.get('TOPLINE','32'))
 pal=palette.c64_table(REGION)
 # reference frames
-log=ref2600.run(open(os.environ.get('ROM','qb.bin'),'rb').read(),10**9,76*LPF*(NF+2),script=script,lpf=LPF)
+log=ref2600.run(open(os.environ.get('ROM','qb.bin'),'rb').read(),10**9,76*LPF*(NF+2),script=script,lpf=LPF,
+                coll_top=TOP if os.environ.get('COLL') else None)
 frames=tia.render(log)
 def expect(fi):
     return [[0 if c is None else pal[c>>1] for c in row] for row in frames[fi][TOP:TOP+192]]

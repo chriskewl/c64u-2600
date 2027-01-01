@@ -906,7 +906,7 @@ pl      !byte 0
 snum     !byte 0
 nshot   !byte 0
 shmax   !byte 0
-shnum   !fill MAXPIC, 0
+shnum   = WORK + $7c0           ; (MAXPIC bytes, set by shotscan)
 nslot   !byte 0
 npg     !byte 0
 pgi     !byte 0

@@ -17,6 +17,8 @@ mkdir -p "$B" "$HERE/out"
 rm -f "$B/x_extra.txt" "$B/x_rts.txt"
 cp "$HERE"/src/*.asm "$B/"
 cp "$ROM" "$B/game.rom"
+# a 2K game is there twice in the 2600's 4K
+[ "$(wc -c < "$ROM")" -eq 2048 ] && { cat "$ROM" "$ROM" > "$B/game.rom"; ROM="$B/game.rom"; }
 EXTRA=""
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/extra.txt" ] && EXTRA="$EXTRA --extra $GAMEDIR/extra.txt"
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/rts.txt" ] && EXTRA="$EXTRA --rts $GAMEDIR/rts.txt"

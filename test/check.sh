@@ -15,8 +15,9 @@ EXTRA=""
 OPTS="--topline 32"
 [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/options" ] && OPTS=$(cat "$GAMEDIR/options")
 python3 "$HERE/tools/recomp.py" "$ROM" "$W/game.asm" $EXTRA $OPTS
-(cd "$W" && acme -f plain -l m2.lbl m2sim.asm)
-(cd "$W" && { echo "SKIPTEST = 1"; sed 's/"m2.bin"/"m2s.bin"/' m2sim.asm; } > m2sim_skip.asm && acme -f plain -l m2s.lbl m2sim_skip.asm)
+DEFS=""; [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/collisions" ] && { DEFS="-DCOLL=1"; export COLL=1; }
+(cd "$W" && acme -f plain $DEFS -l m2.lbl m2sim.asm)
+(cd "$W" && { echo "SKIPTEST = 1"; sed 's/"m2.bin"/"m2s.bin"/' m2sim.asm; } > m2sim_skip.asm && acme -f plain $DEFS -l m2s.lbl m2sim_skip.asm)
 PY=python3; command -v pypy3 >/dev/null && PY=pypy3
 # frame length, palette and picture start for the reference model, from the options
 REGION=ntsc; case "$OPTS" in *"--region pal"*) REGION=pal;; esac

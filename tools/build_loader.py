@@ -28,15 +28,17 @@ number = int(open(nfile).read()) + (not public) if os.path.exists(nfile) else 1
 made = datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%Y-%m-%d %H:%M')
 VERTAG = 20                      # the version in the .OBJ files' last two bytes, then the build: v0.2 = 20
 ENG = []
-for v in (0, 1):
+for v in engine.IN_LOADER:
     base = engine.load_base(v)
     if base is None:
         raise SystemExit(f'build_loader: no engine image v{v}: build the reference games first')
     ENG.append(engine.base_chunks(base))
-    print(f'engine v{v}: {len(ENG[v])} bytes')
-eng = ENG[0] + ENG[1]
+    print(f'engine v{v}: {len(ENG[-1])} bytes')
+eng = b''.join(ENG)
+if len(eng) > 65500:
+    raise SystemExit(f'build_loader: the engines need {len(eng)} bytes, more than an REU bank')
 with open(os.path.join(B, 'build.asm'), 'w') as f:
-    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nVERTAG  = {VERTAG}\nBASE1   = {len(ENG[0])}\nENGLEN  = {len(eng)}\n')
+    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nVERTAG  = {VERTAG}\n' + ''.join(f'BASE{i}   = {sum(len(x) for x in ENG[:i])}\n' for i in range(len(ENG))) + f'ENGLEN  = {len(eng)}\n')
 with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
     f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
 with open(os.path.join(B, 'buildtext2.asm'), 'w') as f:          # (the screensaver's copies of both)

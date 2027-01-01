@@ -24,8 +24,12 @@ import lz  # noqa: E402
 LO, HI = 0x0801, 0xD000          # the program's span: $0801-$cfff
 CHUNK = 0x1000                   # the loader unpacks a chunk into a 4K buffer
 GAP = 24                         # equal bytes that may sit inside one run
-V_PLAIN, V_BANKED_COLL = 0, 1    # engine variants in loader 0.1
-VARIANTS = {(False, False): V_PLAIN, (True, True): V_BANKED_COLL}
+# Engine variants. 0 and 1 were v0.1's (single bank; banked with collisions). A game file
+# holds what differs from its engine, so an engine that files were released for never changes:
+# 1 is kept in engines/v1.img (its game parts are cleared: no game data in it). Nothing was
+# released for 0. Files that need v0.2 use 2-4.
+VARIANTS = {(False, False): 2, (False, True): 3, (True, True): 4}
+IN_LOADER = (1, 2, 3, 4)         # in ENGINE.OBJ, in this order (loader.asm: engine)
 
 
 def labels(path):
@@ -133,22 +137,24 @@ def start_address(prg):
 ENGDIR = os.path.join(HERE, '..', 'out', 'engine')
 
 
-def save(bdir, banked):
+def save(bdir, banked, coll):
     """keep this build's engine image as the loader's image for its variant"""
     os.makedirs(ENGDIR, exist_ok=True)
-    v = VARIANTS[(banked, banked)]
+    v = VARIANTS[(banked, coll)]
     open(os.path.join(ENGDIR, f'v{v}.bin'), 'wb').write(engine_image(bdir, banked))
     return v
 
 
 def load_base(variant):
-    p = os.path.join(ENGDIR, f'v{variant}.bin')
+    p = os.path.join(HERE, '..', 'engines', f'v{variant}.img')
+    if not os.path.exists(p):
+        p = os.path.join(ENGDIR, f'v{variant}.bin')
     return bytearray(open(p, 'rb').read()) if os.path.exists(p) else None
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'save':                    # engine.py save BUILDDIR BANKED(0/1)
-        print('engine variant', save(sys.argv[2], sys.argv[3] == '1'), 'saved')
+    if sys.argv[1] == 'save':                    # engine.py save BUILDDIR BANKED(0/1) COLLISIONS(0/1)
+        print('engine variant', save(sys.argv[2], sys.argv[3] == '1', sys.argv[4] == '1'), 'saved')
         raise SystemExit
     # engine.py BUILDDIR BANKED(0/1) [OTHERBUILDDIR]: sizes; with a second
     # build of the same variant, how many engine bytes differ between them

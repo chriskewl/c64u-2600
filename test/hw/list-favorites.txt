@@ -2,7 +2,7 @@ TEST    List, favorites, game page, game
 # v0.2 stage 2a. BUILD: see build-number.txt. Needs v0.2-test/games with Qb and Strike Zone Xmas, no GAMES.IDX favorite.
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 40" WITHIN 30
+EXPECT  "BUILD 41" WITHIN 30
 WAIT    10
 EXPECT  "of 2" WITHIN 10
 SHOT    list

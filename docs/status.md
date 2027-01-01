@@ -406,4 +406,29 @@ there's one package.
   backup, backup-newer, list-favorites, help-about, look, crash, startup (all C64CU-Starlight), ntsc (C64U-Gold).
   The U64-II was taken: nothing of build 39 has run on an Ultimate 64.
 - Buttons 2 and 3 pressed: only in the simulator. On the C64CU they stay up when there are none, as they should.
-- Next: games, games, games.
+
+### Games, the start (2027-01-01, build 41)
+
+- Square corners on both bars (GUI Standard v1.23), bdraw in gui.asm.
+- **No ROMs yet.** There's no folder of games anywhere on the share; we have Qb (NTSC, PAL) and Strike Zone (three
+  versions). Chris has public-domain ones (Edtris and others). He puts them in `/mnt/media/cbm/2600/roms`.
+  Testing only: never in git, never in a zip without the author's permission.
+- `tools/trygame.py ROM or FOLDER`: tries games with nothing set by hand (frame size, top line, region, jump targets,
+  collisions), and compares every pixel with the reference 2600. 2K and 4K; it lists the others with their kind.
+- games/test2k: Catch, a 2K game of our own for the engine (collisions, missile, ball, wrapping around the edges).
+- **Bug fixed:** HMOVE left past column 0 came back at 95, not 159 (render.asm, ap_hm: the wrong flags). Qb and Strike
+  Zone never do that.
+- 2K games build; single-bank games with collisions fit now (cxline.asm after status.asm).
+- **Engines:** a .c26 holds what differs from its engine, so an engine with released files never changes.
+  engines/v1.img is v0.1's for Strike Zone Xmas as released. Files that need 0.2 use the new ones: 2 single bank,
+  3 single bank with collisions, 4 banked with collisions (engine in loader.asm picks; ENGINE.OBJ 59,793 bytes of an
+  REU bank's 65,536). v0.1's single-bank engine is gone: nothing was released for it. **Until v0.2 is out the new ones
+  may change:** then engine.py save for all three (qb, test2k, sz) and rebuild the games.
+- Checked: Qb NTSC and PAL, Strike Zone PAL50 and Xmas PAL50, Catch: 0 wrong pixels. In the simulator each starts byte
+  for byte right from its new file, and the released STRIKEZONEXMAS.C26 from the old engine.
+- C64U-Gold, build 41: Catch, Qb, Strike Zone run from the menu (engines: STOPPED at the last key, "timed out", the hub);
+  Strike Zone in and out twice: PASS. Build 40: joystick and startup PASS (startup's 2nd try: the 1st time the server
+  was slow and the list came after the test's 12 seconds).
+- **What the engine can't do yet, most wanted first:** (1) collisions of player with player, missiles and ball with the
+  playfield, missile with missile (CXM0FB, CXM1FB, CXBLPF, CXPPMM read 0); (2) 8K and 16K bank-switched games (F8, F6);
+  (3) paddles; (4) 8K E0/FE/3F, 12K FA, ARM games.

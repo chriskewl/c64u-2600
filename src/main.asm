@@ -819,6 +819,11 @@ diagend
         !source "runtime.asm"
         !source "render.asm"
         !source "status.asm"
+!ifndef BANKED {
+!ifdef COLL {
+        !source "cxline.asm"     ; collisions in a skipped picture (bank-switched: resident.asm)
+}
+}
 !ifdef BANKED {
         !source "interp.asm"
         !source "interp_tab.asm"

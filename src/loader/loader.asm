@@ -22,7 +22,7 @@
         !source "build.asm"      ; PUBLIC, t_build (tools/build_loader.py)
 
 VERMAJ  = 0
-VERMIN  = 1
+VERMIN  = 2                      ; (a game file's: the newest it can need)
 
 UCTL    = $df1c                  ; read: status, write: control
 UCMD    = $df1d                  ; write: command bytes; read: $c9 when present
@@ -933,11 +933,8 @@ parsehdr
 ++      sta (tp),y
         cmp #0
         bne +
-        lda hdr+6                ; a kind of game this loader has an engine for?
-        and #3
-        beq +                    ; 0: single bank
-        cmp #3
-        beq +                    ; 3: bank-switched with collisions
+        jsr engine               ; a kind of game there's an engine for?
+        bcc +
         lda #2
         ldy #63
         sta (tp),y
@@ -1145,17 +1142,42 @@ bldgame jsr loadfile             ; the whole file to REU $f80000
         lda #0
         sta rp
         sta rp+1
-        lda hdr+6
-        and #3
-        beq +
-        lda #<BASE1
+        jsr engine
+        lda engl,x
         sta rp
-        lda #>BASE1
+        lda engh,x
         sta rp+1
-+       jsr basechunks
+        jsr basechunks
         lda #FILBANK
         sta fbank
         jmp gamechunks
+
+; engine: X = the engine the file in hdr was made for; carry set: none
+; here. A file holds what differs from its engine, so v0.1's (bank-switched:
+; Strike Zone Xmas) stays as it was; files from v0.2 on have the newer ones
+engine  lda hdr+6
+        and #3
+        tax
+        lda hdr+4
+        bne +
+        lda hdr+5
+        cmp #2
+        bcs +
+        cpx #3
+        bne ++
+        ldx #0
+        clc
+        rts
++       lda engk,x
+        tax
+        beq ++
+        clc
+        rts
+++      sec
+        rts
+engk    !byte 1, 0, 2, 3         ; single bank; (bank-switched, no collisions); with collisions: single, banked
+engl    !byte <BASE0, <BASE1, <BASE2, <BASE3
+engh    !byte >BASE0, >BASE1, >BASE2, >BASE3
 
 lderr   lda #<t_lderr
         ldy #>t_lderr

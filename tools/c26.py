@@ -283,7 +283,7 @@ def file_name(title):
     return re.sub(r'[^A-Z0-9]', '', title.upper())[:16] + '.C26'
 
 
-def pack(rom, bdir, gdir, out, loader='0.1', seed=0x2600):
+def pack(rom, bdir, gdir, out, loader='0.2', seed=0x2600):
     fields, instr = read_game_txt(os.path.join(gdir, 'game.txt'))
     if os.path.isdir(out):                       # a folder: name the file after the title
         out = os.path.join(out, file_name(fields.get('TITLE', 'GAME')))
@@ -415,7 +415,7 @@ if __name__ == '__main__':
         raise SystemExit(__doc__)
     if a[0] == 'pack':
         opts = dict(zip(a[5::2], a[6::2]))
-        d = pack(a[1], a[2], a[3], a[4], opts.get('--loader', '0.1'), int(opts.get('--seed', '9728')))
+        d = pack(a[1], a[2], a[3], a[4], opts.get('--loader', '0.2'), int(opts.get('--seed', '9728')))
         print(f'wrote a .c26 ({len(d)} bytes) to {a[4]}')
     elif a[0] == 'info':
         info(a[1])

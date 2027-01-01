@@ -587,7 +587,8 @@ ap_hm
         bcc +
         ora #$f0                 ; negative
 +       sta gtmp                 ; pos - hm (mod 160), hm = -8..7
-        bmi +
+        cmp #0                   ; (the flags are cmp #8's: left past column 0
+        bmi +                    ; came back at 95, not 159)
         lda posp0,x              ; hm >= 0: move left
         sec
         sbc gtmp
