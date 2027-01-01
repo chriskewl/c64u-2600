@@ -512,7 +512,8 @@ mhzline lda #80
         bcc +
         dec tvn+2
         bne -
-+       ldx #0                   ; the first speed it's fast enough for
++       jsr speed                ; (again: it may have come on halfway)
+        ldx #0                   ; the first speed it's fast enough for
 -       lda tvn
         cmp mhzlo,x
         lda tvn+1
