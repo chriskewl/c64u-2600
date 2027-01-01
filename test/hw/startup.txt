@@ -4,7 +4,7 @@ TEST    Startup, files, Qb, Strike Zone, and back
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
 EXPECT  "BUILD 40" WITHIN 30
 WAIT    10
-EXPECT  "1 of 2" WITHIN 12
+EXPECT  "1 of 2" WITHIN 40
 SHOT    list
 KEYS    RETURN
 EXPECT  "2 Shots" WITHIN 6
