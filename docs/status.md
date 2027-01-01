@@ -292,3 +292,12 @@ there's one package.
   things that don't exist yet are left out until they work (Chris, 2027-01-01): screensaver, sounds,
   joystick options, backups.
 - Next, stage 3: .OBJ files (so engine v0 fits again), backups, version checks. Then stage 4.
+
+### Mail, 2027-01-01 05:02 CST
+
+- Turbo Test: a file saved over the serial bus at turbo speed with pauses over about 8 ms goes bad; stay at
+  1 MHz from OPEN to CLOSE. Checked: nothing to change here. src/ has no KERNAL file or serial calls (v0.11
+  neither); every save goes through the Ultimate's command interface.
+- GUI Standard v1.23 is ready. For v0.2, if Chris says to take it up: the Program Requirements table (README
+  and release page), F6 = About only on main screens (check the other screens), all SIDs up to 8 in System
+  Properties. The Ultimate II+ REU wait doesn't matter: we need the turbo, and it has none.
