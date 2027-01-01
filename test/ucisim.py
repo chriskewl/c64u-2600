@@ -110,6 +110,8 @@ class UCIMem(c64sim.C64Mem):
         c = bytes(self.cmd)
         self.cmd = []
         self.log.append(c)
+        if c[:2] == b'\x04\x28':                          # control target: the Ultimate's name
+            return self.answer([os.environ.get('UNAME', 'C64 Ultimate').encode()], '00,OK')
         if len(c) < 2 or c[0] not in (1, 2):
             return self.answer([], '99,FUNCTION NOT IMPLEMENTED')
         op, arg = c[1], c[2:]
@@ -239,6 +241,16 @@ class UCIMem(c64sim.C64Mem):
                     else:
                         self.packets, self.state = [], IDLE
             return
+        if a == 0xDD0E and self.io_on():                 # CIA 2 timer A: how fast is the turbo
+            n = self.cpu.processorCycles
+            if v & 1:
+                self.t2 = n
+            elif getattr(self, 't2', None) is not None:
+                fast = n > int(os.environ.get('TURBOAT', '0'))
+                t = (n - self.t2) // (int(os.environ.get('TURBOMHZ', '64')) if fast else 1)
+                self.io[0xD04], self.io[0xD05] = (0xFFFF - t) & 255, max(0, 0xFFFF - t) >> 8
+                self.t2 = None
+                return
         if a == 0xDC00 and self.io_on():
             self._dc00 = v
         super().__setitem__(a, v)

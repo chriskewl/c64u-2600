@@ -217,3 +217,17 @@ there's one package.
 - Picture viewer: key hints on screen, deleting screenshots.
 - Menu features from the mockups not built yet (favorites, F4).
 - More games; the desktop converter.
+
+### v0.2 stage 1 built (2027-01-01, build 3): startup screen, no drive search
+
+- Passed on C64CU-Starlight (1.2.1) and U64-II (3.16): test/hw/startup.txt. Simulator:
+  test/bootshot.py (MISSING=, UNAME=, TURBOMHZ=, TURBOAT=), loadertest.py.
+- **The program's own folder can't be asked for.** Measured on a C64U 1.2.1: GET_PATH at the
+  start gives the folder the last program left the Ultimate's DOS in, also when started from
+  the file browser; COPY_UI_PATH ($15) says FUNCTION NOT IMPLEMENTED. So findgames looks in
+  games/ here, then /DRIVE/c64u-2600/games on each drive (and, test builds only,
+  /ftp/CBM Folder/2600/games). A c64u-2600 folder deeper than that isn't found.
+- Software IEC: XPWD on the drive's command channel gives its folder, but only from its
+  partition's start ("1:/"); the partition's own path isn't in it. Not used yet.
+- The turbo really starts about 2.6 s after the program: mhzline waits for it.
+- Chris still has to OK the places (above) and the No Games words.

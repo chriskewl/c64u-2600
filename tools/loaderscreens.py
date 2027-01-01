@@ -144,20 +144,6 @@ def main():
         s = C.Screen()
         C.dialog(s, 'QUIT TO BASIC', 'YOU SURE YOU WISH TO QUIT?', ['NO', 'YES'], sel)
         total += emit(f, f'sc_quit{sel}', s)
-    # start-up only (after the engine images, startonly in loader.asm):
-    # SETUP NEEDED without the answers and the hint, the folder search
-    # without the folder and the count
-    g2 = open(os.path.join(out, 'screens2.asm'), 'w')
-    g2.write('; written by tools/loaderscreens.py from the mockups - do not edit\n')
-    s = C.needs(True, True, True)
-    for r in (9, 10, 11):
-        clear(s, r, 26, 33)
-    for r in (15, 16, 17):
-        clear(s, r)
-    total += emit(g2, 'sc_needs', s)
-    s = C.searching('', 0)
-    total += emit(g2, 'sc_search', s)
-    g2.close()
     # big letters for the title card (as c64screen.big_text): screen codes
     # 0-63, each 4x4 characters made of quarter blocks
     q = C.quad_chars(font)

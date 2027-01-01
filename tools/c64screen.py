@@ -207,7 +207,7 @@ def header(s):
     """SIDAmp-style name line, centered (C64U white, 2600 yellow, version light grey)"""
     s.put(0, 13, 'C64U', WHITE)
     s.put(0, 18, '2600', YELLOW)
-    s.put(0, 23, 'V0.11', LGREY)
+    s.put(0, 23, 'V0.2', LGREY)
 
 
 def needs(turbo=False, reu=False, cmd=False):
@@ -684,7 +684,7 @@ def about(fontpath):
     size = qr_cells(s, fontpath, 4, 1, 'https://chriskewl.com')
     big_text(s, fontpath, 4, 'C64U', (WHITE,) * 4, 20)
     big_text(s, fontpath, 8, '2600', (YELLOW,) * 4, 20)
-    s.put(13, 19, 'V0.11 BY CHRIS KEWL', WHITE)
+    s.put(13, 19, 'V0.2 BY CHRIS KEWL', WHITE)
     s.put(15, 19, 'ATARI 2600 GAMES', LGREY)
     s.put(16, 19, 'ON THE C64 ULTIMATE', LGREY)
     s.put(3 + size, 19, 'INFO AND UPDATES:', LGREY)

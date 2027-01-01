@@ -1,0 +1,16 @@
+TEST    Startup screen, menu, game
+# Change BUILD to the build being tested (build-number.txt).
+RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
+EXPECT  "BUILD 3" WITHIN 30
+EXPECT  "FOUND 1 GAME" WITHIN 30
+SHOT    startup
+WAIT    4
+SHOT    menu
+KEYS    RETURN
+WAIT    3
+SHOT    game-page
+KEYS    RETURN
+WAIT    20
+SHOT    game
+KEYS    RESET
+EXPECT  "READY." WITHIN 15

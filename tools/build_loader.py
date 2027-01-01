@@ -1,11 +1,15 @@
 """C64U 2600 Loader - builds c64u-2600.prg (src/loader) with the engine
 images saved by tools/engine.py (out/engine/v0.bin, v1.bin).
 by Chris Kewl
-usage: build_loader.py OUTDIR"""
+usage: build_loader.py OUTDIR
+A test build: the startup screen says BUILD n and when it was made; n is kept
+in build-number.txt (from 1 for each version). PUBLIC=1: a release, only when."""
+import datetime
 import os
 import shutil
 import subprocess
 import sys
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -14,8 +18,16 @@ import engine  # noqa: E402
 ROOT = os.path.join(HERE, '..')
 B = os.path.join(ROOT, 'build', 'loader')
 os.makedirs(B, exist_ok=True)
-for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'shots.asm', 'screens.asm', 'screens2.asm', 'startup.asm'):
+for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
     shutil.copy(os.path.join(ROOT, 'src', 'loader', f), B)
+public = os.environ.get('PUBLIC') == '1'
+nfile = os.path.join(ROOT, 'build-number.txt')
+number = int(open(nfile).read()) + (not public) if os.path.exists(nfile) else 1
+made = datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%Y-%m-%d %H:%M')
+with open(os.path.join(B, 'build.asm'), 'w') as f:
+    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\n')
+with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
+    f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
 for v in (0, 1):
     base = engine.load_base(v)
     if base is None:
@@ -33,4 +45,5 @@ subprocess.run(['acme', '-l', 'loader.lbl', 'loader.asm'], cwd=B, check=True)
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'out', 'c64u-2600')
 os.makedirs(out, exist_ok=True)
 shutil.copy(os.path.join(B, 'c64u-2600.prg'), out)
+open(nfile, 'w').write(f'{number}\n')
 print('built', os.path.join(out, 'c64u-2600.prg'), os.path.getsize(os.path.join(B, 'c64u-2600.prg')), 'bytes')
