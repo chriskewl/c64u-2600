@@ -283,6 +283,12 @@ def options(s, rows, sel, first=0, h=18, col=20, w=16):
             s.put(r, col, f'< {val} >', CYAN if on else MD, rev=on)
             if not on:
                 s.put(r, col + 2, val, LT)
+        elif kind == 'path':        # goes to the folder picker
+            v = val if len(val) < w - 3 else val[:w - 5] + '…'
+            s.put(r, col, '[' + v.ljust(w - 3) + '→]', CYAN if on else MD, rev=on)
+            if not on:
+                s.put(r, col + 1, v, LT)
+                s.put(r, col + w - 2, '→', DK)
         else:
             t = '[' + val.ljust(w - 3) + '↓]'
             s.put(r, col, t, CYAN if on else MD, rev=on)
@@ -295,7 +301,8 @@ def options(s, rows, sel, first=0, h=18, col=20, w=16):
         scrollbar(s, 39, 3, h, len(lines), h, first)
 
 
-CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0), None,
+CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show It', 0),
+          ('Games Folder', 'path', '/SD/c64u-2600/games/', 0), None,
           ('Default Settings', 'act', 0, 0), None,
           'Favorites', ('Ask to Remove', 'check', 1, 0), None,
           'New Games Start With', ('TV', 'drop', 'B & W', 1), ('Left Difficulty', 'drop', 'B (Easy)', 0),
@@ -310,18 +317,19 @@ CONFIG = ('Menu', ('Title Card', 'check', 1, 0), ('Random Game', 'drop', 'Show I
 
 
 def config(part=0):
-    """part 0: the top of the list, 1: + to Look and Sound, 2: the end"""
+    """part 0: the top of the list, 1: + to Look and Sound, 2: the end, 3: Games Folder"""
     s = Scr()
     top(s)
     bar(s, 1, ('Config', 'Title'))
     total = sum(2 if isinstance(r, str) else 1 for r in CONFIG)
-    sel, first, group, n, tip = ((4, 0, 'New Games Start With', 3, "A game's own Config comes first."),
-                                 (14, 17, 'Saving', 5, 'Where F1 puts your settings.'),
-                                 (18, total - 18, 'Joystick', 6, 'RETURN or fire opens the list.'))[part]
+    sel, first, group, n, tip = ((5, 0, 'New Games Start With', 3, "A game's own Config comes first."),
+                                 (15, 18, 'Saving', 5, 'Where F1 puts your settings.'),
+                                 (19, total - 18, 'Joystick', 6, 'RETURN or fire opens the list.'),
+                                 (2, 0, 'Menu', 1, '/SD/c64u-2600/games/'))[part]
     options(s, CONFIG, sel, first)
     hint(s, tip)
     bar(s, 22, (group, 'Info'), (f'Group {n}/6', 'Info'))
-    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',) if part else ())
+    keys(s, ('Save', 'Undo', 'Back', 'Help'), (None, None, None, None), off=('Undo',) if part in (1, 2) else ())
     settle(s)
     return s
 
@@ -561,10 +569,33 @@ def no_games():
     box(s, 6, 11, 'No Games Found', LRED)
     s.put(8, 5, 'No games in this folder:', LT)
     s.put(9, 5, '/SD/c64u-2600/games/', WHITE)
-    s.put(11, 5, 'Copy .c26 games there, then', LT)
-    s.put(12, 5, 'pick Look Again.', LT)
-    button(s, 14, 6, 13, 'Look Again', True)
-    button(s, 14, 21, 13, 'Quit', False)
+    s.put(11, 5, 'Copy .c26 games there, or pick', LT)
+    s.put(12, 5, 'Folder to use another one.', LT)
+    button(s, 14, 5, 12, 'Look Again', True)
+    button(s, 14, 19, 8, 'Folder', False)
+    button(s, 14, 29, 6, 'Quit', False)
+    return s
+
+
+def pick_folder():
+    """the standard's folder picker"""
+    s = Scr()
+    top(s)
+    bar(s, 1, ('Games Folder', 'Title'))
+    s.put(3, 1, 'Drive', LT)
+    s.put(3, 20, '[' + 'SD Card'.ljust(13) + '↓]', MD)
+    s.put(3, 21, 'SD Card', LT)
+    s.ch(3, 34, 0x60, DK)
+    s.put(5, 1, '/SD/Atari/', LT)
+    for i, (t, c) in enumerate((('← UP', YELLOW), ('Homebrew', LBLUE), ('My Games', LBLUE), ('readme.txt', DK))):
+        s.put(7 + i, 1, t.ljust(18) if i == 2 else t, CYAN if i == 2 else c, rev=i == 2)
+    hint(s, 'F1 uses the folder you are in.')
+    bar(s, 22, ('4 Items', 'Info'), ('Page 1/1', 'Info'))
+    s.put(23, 1, 'F1', CYAN, rev=True)
+    s.put(23, 4, 'Use This Folder', WHITE)
+    s.put(23, 31, '←', CYAN, rev=True)
+    s.put(23, 34, 'Back', WHITE)
+    settle(s)
     return s
 
 
@@ -658,7 +689,7 @@ def main():
             ('05-one-game', game_list(1, one)), ('06-list', game_list()), ('07-favorites', game_list(4, favs, 'Favorites')),
             ('07b-remove', unfav_box(game_list(4, favs, 'Favorites'))), ('07c-remove-all', unfav_box(game_list())),
             ('08-game', game_page()), ('09-game-config', game_config()), ('10-buy', buy_page()), ('11-game-keys', help_page()),
-            ('12-game-text', text_page()), ('13-config', config()), ('13b-config', config(1)), ('13c-config', config(2)),
+            ('12-game-text', text_page()), ('13-config', config()), ('13b-config', config(1)), ('13d-games-folder', config(3)), ('13e-folder-picker', pick_folder()), ('13c-config', config(2)),
             ('14-drop-down', dropdown()),
             ('15-help-list', help_list()), ('16-help-game', help_gamepage()), ('16b-help-playing', help_page('Help', 3, 4)),
             ('16c-help-config', help_config()), ('17-about', about()),

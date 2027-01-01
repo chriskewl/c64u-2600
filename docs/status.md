@@ -225,10 +225,18 @@ there's one package.
 - **The program's own folder can't be asked for.** Measured on a C64U 1.2.1: GET_PATH at the
   start gives the folder the last program left the Ultimate's DOS in, also when started from
   the file browser; COPY_UI_PATH ($15) says FUNCTION NOT IMPLEMENTED. So findgames looks in
-  games/ here, then /DRIVE/c64u-2600/games on each drive (and, test builds only,
-  /ftp/CBM Folder/2600/games). A c64u-2600 folder deeper than that isn't found.
+  one place only: /DRIVE/c64u-2600/games/ at the top of each drive (test builds also
+  /ftp/CBM Folder/2600/games).
 - Software IEC: XPWD on the drive's command channel gives its folder, but only from its
   partition's start ("1:/"); the partition's own path isn't in it. Not used yet.
 - The turbo really starts about 2.6 s after the program: mhzline waits for it, then times it again (the first time it can come on halfway).
-- Chris still has to OK the places (above) and the No Games words.
+- **Decided (Chris, 2027-01-01): games belong in c64u-2600/games/, and if they aren't there
+  the program says so.** Config gets Menu > Games Folder (the standard's folder picker, saved
+  with the settings) for anyone who keeps them somewhere else. Build 7 does the first half
+  (passed on C64CU-Starlight); Config is stage 2. Drawn, waiting for his OK: 04 (a Folder
+  button, so someone without games can get to the picker), 13 / 13d (the row), 13e (the picker).
+  When built: read the setting before looking for games; folder gone = No Games Found naming it.
+- Idea (Chris, same day): games as add-ons (DLC), some of them paid: someone buys the C64U
+  release of a game and puts its .c26 in the games folder. Nothing in the program has to change
+  for that. Needs the game's author to agree first, each time.
 - The menu now runs with $d031 = $8f (no badlines) like the games: 633 ticks instead of 800, 63 MHz instead of about 50.

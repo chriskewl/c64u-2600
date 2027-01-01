@@ -380,35 +380,15 @@ addch   ldx cmdlen
         rts
 
 ; ------------------------------------------------------------------ finding games/
-; findgames: carry clear when the current directory is a games/ folder with
-; .c26 files in it. A short list of places, no search of the drives (Chris,
-; Dec 2026): games/ in the current folder, then c64u-2600/games at the top
-; of each drive. The Ultimate doesn't say which folder a program was started
-; from: its DOS is in whatever folder the last program left it in (tested on
-; a C64U, 1.2.1: from the file browser too; COPY_UI_PATH isn't implemented).
+; findgames: carry clear when the current directory is a c64u-2600/games/
+; folder with .c26 files in it: the one at the top of the first drive that has
+; it. Nowhere else, no search (Chris, 2027-01-01). Config gets a Games Folder
+; for those who keep them somewhere else. (The Ultimate can't say which folder
+; a program was started from: its DOS is where the last program left it.)
 NAMEL   = 32                     ; bytes a name (31 + 0)
 MAXN    = 32                     ; drives
 findgames
-        lda #$12                 ; GET_PATH: where it starts, to go back to
-        jsr cmd2
-        lda #<startp
-        sta dp
-        lda #>startp
-        sta dp+1
-        jsr udo
-        lda #0                   ; (0-terminated: the answer has no 0)
-        tay
-        sta (dp),y
-        sta startp + 63
-        lda #$11                 ; CHANGE_DIR games (here)
-        jsr cmd2
-        lda #<s_games
-        ldy #>s_games
-        jsr addsay
-        jsr cdtry
-        bcs +
-        rts
-+       lda #$11                 ; the drives
+        lda #$11                 ; the drives
         jsr cmd2
         lda #'/'
         jsr addch
@@ -453,12 +433,6 @@ findgames
         jsr cdtry
         bcc +++
         }
-        lda #$11                 ; none: back to where it was
-        jsr cmd2
-        lda #<startp
-        ldy #>startp
-        jsr addsay
-        jsr cdsend
         sec
 +++     rts
 ndrv    !byte 0
@@ -1371,7 +1345,6 @@ t_newer !scr "requires a newer c64u 2600", 0
 t_kind  !scr "this kind of game isn't in v0.2", 0
 t_load  !scr "loading...", 0
 t_lderr !scr "could not load the game", 0
-s_games !text "games", 0
 s_ours  !text "/c64u-2600/games", 0
         !if PUBLIC = 0 {
 s_test  !text "/ftp/CBM Folder/2600/games", 0
@@ -1407,7 +1380,6 @@ stat    = WORK + $50             ; 64
 entry   = WORK + $90             ; 260 (one directory entry)
 junk    = WORK + $1a0            ; 260 (answers not needed)
 hdr     = WORK + $2b0            ; 512: a game's first 512 bytes
-startp  = WORK + $4b0            ; 64: GET_PATH at the start
 cfg_swb = WORK + $600            ; 64: each game's SWCHB (TV, difficulties)
 cfg_sw  = WORK + $640            ; 64: 1: players' ports swapped
 cfg_st  = WORK + $680            ; 64: bit 0 saved in GAMES.IDX, bit 1 changed
