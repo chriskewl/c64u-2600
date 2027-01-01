@@ -3,6 +3,7 @@ TEST    Startup screen, menu, game
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
 EXPECT  "BUILD 6" WITHIN 30
 EXPECT  "FOUND 1 GAME" WITHIN 30
+EXPECT  "64 MHZ" WITHIN 1
 SHOT    startup
 WAIT    4
 SHOT    menu
@@ -12,5 +13,8 @@ SHOT    game-page
 KEYS    RETURN
 WAIT    20
 SHOT    game
+KEYS    BACK
+EXPECT  "1 GAME" WITHIN 15
+SHOT    back
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

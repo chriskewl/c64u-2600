@@ -220,7 +220,7 @@ there's one package.
 
 ### v0.2 stage 1 built (2027-01-01, build 6): startup screen, no drive search
 
-- Passed on C64CU-Starlight (1.2.1) and U64-II (3.16): test/hw/startup.txt. Simulator:
+- U64-II (3.16): build 6 passed test/hw/startup.txt, back to the menu too. C64CU-Starlight (1.2.1): build 4 passed (menu, game), build 5 the startup screen at 64 MHz; build 6 not yet (reserved by StrikeTerm). Simulator:
   test/bootshot.py (MISSING=, UNAME=, TURBOMHZ=, TURBOAT=), loadertest.py.
 - **The program's own folder can't be asked for.** Measured on a C64U 1.2.1: GET_PATH at the
   start gives the folder the last program left the Ultimate's DOS in, also when started from
