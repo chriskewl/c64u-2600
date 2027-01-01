@@ -261,7 +261,10 @@ gkseen  !byte 0
 gk1     !byte 0
 gksh    !byte 0
 ; scankey: A = the key down now (0: none)
-scankey lda #0
+skhit   txa                      ; (the joystick)
+        rts
+scankey jsr rsplit
+        lda #0
         sta shift
         lda #$ff                 ; joystick in port 2 first
         sta $dc00
@@ -281,7 +284,14 @@ scankey lda #0
         ldx #K_RET
         lsr
         bcc skhit
-        lda #$fd                 ; SHIFT (left: row 1 bit 7, right: row 6 bit 4)
+        lda #0                   ; nothing down at all?
+        sta $dc00
+        lda $dc01
+        cmp #$ff
+        bne +
+        lda #0
+        rts
++       lda #$fd                 ; SHIFT (left: row 1 bit 7, right: row 6 bit 4)
         sta $dc00
         lda $dc01
         and #$80
@@ -303,15 +313,38 @@ scankey lda #0
         beq +
         dex
         bpl -
+        jsr rsplit
+        ldy #0                   ; then the letters and digits, RUN/STOP
+        lda #$fd
+        sta kcl
+--      lda kcl
+        sta $dc00
+        lda $dc01
+        ldx #8
+-       lsr
+        bcs ++
+        pha
+        lda kltr,y
+        bne +++
+        pla
+++      iny
+        dex
+        bne -
+        sec
+        rol kcl
+        cpy #56
+        bne --
         lda #0
+        rts
++++     sta kcl                  ; (found: its code)
+        pla
+        lda kcl
         rts
 +       lda shift
         beq +
         lda kshf,x
         rts
 +       lda kcod,x
-        rts
-skhit   txa
         rts
 shift   !byte 0
 ;               RET    CRSR>    F7     F1     F3     F5     CRSRv   <-      *      +      -
@@ -320,6 +353,15 @@ kbit    !byte $02,   $04,     $08,   $10,   $20,   $40,   $80,    $02,    $02,  
 kcod    !byte K_RET, K_RIGHT, K_F7,  K_F1,  K_F3,  K_F5,  K_DOWN, K_BACK, K_STAR, K_PLUS, K_MINUS
 kshf    !byte K_RET, K_LEFT,  K_F8,  K_F2,  K_F4,  K_F6,  K_UP,   K_BACK, K_STAR, K_PLUS, K_MINUS
 NKEYS   = 11
+kcl     !byte 0
+; columns 1-7, rows 0-7: the key's letter or digit (ASCII), 0: not used
+kltr    !byte $33, $57, $41, $34, $5a, $53, $45, 0
+        !byte $35, $52, $44, $36, $43, $46, $54, $58
+        !byte $37, $59, $47, $38, $42, $48, $55, $56
+        !byte $39, $49, $4a, $30, $4d, $4b, $4f, $4e
+        !byte 0, $50, $4c, 0, 0, 0, 0, 0
+        !byte 0, 0, 0, 0, 0, 0, 0, 0
+        !byte $31, 0, 0, $32, 0, 0, $51, K_BACK
 
 ; ------------------------------------------------------------------ numbers
 ; num: A (0-255) -> nbuf as screen codes, 0-terminated, no leading zeros
@@ -370,12 +412,6 @@ cat     ldy #0
         rts
 lbn     !byte 0
 lbuf    !fill 40, 0
-catnum  jsr num
-        lda #<nbuf
-        sta sp
-        lda #>nbuf
-        sta sp+1
-        jmp cat
 catstr  sta sp                   ; A/Y = string
         sty sp+1
         jmp cat
@@ -589,116 +625,10 @@ pi_end  rts
 npics   !byte 0
 k_pics  !text "PICTURES="
 
-; ------------------------------------------------------------------ HOW TO
-; howto: page 1 the in-game keys (the loader's), then the game's own pages
-; (the I section, unpacked to IBUF the first time)
-howto   lda cur
-        cmp ilgame
-        beq +
-        jsr loadinstr
-+       lda #0
-        sta hpage
-htshow  lda hpage                ; which page: the keys page is page 1,
-        ldx ibuy                 ; or page 2 after a BUY page (the game's
-        beq ++                   ; first page, from game.txt's BUY line)
-        cmp #1
-        beq +++
-        cmp #0
-        bne ++
-        lda #1
-        bne +
-++      cmp #0
-        bne +
-+++     lda #<sc_keys
-        ldy #>sc_keys
-        jsr scrn
-        jmp htbars
-+       sta hp2                  ; the game's page hp2 (1 = its first)
-        lda #<sc_howto
-        ldy #>sc_howto
-        jsr scrn
-        jsr htpage
-htbars  jsr lbstart              ; HOW TO: TITLE
-        lda #<t_howto
-        ldy #>t_howto
-        jsr catstr
-        lda cur
-        jsr gameptr
-        lda tp
-        clc
-        adc #32
-        sta sp
-        lda tp+1
-        adc #0
-        sta sp+1
-        jsr cat
-        lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #1
-        lda #WHITE
-        jsr sbar
-        lda ipages
-        clc
-        adc #1
-        jsr pagebar
-htkey   jsr getkey
-        cmp #K_PLUS
-        beq htnext
-        cmp #K_RIGHT
-        beq htnext
-        cmp #K_DOWN
-        beq htnext
-        cmp #K_MINUS
-        beq htprev
-        cmp #K_LEFT
-        beq htprev
-        cmp #K_UP
-        beq htprev
-        cmp #K_BACK
-        beq +
-        cmp #K_F8
-        bne htkey
-+       jmp gamepage
-htnext  lda hpage
-        cmp ipages
-        bcs htkey
-        inc hpage
-        jmp htshow
-htprev  lda hpage
-        beq htkey
-        dec hpage
-        jmp htshow
-hpage   !byte 0
-
-; pagebar: A = pages; "PAGE n/m" (n = hpage + 1) in the bar on row 22
-pagebar sta pgn
-        jsr lbstart
-        lda #<t_page
-        ldy #>t_page
-        jsr catstr
-        lda hpage
-        clc
-        adc #1
-        jsr catnum
-        lda #<t_slash
-        ldy #>t_slash
-        jsr catstr
-        lda pgn
-        jsr catnum
-        lda #<lbuf
-        sta sp
-        lda #>lbuf
-        sta sp+1
-        ldx #22
-        lda #LGREY
-        jmp sbar
-pgn     !byte 0
-
+; ------------------------------------------------------------------ the games' Help pages
 ; htpage: the game's page hp2 (1 = its first) from IBUF, rows 3 on.
 ; A line: attribute, then screen codes to a 0. Attribute 0: light grey at
-; column 1, 1: a heading (white); both go down a row. 2: column, color, then
+; column 3, 1: a heading (white) at column 1; both go down a row. 2: column, color, then
 ; the codes, staying on the row (a BUY page's QR code, big letters and text
 ; side by side); 3: down a row, nothing else. $ff ends a page, $fe the lot.
 htpage  jsr ibstart
@@ -743,8 +673,13 @@ hpline  ldy #0
         bne +
         lda #WHITE
 +       sta hcol
-        lda #1
-        sta hcolx
+        lda #1                   ; (a heading, and v0.11's pages: column 1)
+        cpx #1
+        beq +
+        ldy iold
+        bne +
+        lda #3
++       sta hcolx
         jsr tpinc
         jsr hptext
 hpnext  inc hrow
@@ -806,6 +741,7 @@ loadinstr
         lda #0
         sta ipages
         sta ibuy
+        sta iold
         lda #$fe
         sta IBUF
         lda cur
@@ -816,9 +752,14 @@ loadinstr
         bcs liend
         jsr loadfile
         bcs liend
+        lda #'H'                 ; (I: made for v0.11, in capitals)
+        jsr secfind
+        bcc +
+        inc iold
         lda #'I'
         jsr secfind
         bcs liend
++
         jsr descram
         lda goff
         sta rp
@@ -853,13 +794,11 @@ loadinstr
 +       jsr hskip
         jmp -
 liend   rts
-sbload  lda #<t_reading          ; "READING" in the status bar meanwhile
-        sta sp
-        lda #>t_reading
-        sta sp+1
-        ldx #22
-        lda #LBLUE
-        jmp sbar
+sbload  lda #<t_rhelp            ; "Reading: Help" in the status bar meanwhile
+        ldy #>t_rhelp
+        ldx #YELLOW
+        jmp gmsg
+iold    !byte 0                  ; 1: the pages were made for v0.11
 ipages  !byte 0
 ilgame  !byte $ff
 
@@ -894,86 +833,6 @@ secfind sta sid
         rts
 ++      sec
         rts
-
-; ------------------------------------------------------------------ HELP, ABOUT
-help    lda #0
-        sta hpage
-hlshow  lda hpage
-        asl
-        tax
-        lda helps,x
-        ldy helps+1,x
-        jsr scrn
--       jsr getkey
-        cmp #K_PLUS
-        beq hlnext
-        cmp #K_RIGHT
-        beq hlnext
-        cmp #K_DOWN
-        beq hlnext
-        cmp #K_MINUS
-        beq hlprev
-        cmp #K_LEFT
-        beq hlprev
-        cmp #K_UP
-        beq hlprev
-        cmp #K_BACK
-        beq +
-        cmp #K_F8
-        bne -
-+       jmp mainpage
-hlnext  lda hpage
-        cmp hlast
-        bcs -
-        inc hpage
-        jmp hlshow
-hlprev  lda hpage
-        beq -
-        dec hpage
-        jmp hlshow
-hlast   !byte NHELP - 1
-helps   !word sc_help1, sc_help2, sc_help3, sc_about, sc_thanks
-
-about   lda #3                   ; the same, over pages 4-5 (ABOUT, THANKS)
-        sta hpage
-        lda #4
-        sta hlast
-abshow  lda hpage
-        asl
-        tax
-        lda helps,x
-        ldy helps+1,x
-        jsr scrn
--       jsr getkey
-        cmp #K_PLUS
-        beq +
-        cmp #K_RIGHT
-        beq +
-        cmp #K_DOWN
-        bne ++
-+       lda hpage
-        cmp #4
-        bcs -
-        inc hpage
-        jmp abshow
-++      cmp #K_MINUS
-        beq +
-        cmp #K_LEFT
-        beq +
-        cmp #K_UP
-        bne ++
-+       lda hpage
-        cmp #4
-        bcc -
-        dec hpage
-        jmp abshow
-++      cmp #K_BACK
-        beq +
-        cmp #K_F8
-        bne -
-+       lda #NHELP - 1
-        sta hlast
-        jmp mainpage
 
 ; ------------------------------------------------------------------ CONFIG
 ; Each game's settings: cfg_swb (the 2600's switches: bit 3 color, bit 6
@@ -2352,8 +2211,5 @@ t_s     !scr "s", 0
 t_2sp   !scr "  ", 0
 t_player !scr " player", 0
 t_by    !scr "by ", 0
-t_howto !scr "how to: ", 0
-t_page  !scr "page ", 0
-t_slash !scr "/", 0
 
         !source "screens.asm"

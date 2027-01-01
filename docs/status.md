@@ -246,8 +246,8 @@ there's one package.
 
 ### v0.2 stage 2a built (2027-01-01, build 13): lists, favorites, game page, Quit
 
-- Passed test/hw/list-favorites.txt on C64U-Gold and C64CU-Starlight (1.2.1); not yet on the U64-II
-  (reserved that night). Simulator pictures: test/guishot.py.
+- Passed test/hw/list-favorites.txt on C64U-Gold and C64CU-Starlight (1.2.1);
+  the U64-II with build 14. Simulator pictures: test/guishot.py.
 - src/loader/gui.asm (bars, keys, scroll bar, dialog boxes, lists, Quit) below $2000, the own font at
   $2000, gui2.asm (game page). Text there is in the own font's codes (ck.ct). Screens not moved over yet
   (Help, About, Config, game Help, title card) still use ui.asm and the C64's capitals.
@@ -260,3 +260,17 @@ there's one package.
   (single-bank games, Qb: shown gray; ENGINE0=1 puts it in). Solved by ENGINE.OBJ in stage 3.
 - Hub tests: LEFT RETURN with no gap loses RETURN; use LEFT WAIT:400 RETURN.
 - Next: Help, game Help, About, then Config with the folder picker, then No Games Found, title card.
+
+### v0.2 stage 2b built (2027-01-01, build 14): Help, games' Help, About, Thanks, System Properties
+
+- Passed test/hw/help-about.txt on the U64-II, C64U-Gold and C64CU-Starlight; list-favorites.txt on
+  the U64-II too. Both QR codes decoded from pictures of the real screens.
+- gui3.asm; the pages' fixed parts come from the drawings (tools/guibodies.py -> bodies.asm). Rows 3-17
+  of pages with a QR code are in the C64's font: rsplit switches it while a key is waited for.
+- .c26: Help's pages are section H now (both cases, tools/c26.py sec_help); v0.11's I pages still show,
+  in capitals. v0.11 itself shows only its keys page for a game packed this way.
+- Lists: letters and digits jump to a name. RUN/STOP goes back everywhere.
+- System Properties says Games Drive, not Program Drive (the program can't know its own). Settings
+  says Games Folder until stage 3 saves to /Flash/saves/.
+- Chris OK'd the empty Favorites page's words.
+- Next: Config with the folder picker and a game's Config, No Games Found, the title card.

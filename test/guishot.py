@@ -6,15 +6,18 @@ import os, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..', 'tools')]
 K = {'down': [(0, 7)], 'up': [(0, 7), (1, 7)], 'ret': [(0, 1)], 'f1': [(0, 4)], 'f3': [(0, 5)], 'f5': [(0, 6)],
      'f7': [(0, 3)], 'f2': [(0, 4), (1, 7)], 'f4': [(0, 5), (1, 7)], 'f6': [(0, 6), (1, 7)], 'f8': [(0, 3), (1, 7)],
-     'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)], 'right': [(0, 2)], 'left': [(0, 2), (1, 7)]}
+     'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)], 'right': [(0, 2)], 'left': [(0, 2), (1, 7)], 'stop': [(7, 7)], 'z': [(1, 4)], 'm': [(4, 4)], 'i': [(4, 1)]}
 if sys.argv[1] == '--render':
     from PIL import Image
     import gui20 as G
     for f in sys.argv[3:]:
-        b = open(f, 'rb').read(); ram, io, own = b[:0x800], b[0x800:0x1800], b[0x1800:]
-        font = own if io[0x18] & 0x0E == 8 else open(sys.argv[2], 'rb').read()
+        b = open(f, 'rb').read(); ram, io, own = b[:0x800], b[0x800:0x1800], b[0x1800:0x2000]
+        rom = open(sys.argv[2], 'rb').read(); font = own if io[0x18] & 0x0E == 8 else rom
+        sp, se = b[-2], b[-1]                    # gui3.asm's rsplit: rows 3 to spend in a C64 font
+        fonts = [(rom[2048:] if sp == 0x17 else rom) if sp and 51 + r * 8 < se and r > 2 else own if sp else font for r in range(25)]
         im = Image.new('RGB', (384, 272), G.PAL[io[0x20] & 15]); px = im.load()
         for r in range(25):
+            font = fonts[r]
             for c in range(40):
                 ch, col = ram[0x400 + r * 40 + c], io[0x800 + r * 40 + c] & 15
                 for y in range(8):
@@ -28,12 +31,14 @@ mem = ucisim.UCIMem(sd); d = open(prg, 'rb').read(); la = d[0] | d[1] << 8
 mem.ram[la:la + len(d) - 2] = d[2:]
 cpu = ref2600.CPU(memory=mem); mem.cpu = cpu; cpu.cur_cycles = 0; cpu.pc = 0x080D; cpu.sp = 0xff
 files = []
+lbl = {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
+       for l in open(os.path.join(H, '..', 'build', 'loader', 'loader.lbl')) if '= $' in l.replace('\t', ' ')}
 def run(c):
     end = cpu.processorCycles + c
     while cpu.processorCycles < end: cpu.step()
 def shot(n):
     f = f'{pre}-{n}.bin'; files.append(f)
-    open(f, 'wb').write(bytes(mem.ram[:0x800]) + bytes(mem.io) + bytes(mem.ram[0x2000:0x2800]))
+    open(f, 'wb').write(bytes(mem.ram[:0x800]) + bytes(mem.io) + bytes(mem.ram[0x2000:0x2800]) + bytes([mem.ram[lbl['spfont']], mem.ram[lbl['spend']]]))
 run(int(os.environ.get('LONG', '12000000'))); shot('start')
 for i, k in enumerate(sys.argv[5:]):
     n, _, k = k.rpartition(':')

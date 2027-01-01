@@ -76,25 +76,6 @@ def main():
         clear(s, r)
     total += emit(f, 'sc_config', s)
 
-    # HOW TO: page 1 (keys) and the frame of the game's own pages
-    kp = keys_page()
-    s = C.how_to(g, [kp], 0)
-    for r in (1, 22):
-        clear(s, r)
-    total += emit(f, 'sc_keys', s)
-    s = C.how_to(g, [[]], 0)
-    for r in (1, 22):
-        clear(s, r)
-    total += emit(f, 'sc_howto', s)
-
-    # HELP, ABOUT, THANKS: all fixed
-    hp = C.HELP_PAGES + [kp]
-    for n in range(len(hp)):
-        total += emit(f, f'sc_help{n + 1}', C.how_to(g, hp, n, 'HELP'))
-    f.write(f'NHELP = {len(hp)}\n')
-    total += emit(f, 'sc_about', C.about(font))
-    total += emit(f, 'sc_thanks', C.thanks())
-
     # big letters for the title card (as c64screen.big_text): screen codes
     # 0-63, each 4x4 characters made of quarter blocks
     q = C.quad_chars(font)

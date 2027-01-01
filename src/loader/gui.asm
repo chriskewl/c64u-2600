@@ -21,8 +21,11 @@ gfont   lda #$18
         sta $d018
         lda #0
         sta romf
+        sta spfont
         rts
-rfont   lda #$15
+rfont   lda #0
+        sta spfont
+        lda #$15
         sta $d018
         lda #$80
         sta romf
@@ -945,7 +948,7 @@ mpgup   lda vcur
         jsr togfav
         jmp mainfav
 +       cmp #K_F3
-        bne mkeys
+        bne +
         jsr random
         sta vcur
         jsr pick
@@ -954,6 +957,25 @@ mpgup   lda vcur
         beq mopen
         jmp rungame
 mopen   jmp gamepage
++       cmp #$30                 ; a letter or digit: the next game with it
+        bcc mkeys
+        sta gt
+        ldx vcur
+-       inx
+        cpx nview
+        bcc +
+        ldx #0
++       lda view,x
+        jsr gameptr              ; (X kept)
+        ldy #32
+        lda (tp),y
+        jsr fold
+        cmp gt
+        beq +
+        cpx vcur                 ; (all the way round: none)
+        bne -
+        jmp mloop
++       jmp mgo
 mkeys   cmp #K_F2
         bne +
         jsr reread

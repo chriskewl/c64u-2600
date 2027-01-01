@@ -51,6 +51,7 @@ boot    jsr cls
         lda #0
         sta nbad
 
+        jsr sidtype
         jsr myname               ; the computer, PAL or NTSC
         ldx #S_OK
         jsr step
@@ -87,6 +88,7 @@ boot    jsr cls
         bcs +
         jsr mhzline
         ldx #S_OK
+        sta sysmhz
         cmp #1                   ; (registers there, but it stays slow)
         bne *+4
         ldx #S_WARN
@@ -150,6 +152,7 @@ bgagain lda brow0
         ldy #0
         tya
         sta (dp),y
+        jsr drvname
         lda cnt                  ; its last 24 letters
         sec
         sbc #24
@@ -377,6 +380,10 @@ myname  lda #2
         lda UDAT
         cpx #24
         bcs -
+        pha
+        jsr asc2ck
+        sta sysname,x            ; (for System Properties)
+        pla
         jsr asc2scr
         sta bbuf,x
         inx
@@ -423,6 +430,7 @@ mtv     ldy #0                   ; PAL: a line past 263 within a frame or two
         cmp #2
         bne -
         ldy #b_ntsc - b_pal
+        sty systv
 mpal
 -       lda b_pal,y
         sta bbuf,x
@@ -432,6 +440,72 @@ mpal
         bne -
 +       jmp bufsp
 tvn     !byte 0, 0, 0
+
+; sidtype: syssid = 0 a 6581, 1 an 8580, 2 neither (SounDemoN's test: voice
+; 3's saw, just restarted, reads 3 or 2; it counts single cycles, so at
+; 1 MHz and away from the badlines)
+sidtype lda $d031
+        pha
+        lda #0
+        sta $d031
+        jsr frame
+        lda #$ff
+-       cmp $d012
+        bne -
+        sta $d412
+        sta $d40e
+        sta $d40f
+        lda #$20
+        sta $d412
+        lda $d41b
+        ldx #0
+        stx $d412
+        cmp #3
+        beq +
+        inx
+        cmp #2
+        beq +
+        inx
++       stx syssid
+        pla
+        sta $d031
+        rts
+
+; drvname: sysdrv = the drive in the path in junk: SD Card, FTP Server, or
+; its name
+drvname ldx #0
+-       lda junk+1,x
+        beq +
+        cmp #'/'
+        beq +
+        jsr asc2ck
+        sta sysdrv,x
+        inx
+        cpx #19
+        bne -
++       lda #0
+        sta sysdrv,x
+        cpx #2
+        bne +                    ; SD?
+        ldy #0
+-       lda b_sdcard,y
+        sta sysdrv,y
+        beq ++
+        iny
+        bne -
++       cpx #3                   ; ftp?
+        bne ++
+        lda junk+1
+        and #$df
+        cmp #'F'
+        bne ++
+        ldy #0
+-       lda b_ftp,y
+        sta sysdrv,y
+        beq ++
+        iny
+        bne -
+++      rts
 
 ; reuchk: carry clear if there are 16 MB: a byte in bank $f8 has to survive
 ; writes where a smaller REU would wrap around to
@@ -678,5 +752,9 @@ b_nogames !scr "no games found", 0
 b_ng1   !scr "put your .c26 games in", 0
 b_ng2   !scr "/c64u-2600/games/ on the sd", 0
 b_ng3   !scr "card or a usb stick", 0
+        !convtab "ck.ct" {
+b_sdcard !text "SD Card", 0
+b_ftp   !text "FTP Server", 0
+        }
 b_again !scr "press any key to look again", 0
         !source "buildtext.asm"

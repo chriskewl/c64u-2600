@@ -1,8 +1,8 @@
 ; C64U 2600 Loader - game metadata (the converter packs this into the game file)
 ; KEY: value lines; INSTRUCTIONS runs to the end of the file.
-; Text is shown on the C64 in 38 columns; ---- starts a new page;
+; Text is shown on the C64 in 36 columns; ---- starts a new page;
 ; a line starting with # is a heading (white). The loader adds a page of
-; the in-game keys; a game still for sale gets a BUY NOW page first
+; the in-game keys; a game still for sale gets an Order page first
 ; (BUY: its store page, made a QR code; BUYFOR: what it plays on;
 ; BUYNAME: what it's sold as; BUYLINK: the link as shown under the code,
 ; a space starting a new line;
@@ -29,39 +29,40 @@ PICTUREFILE: score255.fpi
 ; (Chris's short link to store.atariage.com/products/strike-zone-bowling-atari-2600;
 ; in capitals, which it takes, for a smaller QR code)
 BUY: HTTPS://S.CHRISKEWL.COM/8EE1
-BUYFOR: For the Atari 2600/7800
+BUYFOR: For Atari 2600 & 7800
 BUYNAME: Strike Zone Bowling
 BUYWHAT: Cartridge, box, manual and poster at AtariAge
 BUYLINK: store.atariage.com/products/ strike-zone-bowling-atari-2600
 
 INSTRUCTIONS:
-#THROWING
+#Throwing
 Push left or right to line up your
-bowler, then up to start the approach.
+bowler, then up to start the
+approach.
 
 Press fire once the shot meter has
 filled up and begins to shrink:
 
- AT 0    STRAIGHT (TINY HOOK LEFT)
- EARLY   SPIN RIGHT
- LATE    SPIN LEFT
+  At 0   Straight (tiny hook left)
+  Early  Spin right
+  Late   Spin left
 
 The further from 0, the more spin.
 Every ball rolls at the same speed.
 ----
-#SWITCHES (F7 CONFIG ON GAME PAGE)
-TV: player 1 bowls as a man on COLOR,
-as a woman on B&W.
+#Switches (F5 Config on Its Page)
+TV: player 1 bowls as a man on
+Color, as a woman on B & W.
 
-LEFT / RIGHT DIFFICULTY: player 1 / 2.
-B is novice, A is advanced (the shot
-meter moves faster).
+Left / Right Difficulty: player 1
+and 2. B is easy, A is hard (the
+shot meter moves faster).
 
-F3 SELECT changes the back wall color.
-On the title screen, up and down pick
-1 or 2 players.
+F3 (Select) changes the color of the
+back wall. On the title screen, up
+and down pick 1 or 2 players.
 ----
-#SCORING
+#Scoring
 A spare in frame 10 gives 1 bonus
 ball (+), a strike gives 2 (++).
 

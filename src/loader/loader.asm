@@ -915,6 +915,7 @@ asc2scr cmp #'@'
         * = $2000
 ckfont  !binary "ck.fnt", 2048, 2        ; the own font: the VIC reads it here
         !source "gui2.asm"
+        !source "gui3.asm"
         !source "ui.asm"
         !source "shots.asm"
 

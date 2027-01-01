@@ -18,7 +18,7 @@ import engine  # noqa: E402
 ROOT = os.path.join(HERE, '..')
 B = os.path.join(ROOT, 'build', 'loader')
 os.makedirs(B, exist_ok=True)
-for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'gui.asm', 'gui2.asm', 'ck.ct', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
+for f in ('loader.asm', 'lzdec.asm', 'ui.asm', 'gui.asm', 'gui2.asm', 'gui3.asm', 'bodies.asm', 'ck.ct', 'shots.asm', 'screens.asm', 'logo.asm', 'startup.asm'):
     shutil.copy(os.path.join(ROOT, 'src', 'loader', f), B)
 shutil.copy(os.path.join(ROOT, 'tools', 'fonts', 'ck.fnt'), B)
 public = os.environ.get('PUBLIC') == '1'
@@ -32,6 +32,8 @@ with open(os.path.join(B, 'build.asm'), 'w') as f:
     f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nENGINE0 = {int(engine0)}\n')
 with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
     f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
+with open(os.path.join(B, 'buildmade.asm'), 'w') as f:
+    f.write(f't_made  !text "{made}", 0\n')
 for v in (0, 1):
     base = engine.load_base(v)
     if base is None:

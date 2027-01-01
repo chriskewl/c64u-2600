@@ -57,6 +57,13 @@ def screen_code(ch):
     return 32
 
 
+def help_code(ch):
+    """the menu's own font (ck.fnt), and the C64's lower case set: both cases"""
+    if 'a' <= ch <= 'z':
+        return ord(ch) - 96
+    return ord(ch) if 'A' <= ch <= 'Z' else screen_code(ch)
+
+
 def read_game_txt(path):
     """KEY: value fields and the INSTRUCTIONS text"""
     fields, instr = {}, ''
@@ -82,15 +89,11 @@ QUAD = {(0, 0, 0, 0): 32, (0, 0, 0, 1): 108, (0, 0, 1, 0): 123, (0, 0, 1, 1): 98
         (0, 1, 0, 0): 124, (0, 1, 0, 1): 225, (0, 1, 1, 0): 255, (0, 1, 1, 1): 254,
         (1, 0, 0, 0): 126, (1, 0, 0, 1): 127, (1, 0, 1, 0): 97, (1, 0, 1, 1): 252,
         (1, 1, 0, 0): 226, (1, 1, 0, 1): 251, (1, 1, 1, 0): 236, (1, 1, 1, 1): 160}
-# "BUY" and "NOW" in big letters (the C64 font at twice the size, in quarter blocks)
-BIG_BUY = [[225, 236, 251, 123, 225, 97, 225, 97, 225, 97, 225, 97],
-           [225, 252, 254, 126, 225, 97, 225, 97, 124, 252, 254, 126],
-           [225, 97, 225, 97, 225, 97, 225, 97, 32, 225, 97, 32],
-           [124, 226, 226, 32, 32, 226, 226, 32, 32, 124, 126, 32]]
-BIG_NOW = [[225, 252, 225, 97, 108, 236, 251, 123, 225, 97, 32, 160],
-           [225, 160, 160, 97, 225, 97, 225, 97, 225, 97, 123, 160],
-           [225, 97, 251, 97, 225, 97, 225, 97, 225, 160, 251, 160],
-           [124, 126, 124, 126, 32, 226, 226, 32, 124, 126, 32, 226]]
+# "ORDER" in big letters (the C64 font at twice the size, in quarter blocks)
+BIG_ORDER = [[108, 236, 251, 123, 225, 236, 251, 123, 225, 236, 252, 32, 225, 236, 226, 126, 225, 236, 251, 123],
+             [225, 97, 225, 97, 225, 252, 254, 126, 225, 97, 225, 97, 225, 252, 123, 32, 225, 252, 254, 126],
+             [225, 97, 225, 97, 225, 236, 252, 32, 225, 97, 254, 126, 225, 97, 32, 32, 225, 236, 252, 32],
+             [32, 226, 226, 32, 124, 126, 124, 126, 124, 226, 126, 32, 124, 226, 226, 126, 124, 126, 124, 126]]
 WHITE, RED, CYAN, GREEN, YELLOW, LRED, LGREEN, LGREY = 1, 2, 3, 5, 7, 10, 13, 15
 
 
@@ -106,13 +109,13 @@ def qr_codes(url):
         raise SystemExit('c26: a BUY page needs the segno module (pip install segno)')
     m = segno.make(url, error='l', boost_error=True, micro=False).matrix
     bq = 2
-    n = len(m) + 2 * bq + 1
-    light = [[0 if x == 0 or y == 0 else 1 for x in range(n)] for y in range(n)]
+    n = len(m) + 2 * bq
+    light = [[int(x < n and y < n) for x in range(n + 1)] for y in range(n + 1)]
     for y, r in enumerate(m):
         for x, v in enumerate(r):
-            light[y + bq + 1][x + bq + 1] = 0 if v else 1
+            light[y + bq][x + bq] = 0 if v else 1
     return [[QUAD[(light[2 * r][2 * c], light[2 * r][2 * c + 1], light[2 * r + 1][2 * c], light[2 * r + 1][2 * c + 1])]
-             for c in range(n // 2)] for r in range(n // 2)]
+             for c in range((n + 1) // 2)] for r in range((n + 1) // 2)]
 
 
 def wrap(text, width, before='', after=' '):
@@ -128,70 +131,85 @@ def wrap(text, width, before='', after=' '):
     return lines + ([text] if text else [])
 
 
-def buy_page(fields):
-    """HOW TO page 1 of a game still for sale (BUY: its store page): the QR
-    code on the left; BUY NOW in big letters (BUY green, NOW red, right
-    justified), what it's for and what it is on the right; the store link
-    (BUYLINK, or BUY: a space starts a line) centered under it all"""
+def order_page(fields):
+    """a game still for sale (BUY: its store page): the first Help page, as
+    docs/mockups/v0.2/10-buy.png. The QR code on rows 0-14 (the C64's font is on
+    there: quarter blocks), next to it ORDER in big letters, what it's for
+    (BUYFOR), what it is (BUYNAME, BUYWHAT); the store's link (BUYLINK, or BUY: a
+    space starts a line) under it"""
     url = fields['BUY']
     qr = qr_codes(url)
-    if len(qr) > 19:
-        raise SystemExit(f'c26: BUY link too long for the QR code ({len(qr)} rows, 19 at most)')
-    col = len(qr) + 1                                  # the text: a column after the code
-    width = 39 - col                                   # (to column 38)
-    right = [(c, big[r], 0) for r, c in enumerate((LGREEN, LGREEN, GREEN, GREEN)) for big in (BIG_BUY,)]
-    right += [(c, BIG_NOW[r], 1) for r, c in enumerate((LRED, LRED, RED, RED))]
-    right += [(YELLOW, t, 0) for t in wrap(fields.get('BUYFOR', '').upper(), width)]
-    right.append((None, None, 0))
-    right += [(WHITE, t, 0) for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')).upper(), width)]
-    right += [(LGREY, t, 0) for t in wrap(fields.get('BUYWHAT', '').upper(), width)]
-    right += [(None, None, 0)] + [(LGREY, t, 0) for t in wrap('SCAN THE CODE OR VISIT:', width)]
+    if len(qr) > 15:
+        raise SystemExit(f'c26: BUY link too long for the QR code ({len(qr)} rows, 15 at most): use a short link')
+    col = 16
+    width = 39 - col
+    right = {r: (17, LGREEN, c) for r, c in enumerate(BIG_ORDER)}
+    txt = lambda c, t: (col, c, [help_code(x) for x in t])
+    r = 5
+    for t in wrap(fields.get('BUYFOR', ''), width):
+        right[r] = txt(YELLOW, t)
+        r += 1
+    r += 1
+    for t in wrap(fields.get('BUYNAME', fields.get('TITLE', '')), width):
+        right[r] = txt(WHITE, t)
+        r += 1
+    for t in wrap(fields.get('BUYWHAT', ''), width):
+        right[r] = txt(LGREY, t)
+        r += 1
+    if r > 12:
+        raise SystemExit('c26: the Order page is too long: shorten BUYNAME / BUYWHAT')
+    right[12], right[13] = txt(LGREY, 'Scan the code'), txt(LGREY, 'or visit:')
     link = fields.get('BUYLINK') or re.sub(r'^https?://', '', url, flags=re.I)
-    under = [t for part in link.upper().split() for t in wrap(part, 38, '/', '-')]
-    if max(len(qr), len(right)) + 1 + len(under) > 19:
-        raise SystemExit('c26: BUY page runs past 19 rows: shorten BUYNAME / BUYWHAT / BUYLINK')
+    under = [t for part in link.split() for t in wrap(part, 38, '/', '-')]
+    if len(under) > 3:
+        raise SystemExit('c26: the Order page is too long: shorten BUYLINK')
+    under_col = (40 - max(len(t) for t in under)) // 2
     out = bytearray([0xFD])
-    for r in range(max(len(qr), len(right))):
+
+    def run(c, color, codes):
+        if 0 in codes:
+            raise SystemExit("c26: Order page text can't have @")
+        out.extend(bytes([2, c, color]) + bytes(codes) + b'\0')
+    for r in range(15):
         if r < len(qr):
-            out += bytes([2, 0, WHITE]) + bytes(qr[r]) + b'\0'
-        if r < len(right) and right[r][0]:
-            color, t, rj = right[r]
-            codes = t if isinstance(t, list) else [screen_code(c) for c in t]
-            if 0 in codes:
-                raise SystemExit(f'c26: BUY page text can\'t have @: {t!r}')
-            out += bytes([2, col + (width - len(codes) if rj else 0), color]) + bytes(codes) + b'\0'
+            run(1, WHITE, qr[r])
+        if r in right:
+            run(*right[r])
         out.append(3)
     out.append(3)
     for t in under:
-        codes = [screen_code(c) for c in t]
-        if 0 in codes:
-            raise SystemExit(f'c26: BUY page text can\'t have @: {t!r}')
-        out += bytes([2, (40 - len(codes)) // 2, CYAN]) + bytes(codes) + b'\0'
+        run(under_col, CYAN, [help_code(x) for x in t])
         out.append(3)
     out.append(0xFF)
     return bytes(out)
 
 
-def sec_instructions(instr, fields=None):
-    out = bytearray(buy_page(fields) if fields and fields.get('BUY') else b'')
+def sec_help(instr, fields=None):
+    """the H section, Help's pages for this game: a line is 0 (text, column 3, 36
+    letters at most) or 1 (a heading, column 1; a blank row goes under it), its
+    codes and a 0; $ff ends a page, $fe the lot"""
+    out = bytearray(order_page(fields) if fields and fields.get('BUY') else b'')
     if not instr.strip():
         return bytes(out + bytes([0xFE]))
     for page in instr.split('----'):
-        lines = page.strip('\n').split('\n')
-        if len(lines) > 16:
-            raise SystemExit(f'c26: a HOW TO page has {len(lines)} lines (16 at most)')
-        for line in lines:
+        rows = 0
+        for line in page.strip('\n').split('\n'):
             head = line.startswith('#')
             t = line[1:] if head else line
-            if len(t) > 38:
-                raise SystemExit(f'c26: HOW TO line over 38 characters: {t!r}')
+            if len(t) > (38 if head else 36):
+                raise SystemExit(f'c26: Help line too long ({len(t)}): {t!r}')
             out.append(1 if head else 0)
-            out += bytes(screen_code(c) for c in t.upper())
-            out.append(0)
+            out += bytes(help_code(c) for c in t) + b'\0'
+            rows += 1
+            if head:
+                out += b'\0\0'
+                rows += 1
+        if rows > 19:
+            raise SystemExit(f'c26: a Help page has {rows} rows (19 at most)')
         out.append(0xFF)
     out.append(0xFE)
     if len(out) > 2048:
-        raise SystemExit(f'c26: HOW TO pages take {len(out)} bytes (2048 at most)')
+        raise SystemExit(f'c26: Help pages take {len(out)} bytes (2048 at most)')
     return bytes(out)
 
 
@@ -305,7 +323,7 @@ def pack(rom, bdir, gdir, out, loader='0.1', seed=0x2600):
         raise SystemExit(f'c26: no engine image for this kind of game (variant {variant}): '
                          'build the loader first (tools/release.sh)')
     secs = [(b'M', 0, meta), (b'E', 0, eng),
-            (b'I', S_PACKED | S_SCRAMBLED, scramble(lz.pack(sec_instructions(instr, fields)), seed)),
+            (b'H', S_PACKED | S_SCRAMBLED, scramble(lz.pack(sec_help(instr, fields)), seed)),  # (to v0.11: I, capitals)
             (b'P', S_PACKED | S_SCRAMBLED, sec_pictures(pics, seed)),
             (b'G', S_SCRAMBLED, scramble(sec_game(prg, base), seed))]   # chunks packed one by one
     major, minor = (int(x) for x in loader.split('.'))

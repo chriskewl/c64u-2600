@@ -498,7 +498,7 @@ def system_page():
     for head, rows in (('This Program', (('Program', 'C64U 2600'), ('Version', '0.2'), ('Build Number', '1'),
                                          ('Build Date', '2026-12-28 05:00'), ('Settings', '/Flash/saves'))),
                        ('This Computer', (('Computer', 'C64 Ultimate'), ('CPU', '64 MHz Turbo'), ('REU', '16 MB'),
-                                          ('SID 1', '$D400  8580'), ('Program Drive', 'SD Card'), ('Video', 'PAL')))):
+                                          ('SID 1', '$D400  8580'), ('Games Drive', 'SD Card'), ('Video', 'PAL')))):
         s.put(r, 1, head, WHITE)
         r += 2
         for a, b in rows:

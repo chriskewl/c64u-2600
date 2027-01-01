@@ -17,24 +17,24 @@ LICENSE: TODO (who allows its use, and how)
 SCREENSHOT: 60 400
 
 INSTRUCTIONS:
-#GOAL
+#Goal
 Slide the blocks in the left field
 until they match the pattern in the
 right field.
 
-#MOVING
+#Moving
 Jump from block to block with the
-joystick. You can only land on a block
-next to the one you're standing on,
-and only that block can be slid.
+joystick. You can only land on a
+block next to the one you're on, and
+only that block can be slid.
 ----
-#FRUIT AND MONSTERS
+#Fruit and Monsters
 Land on a block with fruit for extra
 points.
 
 Monsters chase you and push blocks
 around to undo your work.
 
-Fire throws away a block that's about
-to hit you. You only get a few of
-these, and your score earns them.
+Fire throws away a block that's
+about to hit you. You only get a few
+of these, and your score earns them.
