@@ -298,6 +298,8 @@ there's one package.
 - Turbo Test: a file saved over the serial bus at turbo speed with pauses over about 8 ms goes bad; stay at
   1 MHz from OPEN to CLOSE. Checked: nothing to change here. src/ has no KERNAL file or serial calls (v0.11
   neither); every save goes through the Ultimate's command interface.
+- Turbo Test, 05:47: reading over the serial bus at turbo speed goes bad the same way. Nothing to change
+  either: games, lists and settings are read through the command interface (they didn't test that way).
 - GUI Standard v1.23 is ready. For v0.2, if Chris says to take it up: the Program Requirements table (README
   and release page), F6 = About only on main screens (check the other screens), all SIDs up to 8 in System
   Properties. The Ultimate II+ REU wait doesn't matter: we need the turbo, and it has none.
