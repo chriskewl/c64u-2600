@@ -1125,7 +1125,7 @@ tvn     !byte 0, 0, 0
 ; findsids: every SID, up to 8, the way the GUI standard's demo does it: a
 ; SID's oscillator 3 reads 0 for as long as its test bit is on, then counts
 ; up. An empty address can't do that, and a copy of a SID found before moves
-; that one too. An ARMSID reads $ff, not 0, while it's held (measured
+; that one too. WORKAROUND W9: an ARMSID reads $ff, not 0, while it's held (measured
 ; 2027-01-01). At 1 MHz. ($df00 and up: the REU and command interface)
 findsids
         lda $d031
@@ -1529,7 +1529,7 @@ turbochk
         clc
         rts
 
-; mhzline: TURBO: nn MHZ in bbuf, A = the speed. The Ultimate keeps the turbo
+; mhzline: TURBO: nn MHZ in bbuf, A = the speed. WORKAROUND W8: the Ultimate keeps the turbo
 ; off for the first 2.6 seconds or so of a program it starts, whatever $d031
 ; says: so it's timed again until it's fast, for about 4 seconds at most
 mhzline lda #80

@@ -341,3 +341,6 @@ there's one package.
 - The tests are in 2600/v0.2-test/tests/ too. v0.2-test/games has Qb (Chris's private copy: only there, never in a zip).
 - Simulator: SHORT=, SHORTAT=mid, SHORTF= (files that arrive damaged), REUDROP= (a lost REU transfer).
 - Next, stage 3 part 2: settings backups (the Saving group in Config).
+- Workarounds have numbers now (GUI Standard, 2027-01-01): in our code W1, W3, W8 and W9, as WORKAROUND Wn. W2, W4 and W7
+  don't touch us (no serial bus; a folder holds 63 games at most). W5 matters for the backups: they can be on an FTP
+  folder. W6: we don't use FILE_STAT.
