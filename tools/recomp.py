@@ -506,6 +506,11 @@ def main():
         f.write(f"TOPLINE = {args.topline}\n")
         f.write(f"GSUB = {6 if args.hz == 50 else 5}   ; game frame in pacing units ({args.hz} Hz)\n")
         f.write("game_reset = L_%04x\n" % (0xF000 | ((rom[0xFFC] | rom[0xFFD] << 8) & 0xFFF)))
+        if not BANKED:           # bit 7: it reads CXM0FB, CXM1FB, CXBLPF or CXPPMM (render.asm, pxall)
+            use = any(op not in ('STA', 'STX', 'STY', 'SAX') and md in ('zp', 'zpx', 'zpy', 'abs', 'abx', 'aby') and
+                      (lambda t: not t & 0x1080 and (md not in ('zp', 'abs') or 4 <= t & 15 < 8))
+                      (opd[0] | (opd[1] << 8 if len(opd) > 1 else 0)) for _, op, md, _, opd in insts.values())
+            f.write(f"cxuse   !byte ${0x80 if use else 0:02x}\n")
         f.write("\n".join(out) + "\n")
         if not args.compact:
             f.write("\n        !align $ff, 0\n")

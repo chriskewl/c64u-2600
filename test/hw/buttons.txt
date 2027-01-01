@@ -1,9 +1,9 @@
 TEST    Joystick: 3 Buttons with no buttons there
 # v0.2 stage 4. No C64U2600.INI in /Flash/saves. Saves nothing. Buttons 2 and 3 have to stay gray and do nothing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 41" WITHIN 30
+EXPECT  "BUILD 44" WITHIN 30
 WAIT    10
-EXPECT  "of 2" WITHIN 12
+EXPECT  "of 3" WITHIN 12
 KEYS    F5
 EXPECT  "Group 1/6" WITHIN 3
 KEYS    "+" WAIT:200 "+" WAIT:200 "+" WAIT:200 "+" WAIT:200 "+"
@@ -24,10 +24,10 @@ SHOT    left
 KEYS    LEFT WAIT:300 RETURN
 EXPECT  "Group 6/6" WITHIN 3
 KEYS    BACK
-EXPECT  "of 2" WITHIN 5
+EXPECT  "of 3" WITHIN 5
 KEYS    J2DOWN
-EXPECT  "2 of 2" WITHIN 3
+EXPECT  "2 of 3" WITHIN 3
 KEYS    J2FIRE
-EXPECT  "7 Shots" WITHIN 8
+EXPECT  "2 Shots" WITHIN 8
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

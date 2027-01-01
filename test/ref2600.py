@@ -148,7 +148,7 @@ def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, s
     mem.lpf = lpf
     if coll_top is not None:
         import tia
-        mem.coll = tia.Collisions(coll_top)
+        mem.coll = tia.Collisions(coll_top, all=mem.nbanks == 1)
     cpu = CPU(memory=mem)
     mem.cpu = cpu
     cpu.cur_cycles = 0

@@ -50,6 +50,11 @@ bdy=$85
 fr=$86
 hit=$87
 score=$88
+cx=$90                   ; all eight collision registers, each frame (test/stellaram.py)
+ENAM1=30
+RESM1=19
+HMM0=34
+HMM1=35
         * = $f800
 start   sei
         cld
@@ -79,6 +84,7 @@ start   sei
         bne -
         sta RESP1
         sta RESBL
+        sta RESM1
         lda #$20
         sta NUSIZ0
         lda #5
@@ -128,6 +134,7 @@ line    sta WSYNC
         bne +
         ldx mon
 +       stx ENAM0
+        stx ENAM1
         sta WSYNC                ; (two lines each)
         dey
         ldx #0
@@ -162,6 +169,11 @@ move    lda #0
         sta AUDV0
         lda #$10                 ; the block goes across, again and again
         sta HMP1
+        lda #$20
+        sta HMM1
+        lda #$f0
+        sta HMM0
+        sta HMBL
         lda #$1e
         sta COLUP0
         lda #$84
@@ -206,14 +218,36 @@ move    lda #0
         adc bdy
         adc bdy
         sta by
-        cmp #20
+        cmp #3                   ; (into the walls)
         bcc +
-        cmp #180
+        cmp #188
         bcc ++
 +       lda bdy
         eor #$fe
         sta bdy
-++      ldx #0
+++      ldx #7                   ; keep them, show them: the walls' color
+-       lda $30,x
+        and #$c0
+        sta cx,x
+        dex
+        bpl -
+        lda cx+6
+        lsr
+        ora cx+5
+        lsr
+        lsr
+        ora cx+4
+        sta COLUPF
+        lda cx+7
+        lsr
+        lsr
+        lsr
+        lsr
+        eor #$84
+        eor cx+4
+        eor cx+6
+        sta COLUPF
+        ldx #0
         lda CXPPMM               ; touching?
         bpl +
         ldx #$46

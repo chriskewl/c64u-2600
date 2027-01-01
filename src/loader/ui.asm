@@ -137,6 +137,30 @@ sbput   sta (dp),y               ; A at column Y, color X
         pla
         sta dp+1
         rts
+; sides: the box's sides, from the title bar to the status bar: with the title
+; bar (the status bar's row: gmrow), and again with the status bar
+sides   ldx brw
+        cpx #1
+        bne sdl
+        ldx gmrow
+sdl     dex
+        cpx #2
+        bcc +
+        stx sbrow
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        ldy #0
+        jsr side1
+        ldy #39
+        jsr side1
+        ldx sbrow
+        bne sdl
++       rts
+side1   lda #$5d
+        ldx #DGREY
+        jmp sbput
 sbcol   !byte 0
 sbrow   !byte 0
 sbw     !byte 0

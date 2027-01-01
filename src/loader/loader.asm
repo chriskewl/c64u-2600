@@ -300,11 +300,11 @@ clrrow  lda rowlo,x
         sta dp
         lda rowhi,x
         sta dp+1
-        ldy #39
+        ldy #38                  ; (the lines down the sides stay)
         lda #32
 -       sta (dp),y
         dey
-        bpl -
+        bne -
         rts
 
 ; ------------------------------------------------------------------ UCI

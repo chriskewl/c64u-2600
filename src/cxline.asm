@@ -14,6 +14,9 @@
 ; and the line's collisions aren't stored: they belong to the drawn picture.
 cxline  lda #0
         sta cxl
+!ifdef CXALL {
+        jsr obmclr
+}
         lda fline                ; drow = fline - TOPLINE
         sec
         sbc #<TOPLINE
@@ -25,6 +28,10 @@ cxline  lda #0
         bcc +
 cx_appj jmp cx_app
 +       stx drow
+!ifdef CXALL {
+        bit cxuse                ; (then missiles and the ball count too)
+        bmi cx_fp
+}
         lda gn0                  ; no player graphics all line: no collisions
         ora gn0+1                ; (every one the renderer detects is a
         ora go0                  ; player pixel), just the writes
@@ -53,6 +60,10 @@ cx_fp   jsr p1scan               ; the fingerprint (as finalize's pass 1)
         bne cx_chg
         lda CXLN,y               ; unchanged since drawn: same collisions
         sta cxl
+!ifdef CXALL {
+        lda CXLN2,y
+        sta cxl2
+}
 cx_app  lda #0                   ; the writes only
         sta ri
 -       ldx ri
@@ -110,6 +121,11 @@ cx_chg  lda #0                   ; changed: replay, players up to each write
 cx_end  lda cxl
         ora cxlat
         sta cxlat
+!ifdef CXALL {
+        lda cxl2
+        ora cxlat2
+        sta cxlat2
+}
         inc fline
         bne +
         inc fline+1
@@ -119,6 +135,14 @@ cx_end  lda cxl
 cxcomp  lda RREG+VBLANK_
         and #2
         bne +                    ; blanked: nothing drawn, no collisions
+!ifdef CXALL {
+        bit cxuse
+        bpl cxc_p
+        jsr draw_ball
+        jsr draw_m1
+        jsr draw_m0
+cxc_p
+}
         jsr draw_p1
         jmp draw_p0
 +       rts

@@ -3,6 +3,11 @@
         !to "m2.bin", plain
         !initmem 0
         !source "../../src/renderzp.asm"
+!ifdef COLL {
+!ifndef BANKED {
+CXALL   = 1                      ; every collision (render.asm)
+}
+}
 IMG     = $8000
 COLSTEP = 208
         * = $1000

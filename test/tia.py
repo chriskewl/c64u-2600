@@ -133,13 +133,15 @@ class TIA:
         r = self.r
         if r[VBLANK] & 2:
             return 0
-        p0 = self.player_on(0, x)
-        p1 = self.player_on(1, x)
-        if not (p0 or p1):
+        p0, p1 = self.player_on(0, x), self.player_on(1, x)
+        bl, m0, m1 = bool(self.ball_on(x)), self.missile_on(0, x), self.missile_on(1, x)
+        if not (p0 or p1 or bl or m0 or m1):
             return 0
-        o = (self.pf_bit(x) | int(self.ball_on(x)) << 1 | int(self.missile_on(0, x)) << 2
-             | int(self.missile_on(1, x)) << 3)
-        return (o if p0 else 0) | ((o << 4) if p1 else 0)
+        pf = bool(self.pf_bit(x))
+        o = pf | bl << 1 | m0 << 2 | m1 << 3
+        return ((o if p0 else 0) | ((o << 4) if p1 else 0)
+                | (m0 and pf) << 8 | (m0 and bl) << 9 | (m1 and pf) << 10 | (m1 and bl) << 11
+                | (bl and pf) << 12 | (p0 and p1) << 13 | (m0 and m1) << 14)
 
     def write(self, reg, val, pos):
         r = self.r
@@ -233,14 +235,18 @@ def render(events, nframes_max=100000):
 # collision registers: which latch bit gives bit 7 / bit 6 (as runtime.asm)
 CXM7 = (0x40, 0x08, 0x01, 0x10, 0, 0, 0, 0)
 CXM6 = (0x04, 0x80, 0x02, 0x20, 0, 0, 0, 0)
+# the second latch (all=True: single-bank games): bits 8-14 of cx()
+CXM7 = CXM7[:4] + (0x100, 0x400, 0x1000, 0x2000)
+CXM6 = CXM6[:4] + (0x200, 0x800, 0, 0x4000)
 
 
 class Collisions:
     """Collisions for the reference model, worked out line by line as the
     game runs, the way the C64 renderer does: a line's collisions count when
     the line ends, only for the 192 shown lines (from frame line 'top')."""
-    def __init__(self, top):
+    def __init__(self, top, all=True):
         self.tia = TIA()
+        self.all = all           # (our engine's bank-switched games only have bits 0-7)
         self.top = top
         self.pending = {}
         self.next = None
@@ -297,4 +303,4 @@ class Collisions:
             _, pos, reg, val = sched[k]
             tia.write(reg, val, pos)
             k += 1
-        self.latch |= bits
+        self.latch |= bits if self.all else bits & 0xFF

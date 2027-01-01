@@ -19,7 +19,7 @@ NONEWER = $40
 OWNBITS = $01                    ; cfg_sw's bits that are settings of a game
 PK      = BUFB                   ; the picker's entries: 64 bytes each: kind, name, 0
 pord    = $fa00                  ; the entries, sorted (under the KERNAL)
-MAXP    = 144
+MAXP    = 140
 MAXPF   = 100                    ; files (gray): no more than this, so the folders fit
 PROWS   = 13                     ; its rows, in two columns
 

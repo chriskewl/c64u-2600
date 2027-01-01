@@ -270,7 +270,7 @@ bgln    ldx bg,y
         lda bi
         cmp bn
         bne -
-        rts
+        jmp sides
 blabel  ldx #0
         stx gt
 -       sty grow
@@ -420,7 +420,7 @@ gkm     !byte 0
 gkoff   !byte 0
 
 ; ------------------------------------------------------------------ scroll bar
-; gsbar: column 39 from row 2, ROWS high: gstop = first shown, A = how many
+; gsbar: column 38 from row 2, ROWS high: gstop = first shown, A = how many
 gsbar   sta gsn
         cmp #ROWS + 1
         bcs +
@@ -468,7 +468,7 @@ gsbar   sta gsn
         sta dp
         lda rowhi,x
         sta dp+1
-        ldy #39
+        ldy #38
         lda gt
         cmp gsp
         bcc +
@@ -1139,7 +1139,11 @@ dlrow   lda di
         sta dp
         lda rowhi,x
         sta dp+1
-        ldy #38
+        ldy #38                  ; (up to the scroll bar, if there is one)
+        lda nview
+        cmp #ROWS + 1
+        bcc *+3
+        dey
 -       lda #$a0
         ldx #CYAN
         jsr sbput

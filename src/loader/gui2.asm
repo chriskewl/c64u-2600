@@ -6,14 +6,20 @@
 gamepage
         lda #SC_GP
         sta scrid
+        jsr mkview               ; (its place in the list)
+        lda cur                  ; everything from the Ultimate first: then the
+        sta ig                   ; page can be drawn in one go
+        jsr gameptr
+        jsr readhdr
+        ldy #63
+        lda (tp),y
+        sta gpbad
+        jsr picinfo              ; pictures to show?
         jsr frame_
         lda #23
         sta gmrow
-        jsr mkview               ; (its place in the list)
         lda cur
-        sta ig
         jsr gameptr
-        jsr readhdr
         jsr gtitle
         jsr gtbar
         jsr byline
@@ -141,16 +147,7 @@ gamepage
         lda #MGREY
         jsr text
         !text "Player 2", 0
-+       lda #0
-        sta gpbad
-        sta npics
-        lda cur
-        jsr gameptr
-        ldy #63
-        lda (tp),y
-        sta gpbad
-        jsr picinfo              ; pictures to show?
-        lda gpbad
++       lda gpbad
         beq gphint
         lda #<t_back_
         ldy #>t_back_

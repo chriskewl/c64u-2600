@@ -1,0 +1,28 @@
+; C64U 2600 - 2048 2600 by Chester, https://github.com/chesterbr/2048-2600 (MIT license; its 2048.bin, 2K)
+TITLE: 2048
+VERSION: 2014
+AUTHOR: Chester, Ben Combee, SvOlli
+PUBLISHER: Homebrew
+RELEASED: 2014
+GENRE: Puzzle
+PLAYERS: 1-2
+REGION: NTSC
+CONTROLS: Joystick
+DIFFICULTY: B B
+TV: COLOR
+LICENSE: MIT, (c) 2014 Chester
+SCREENSHOT: 40 300 900 1700
+
+INSTRUCTIONS:
+#One Player
+Fire starts. The joystick slides all
+the tiles one way; two with the same
+number join into one.
+
+Make the 2048 tile to win. The game
+goes on until nothing can move.
+----
+#Two Players
+F3 (Select): one or two players.
+Both share one board: you keep
+playing for as long as tiles join.

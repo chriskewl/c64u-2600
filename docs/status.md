@@ -429,6 +429,25 @@ there's one package.
 - C64U-Gold, build 41: Catch, Qb, Strike Zone run from the menu (engines: STOPPED at the last key, "timed out", the hub);
   Strike Zone in and out twice: PASS. Build 40: joystick and startup PASS (startup's 2nd try: the 1st time the server
   was slow and the list came after the test's 12 seconds).
-- **What the engine can't do yet, most wanted first:** (1) collisions of player with player, missiles and ball with the
-  playfield, missile with missile (CXM0FB, CXM1FB, CXBLPF, CXPPMM read 0); (2) 8K and 16K bank-switched games (F8, F6);
-  (3) paddles; (4) 8K E0/FE/3F, 12K FA, ARM games.
+
+### Sides, 2048, every collision (2027-01-01, build 44)
+
+- Lines down both sides (`sides` in ui.asm), drawn with the title bar and again with the status bar; clrrow leaves columns 0 and
+  39 alone; scroll bars moved to column 38.
+- A game's page reads everything from the Ultimate before it clears the screen (Chris saw it drawn in pieces).
+  `test/drawlog.py` lists the screens that talk to the Ultimate in the middle of drawing: only F2 Disk now, on purpose.
+- **Strike Zone Xmas is out, Strike Zone Bowling (games/sz50, PAL50) is in** (Chris, 2027-01-01). Released 2025 and the
+  two authors are from AtariAge's store page, where it's for sale: before a release, Chris needs the authors' OK for
+  the full regular game (the OK we have on record was for the Xmas one). Its last three pictures need better frames.
+- **2048** by Chester (MIT license, github.com/chesterbr/2048-2600, cloned to /home/claude/chesterbr): the first game from
+  somewhere else. 2K, pixel perfect, games/2048. The license allows putting it in a release, with its notice.
+- **All collisions**, in single-bank games (CXALL: pxall in render.asm, cxlat2): who was at each pixel of the line (OBM). Only
+  when the game reads CXM0FB, CXM1FB, CXBLPF or CXPPMM (cxuse, from recomp.py). Bank-switched games still read 0 there.
+- Checked against Stella with `test/stellaram.py` (Catch keeps all 8 registers in RAM): 397 frames, 0 differ. Never seen in
+  that run: P0 with the playfield, missiles with the ball.
+- Full-size 4K games with collisions need `--compact` in options; trygame.py tries it by itself.
+- Passed: games (U64-II, build 44: 2048, Catch, Strike Zone, the picture viewer), build 43: startup, help-about (U64-II),
+  joystick, list-favorites (C64CU). config, build 44. Not run since build 39: backup, backup-newer, look, crash, ntsc.
+- tests/ on the share: Catch is in tests/CATCH.C26; games.txt needs it in games/, the others expect 3 games.
+- **What the engine can't do yet, most wanted first:** (1) 8K and 16K bank-switched games (F8, F6); (2) paddles; (3) 8K E0/FE/3F,
+  12K FA, ARM games.

@@ -21,6 +21,11 @@
         !cpu 6502
         !to "game.prg", cbm
         !source "renderzp.asm"   ; (first: zero page wherever it is used)
+!ifdef COLL {
+!ifndef BANKED {
+CXALL   = 1                      ; every collision (render.asm)
+}
+}
 IMG     = $8000          ; picture: 80 columns, a page apart (COLSTEP)
 ; Columns a whole page apart: the line code reads each column with
 ; LDX abs,Y, which takes a cycle more when the read crosses a page. With

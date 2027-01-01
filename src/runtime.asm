@@ -565,6 +565,9 @@ iw_s5   cmp #5                   ; RIOT: the general path
         bne iw_s2s
         lda #0
         sta cxlat
+!ifdef CXALL {
+        sta cxlat2
+}
         jmp iw_rec
 iw_s2s  jsr snd_write            ; 2: sound (RSYNC is ignored there)
         jmp iw_x
@@ -600,6 +603,9 @@ iowrite_n
         bne +
         lda #0
         sta cxlat
+!ifdef CXALL {
+        sta cxlat2
+}
 +       cpx #$2b                 ; HMCLR zeroes the motion registers
         bne +
         lda #0
@@ -647,6 +653,10 @@ shifts  !byte 0, 3, 6, 10
 ;            CXM0P CXM1P CXP0FB CXP1FB CXM0FB CXM1FB CXBLPF CXPPMM
 cxm7    !byte $40,  $08,  $01,  $10,   0,     0,     0,     0
 cxm6    !byte $04,  $80,  $02,  $20,   0,     0,     0,     0
+!ifdef CXALL {                   ; and cxlat2's
+cxn7    !byte 0,    0,    0,    0,     1,     4,     $10,   $20
+cxn6    !byte 0,    0,    0,    0,     2,     8,     0,     $40
+}
 
 ; wkind: per register (TIA $00-$3f, RIOT $40-$7f), what iow does with a write:
 ; 0 record, 1 record unless unchanged, 2 drop (sound, RSYNC), 3 WSYNC,
@@ -748,7 +758,21 @@ ioread
         tya
         ora #$40
         tay
-++      tya
+++
+!ifdef CXALL {
+        lda cxlat2
+        and cxn7,x
+        beq +
+        ldy #$80
++       lda cxlat2
+        and cxn6,x
+        beq +
+        tya
+        ora #$40
+        tay
++
+}
+        tya
         jmp r_done
 +       lda #0                   ; paddles
 r_done  sta tval

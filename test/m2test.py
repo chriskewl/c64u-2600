@@ -49,7 +49,8 @@ while j<NF:
         if fstart is not None: cyc.append(cpu.processorCycles-fstart)
         fstart=cpu.processorCycles
         drawn = ('rskip' not in L) or mem[L['rskip']]==0x80 or not os.environ.get('SKIPTEST')
-        if j in CHECK and j>=2 and drawn:
+        if j in CHECK and j>=2 and drawn and len(frames[j-2])<TOP+192: print('frame',j-2,'is only',len(frames[j-2]),'lines: not checked')   # (a game that restarts in the middle)
+        elif j in CHECK and j>=2 and drawn:
             got=imgnow(); exp=expect(j-2)
             bad=sum(1 for y in range(192) for x in range(160) if got[y][x]!=exp[y][x])
             badl=[y for y in range(192) if got[y]!=exp[y]]

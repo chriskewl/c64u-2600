@@ -1,9 +1,9 @@
 TEST    Look and Sound, screensaver
 # No C64U2600.INI in /Flash/saves before it; nothing is saved. HANDS OFF while it loads.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 41" WITHIN 30
+EXPECT  "BUILD 44" WITHIN 30
 WAIT    10
-EXPECT  "of 2" WITHIN 12
+EXPECT  "of 3" WITHIN 12
 KEYS    F5
 EXPECT  "Group 1/6" WITHIN 3
 KEYS    "+" WAIT:400 "+" WAIT:400 "+" WAIT:400 DOWN WAIT:400 LEFT
@@ -14,7 +14,7 @@ KEYS    DOWN WAIT:400 DOWN WAIT:400 DOWN WAIT:400 RETURN
 EXPECT  "CPU 64MHz" WITHIN 3
 SHOT    look
 KEYS    F5
-EXPECT  "of 2" WITHIN 5
+EXPECT  "of 3" WITHIN 5
 SHOT    list
 WAIT    60
 WAIT    4
@@ -22,15 +22,15 @@ SHOT    saver
 WAIT    11
 SHOT    saver2
 KEYS    "S"
-EXPECT  "1 of 2" WITHIN 4
+EXPECT  "1 of 3" WITHIN 4
 SHOT    awake
 KEYS    RETURN
-EXPECT  "2 Shots" WITHIN 6
+EXPECT  "4 Shots" WITHIN 6
 KEYS    RETURN
 WAIT    14
 SHOT    game
 KEYS    BACK
-EXPECT  "of 2" WITHIN 10
+EXPECT  "of 3" WITHIN 10
 SHOT    back
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

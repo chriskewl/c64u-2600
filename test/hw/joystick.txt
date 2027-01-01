@@ -1,15 +1,15 @@
 TEST    Joystick: Menu, Test Joystick, its settings
-# v0.2 stage 4. Needs v0.2-test/games with Qb and Strike Zone Xmas and no C64U2600.INI in /Flash/saves. Saves nothing.
+# v0.2 stage 4. Needs v0.2-test/games with 2048, Qb and Strike Zone and no C64U2600.INI in /Flash/saves. Saves nothing.
 # Buttons 2 and 3 can't be pressed from here: by hand.
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 41" WITHIN 30
+EXPECT  "BUILD 44" WITHIN 30
 WAIT    10
-EXPECT  "of 2" WITHIN 12
+EXPECT  "of 3" WITHIN 12
 KEYS    J2DOWN
-EXPECT  "2 of 2" WITHIN 3
+EXPECT  "2 of 3" WITHIN 3
 KEYS    J2UP
-EXPECT  "1 of 2" WITHIN 3
+EXPECT  "1 of 3" WITHIN 3
 KEYS    J2FIRE:2600
 EXPECT  "Pick a job." WITHIN 5
 SHOT    menu
@@ -20,7 +20,7 @@ KEYS    J2FIRE:2600
 EXPECT  "Pick a job." WITHIN 5
 SHOT    config-menu
 KEYS    J2UP WAIT:300 J2FIRE
-EXPECT  "of 2" WITHIN 5
+EXPECT  "of 3" WITHIN 5
 KEYS    F5
 EXPECT  "Group 1/6" WITHIN 3
 KEYS    "+" WAIT:200 "+" WAIT:200 "+" WAIT:200 "+" WAIT:200 "+"
@@ -45,9 +45,9 @@ SHOT    all
 KEYS    J2LEFT:2600
 EXPECT  "Group 6/6" WITHIN 6
 KEYS    BACK
-EXPECT  "of 2" WITHIN 5
+EXPECT  "of 3" WITHIN 5
 KEYS    J2FIRE
-EXPECT  "2 Shots" WITHIN 8
+EXPECT  "4 Shots" WITHIN 8
 WAIT    1
 KEYS    J2FIRE:2600
 EXPECT  "Favorite" WITHIN 5
@@ -55,6 +55,6 @@ SHOT    game-menu
 KEYS    BACK
 GONE    "Pick a job."
 KEYS    BACK
-EXPECT  "of 2" WITHIN 5
+EXPECT  "of 3" WITHIN 5
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

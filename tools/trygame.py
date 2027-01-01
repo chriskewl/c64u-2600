@@ -89,7 +89,7 @@ def probe(path, seeds, frames):
     for s in range(1, seeds + 1):
         ref2600.run(rom, 10**12, 76 * lpf * frames, pcs=pcs, rts=rts, script=scripts.make(s, frames + 100), lpf=lpf)
     r.update(lpf=lpf, pcs=sorted(0xF000 | p & 0xFFF for p in pcs if p & 0x1000), ram=sum(1 for p in pcs if not p & 0x1000),
-             rts=sorted(rts), regs=sorted(regs), coll=any(x < 8 for x in regs), paddles=any(8 <= x < 12 for x in regs))
+             rts=sorted(rts), coll=any(x < 8 for x in regs), paddles=any(8 <= x < 12 for x in regs))
     print(json.dumps(r))
 
 
@@ -147,10 +147,21 @@ def main():
             open(os.path.join(W, 'extra.txt'), 'a').write(f' {miss[0]:x}')
         notes = [f'{r["lines"]} lines, top {r["top"]}, {r["height"]} high']
         notes += ['collisions'] * r['coll'] + ['PADDLES'] * r['paddles'] + ['lines a frame change'] * (not r['steady']) + [f'code in RAM ({r["ram"]})'] * (r['ram'] > 0)
-        # the engine (and the reference) only have the players' collisions with the playfield, ball and missiles
-        no = [n for x, n in ((4, 'missile 0 and playfield/ball'), (5, 'missile 1 and playfield/ball'), (6, 'ball and playfield'),
-                             (7, 'player and player, missile and missile')) if x in r['regs']]
-        notes += ['READS COLLISIONS WE DO NOT HAVE: ' + '; '.join(no)] * bool(no)
+        # does it fit in the real program? (--compact: smaller code, a bit slower)
+        for opt in ('', ' --compact'):
+            if opt:
+                o = open(os.path.join(W, 'options')).read().strip()
+                open(os.path.join(W, 'options'), 'w').write(o + opt + '\n')
+            b = subprocess.run([os.path.join(ROOT, 'build.sh'), R, 'try-' + name, W], capture_output=True, text=True)
+            if b.returncode == 0:
+                break
+        for e in ('prg', 'cfg'):
+            if os.path.exists(os.path.join(ROOT, 'out', f'try-{name}.{e}')):
+                os.remove(os.path.join(ROOT, 'out', f'try-{name}.{e}'))
+        if b.returncode:
+            notes.append('DOES NOT FIT: ' + ([x for x in (b.stderr + b.stdout).split('\n') if 'rror' in x] or ['?'])[0][-90:])
+        elif opt:
+            notes.append('compact')
         try:
             c = subprocess.run([os.path.join(ROOT, 'test', 'check.sh'), R, 'try-' + name, W, str(a.f), '7'], capture_output=True, text=True, timeout=900)
         except subprocess.TimeoutExpired:

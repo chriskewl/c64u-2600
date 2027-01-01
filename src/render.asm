@@ -179,6 +179,9 @@ finalize
         lda #0
         sta vis
         sta cxl
+!ifdef CXALL {
+        jsr obmclr
+}
         lda fline                ; drow = fline - TOPLINE (16-bit: PAL
         sec                      ; pictures run past frame line 255)
         sbc #<TOPLINE
@@ -280,6 +283,10 @@ fz_end  lda vis
         ldy drow                 ; this line's collisions, for the frames
         lda cxl                  ; that don't draw it again
         sta CXLN,y
+!ifdef CXALL {
+        lda cxl2
+        sta CXLN2,y
+}
         jmp fz_lat
 }
 +
@@ -289,9 +296,18 @@ fz_end  lda vis
         ldy drow
         lda CXLN,y
         sta cxl
+!ifdef CXALL {
+        lda CXLN2,y
+        sta cxl2
+}
 fz_lat  lda cxl
         ora cxlat
         sta cxlat
+!ifdef CXALL {
+        lda cxl2
+        ora cxlat2
+        sta cxlat2
+}
 }
 +       inc fline
         bne +
@@ -1197,6 +1213,12 @@ plot    cmp sx0
         bpl pl_go
         jsr pxcol                ; (keeps A)
 pl_go
+!ifdef CXALL {
+        bit cxuse                ; the other pairs, if the game looks at them
+        bpl pl_no
+        jsr pxall                ; (keeps A)
+pl_no
+}
 }
         lsr
         tay
@@ -1223,6 +1245,10 @@ draw_p  stx nsav
         txa
         ora #$80
         sta pcol
+!ifdef CXALL {
+        lda pxid_p,x
+        sta pxid
+}
         lda RREG+VDELP0_,x
         lsr
         bcc +
@@ -1300,6 +1326,10 @@ draw_m0 ldx #0
 draw_m1 ldx #1
 draw_m  lda #0
         sta pcol
+!ifdef CXALL {
+        lda pxid_m,x
+        sta pxid
+}
         lda RREG+ENAM0_,x
         and #2
         bne +
@@ -1346,6 +1376,10 @@ draw_m  lda #0
 draw_ball
         lda #0
         sta pcol
+!ifdef CXALL {
+        lda #4
+        sta pxid
+}
         lda RREG+VDELBL_
         lsr
         bcc +
@@ -1415,7 +1449,7 @@ copyoff !byte 0, 0, 0
 ; with their last result; a skipped picture's changed lines are worked out
 ; by cxline (cxline.asm). cxlat bits: 0-3 P0 with PF, BL, M0, M1;
 ; 4-7 the same for P1. P0-P1, M0-M1 and the missile/ball-playfield pairs
-; aren't detected (they read as 0).
+; are in pxall, in single-bank games (CXALL); bank-switched games read them as 0.
 cxl     !byte 0                  ; this line's collisions
 cxlat   !byte 0                  ; since the last CXCLR
 pcol    !byte 0                  ; $80 + player while drawing a player
@@ -1529,6 +1563,108 @@ pxrun   sta pxs
         adc #160
 +       cmp pxw
         rts
+!ifdef CXALL {
+; the rest: P0-P1, the missiles and the ball with the playfield and with each
+; other (cxlat2). OBM has who was at each pixel of the line so far; every
+; object, drawn in whatever order, looks who is there already. cxl2, cxlat2:
+; 0 M0-PF, 1 M0-BL, 2 M1-PF, 3 M1-BL, 4 BL-PF, 5 P0-P1, 6 M0-M1. Only when
+; the game reads CXM0FB, CXM1FB, CXBLPF or CXPPMM (cxuse, from recomp.py)
+cxl2    !byte 0
+cxlat2  !byte 0
+obmuse  !byte 0
+pxid    !byte 0                  ; 1 M0, 2 M1, 4 ball, 8 P0, 16 P1
+pxid_m  !byte 1, 2
+pxid_p  !byte 8, 16
+pxall   sta pxx
+        stx pxsx
+        sty pxsy
+        tax
+        lda #$80
+        sta obmuse
+        lda OBM,x
+        sta pxb
+        ora pxid
+        sta OBM,x
+        lda pxid
+        cmp #8
+        bcs pa_pl
+        cmp #2
+        beq pa_m1
+        bcs pa_bl
+        lda pxb                  ; missile 0
+        and #2
+        beq +
+        lda #$40
++       sta pxs
+        lda pxb
+        and #4
+        beq +
+        lda #2
++       ora pxs
+        ldy #1
+        bne pa_pf
+pa_m1   lda pxb                  ; missile 1
+        and #1
+        beq +
+        lda #$40
++       sta pxs
+        lda pxb
+        and #4
+        asl
+        ora pxs
+        ldy #4
+        bne pa_pf
+pa_bl   lda pxb                  ; the ball
+        and #1
+        asl
+        sta pxs
+        lda pxb
+        and #2
+        asl
+        asl
+        ora pxs
+        ldy #16
+pa_pf   ora cxl2
+        sta cxl2
+        sty pxs                  ; the playfield here?
+        tya
+        and cxl2
+        bne pa_end               ; (known already)
+        lda pxx
+        lsr
+        lsr
+        sta pfn
+        jsr pfon
+        beq pa_end
+        lda pxs
+        ora cxl2
+        sta cxl2
+pa_end  ldx pxsx
+        ldy pxsy
+        lda pxx
+        rts
+pa_pl   eor #24                  ; a player: the other one there?
+        and pxb
+        beq pa_end
+        lda cxl2
+        ora #$20
+        sta cxl2
+        bne pa_end
+; obmclr: a new line
+obmclr  lda #0
+        sta cxl2
+        bit obmuse
+        bpl +
+        sta obmuse
+        ldx #79
+-       sta OBM,x
+        sta OBM+80,x
+        dex
+        bpl -
++       rts
+OBM     !fill 160, 0
+CXLN2   !fill 192, 0
+}
 ; CXLN: each line's collisions when it was last drawn (unchanged lines reuse them)
 !ifdef BANKED {                  ; (after the resident helpers, before WAITK)
 CXLN    = $e640

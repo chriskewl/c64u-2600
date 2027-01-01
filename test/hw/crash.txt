@@ -1,21 +1,21 @@
 TEST    Crash screen, Restart, Quit
 # The @ key (test builds only). The report says ZZ: never send it, never scan it with Submit.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 41" WITHIN 30
+EXPECT  "BUILD 44" WITHIN 30
 WAIT    10
-EXPECT  "of 2" WITHIN 12
+EXPECT  "of 3" WITHIN 12
 KEYS    "@"
 EXPECT  "Scan QR code to" WITHIN 6
 WAIT    1
 SHOT    crash
 KEYS    RETURN
 WAIT    14
-EXPECT  "of 2" WITHIN 15
+EXPECT  "of 3" WITHIN 15
 SHOT    restarted
 KEYS    F6
 EXPECT  "Page 1/2" WITHIN 3
 KEYS    BACK
-EXPECT  "of 2" WITHIN 3
+EXPECT  "of 3" WITHIN 3
 KEYS    "@"
 EXPECT  "Scan QR code to" WITHIN 6
 KEYS    RIGHT WAIT:400 RETURN

@@ -1,11 +1,13 @@
 TEST    Startup, files, Qb, Strike Zone, and back
-# BUILD: see build-number.txt. Needs v0.2-test/ with the .prg, the three .OBJ files and games/ with Qb and Strike Zone Xmas.
+# BUILD: see build-number.txt. Needs v0.2-test/ with the .prg, the three .OBJ files and games/ with 2048, Qb and Strike Zone.
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 41" WITHIN 30
+EXPECT  "BUILD 44" WITHIN 30
 WAIT    10
-EXPECT  "1 of 2" WITHIN 40
+EXPECT  "1 of 3" WITHIN 40
 SHOT    list
+KEYS    "Q"
+EXPECT  "2 of 3" WITHIN 3
 KEYS    RETURN
 EXPECT  "2 Shots" WITHIN 6
 SHOT    qb-page
@@ -16,7 +18,7 @@ KEYS    F1
 WAIT    5
 SHOT    qb-play
 KEYS    BACK
-EXPECT  "of 2" WITHIN 10
+EXPECT  "of 3" WITHIN 10
 KEYS    F6
 EXPECT  "Page 1/2" WITHIN 3
 KEYS    RETURN
@@ -25,15 +27,15 @@ SHOT    system
 KEYS    BACK
 EXPECT  "Page 1/2" WITHIN 3
 KEYS    BACK
-EXPECT  "of 2" WITHIN 3
+EXPECT  "of 3" WITHIN 3
 KEYS    "S"
-EXPECT  "2 of 2" WITHIN 3
+EXPECT  "3 of 3" WITHIN 3
 KEYS    RETURN
-EXPECT  "7 Shots" WITHIN 6
+EXPECT  "6 Shots" WITHIN 6
 KEYS    RETURN
 WAIT    15
 SHOT    strike-zone
 KEYS    BACK
-EXPECT  "of 2" WITHIN 10
+EXPECT  "of 3" WITHIN 10
 KEYS    RESET
 EXPECT  "READY." WITHIN 15

@@ -3,9 +3,9 @@ TEST    Settings backup
 # During "WAIT 25" change the backup on the share (RANDOM=PLAY): the second Load Backup has to get that one, not the
 # Ultimate's own old copy (WORKAROUND W5). After: delete both files.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 41" WITHIN 30
+EXPECT  "BUILD 44" WITHIN 30
 WAIT    10
-EXPECT  "of 2" WITHIN 12
+EXPECT  "of 3" WITHIN 12
 KEYS    F5
 EXPECT  "Group 1/6" WITHIN 3
 KEYS    "+" WAIT:400 "+" WAIT:400 "+" WAIT:400 "+"

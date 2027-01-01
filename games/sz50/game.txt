@@ -9,12 +9,13 @@
 ; BUYWHAT: what comes with it).
 
 TITLE: Strike Zone Bowling
-VERSION: TODO (the PAL50 version Chris got, December 2026)
-AUTHOR: Edward Smith
+VERSION: PAL50
+AUTHOR: Edward Smith, Kevin Mosley
 ; Strike Zone Bowling (formerly Pro Bowling 2) on AtariAge:
 ; https://forums.atariage.com/topic/348959-strike-zone-bowling-formerly-pro-bowling-2/?do=findComment&comment=5363362
-PUBLISHER: Homebrew (AtariAge)
-RELEASED: TODO
+PUBLISHER: AtariAge
+; (the store's news: at the Portland Retro Gaming Expo, 2025)
+RELEASED: 2025
 GENRE: Sports
 PLAYERS: 1-2
 REGION: PAL50
