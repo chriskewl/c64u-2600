@@ -494,3 +494,20 @@ there's one package.
 
 - **What the engine can't do yet, most wanted first:** (1) speed of busy games with collisions; (2) paddles; (3) undocumented opcodes other than LAX, SAX, NOP; (4) 8K E0/FE/3F,
   12K FA, ARM games.
+
+### 2K and 4K games on the same engine, and what real games turned up (2027-01-02, build 55)
+
+- 2K and 4K games run on the MULTI engine (a 4K game is bank 1 of 2); engines 2 and 3 (single bank) are gone. `build.sh`
+  turns a ROM of any other size than 4K, 8K, 16K, 32K down.
+- Fixed with the help of real games: an index that leaves the RAM for the TIA (`STA $a2,X`: to the interpreter); TIA reads
+  have the address byte in bits 0-5 (`ioread`; bit 7 of its A: not a zero page read); score mode doesn't count with playfield
+  priority; code read two ways (a jump into an instruction); the timer runs from the start at $83; BRK, RTI, PHP's bits.
+- Faster: waits for the timer are skipped (`wskip`), `(zp,X)` reads and pointers into the TIA run native (`izt`),
+  an instruction only the interpreter can do goes there alone (`nione`) instead of taking the rest of its block with it,
+  and only the collisions a pointer really reads are looked for (bankprof: tia). Games that were at half speed gained most.
+- Strike Zone's engine (32K) is nearly full: wskip isn't in it.
+- `tools/trygame.py`: -r reuses what an earlier run found (build/try/NAME); -c packs with two pictures.
+- Hub tests on build 55: startup, list-favorites, banked, games, crash, help-about, config, look, joystick, backup (the watcher:
+  change RANDOM in the backup 12 s after it appears), buttons. Not run again: backup-newer, ntsc. **Gold's Joystick Swapper
+  is set to Swapped: joystick tests fail there.**
+- To do, when Chris says so: the GUI Standard's rule for /ftp in folder pickers (mailbox 20270102T0728Z).

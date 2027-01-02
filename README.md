@@ -60,8 +60,9 @@ assembler.
 ```
 
 This writes `out/mygame.prg` and `out/mygame.cfg`. Put both on the C64U; the
-`.cfg` switches on the turbo registers while the game runs. Currently
-plain 4K ROMs and 32K F4 bank-switched ROMs are supported (F4 needs the REU).
+`.cfg` switches on the turbo registers while the game runs. 2K and 4K
+ROMs, 8K F8, 16K F6 and 32K F4 bank-switched ROMs are supported, with the
+Superchip's RAM too. They all need the REU.
 
 ## Testing
 
