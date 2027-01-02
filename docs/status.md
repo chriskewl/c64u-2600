@@ -511,3 +511,7 @@ there's one package.
   change RANDOM in the backup 12 s after it appears), buttons. Not run again: backup-newer, ntsc. **Gold's Joystick Swapper
   is set to Swapped: joystick tests fail there.**
 - To do, when Chris says so: the GUI Standard's rule for /ftp in folder pickers (mailbox 20270102T0728Z).
+- The owner's 417 US ROMs (2027-01-02, private: never in git or a release): 372 match the reference pixel for pixel over 60
+  pictures. Left: 13 E0, 6 FE, 4 3F, 3 E7, 18 tape / 12K / 32K / 64K / DPC, 1 that stops (Farmyard Fun). About 160 of the 343 that need
+  no paddles or keypad run at full speed by the estimate, 220 at 80% or more, 33 under half. Next for more games: E0, then FE;
+  paddles; collisions are still what costs most. Six were run on a C64 Ultimate (PAL) and looked right.
