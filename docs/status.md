@@ -515,3 +515,6 @@ there's one package.
   pictures. Left: 13 E0, 6 FE, 4 3F, 3 E7, 18 tape / 12K / 32K / 64K / DPC, 1 that stops (Farmyard Fun). About 160 of the 343 that need
   no paddles or keypad run at full speed by the estimate, 220 at 80% or more, 33 under half. Next for more games: E0, then FE;
   paddles; collisions are still what costs most. Six were run on a C64 Ultimate (PAL) and looked right.
+- Waiting for Chris's yes, for the GUI Standard version after 1.23 (mailbox/all, 2027-01-02): /ftp in folder pickers only when connections
+  are saved (0728Z); key bar words one space after the key, columns stay 1, 11, 21, 31 (1022Z). Credits page, a scrolling .SEQ (0858Z):
+  wait until the GUI Standard chat writes that the scrolling is settled (1008Z).
