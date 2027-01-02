@@ -612,6 +612,12 @@ iz_y    clc
 +       clc
         adc io1
         sta iea
+!ifdef MULTI {
+        bcc +                    ; across a page: a cycle more, when it reads
+        jsr icross
+        sec
++
+}
         lda io2
         adc #0
         and #$1f
@@ -634,12 +640,33 @@ iz_y    clc
         clc
         adc iy
         sta iea
+!ifdef MULTI {
+        bcc +
+        txa
+        pha
+        jsr icross
+        pla
+        tax
+        sec
++
+}
         inx
         lda $00,x
         adc #0
         and #$1f
         sta iea+1
         rts
+
+!ifdef MULTI {
+; icross: a read across a page takes a cycle more (stores and INC... always do)
+icross  ldx iop
+        lda icls,x
+        and #$f0
+        cmp #$10
+        bne +
+        inc ipend
++       rts
+}
 
 ; ird: A = the 2600 byte at iea
 ird     lda iea+1

@@ -1,6 +1,6 @@
 """C64U 2600 - builds c64u-2600.prg and the files next to it: MENU.OBJ, CONFIG.OBJ,
-LOOK.OBJ (src/loader) and ENGINE.OBJ (the engine images saved by tools/engine.py,
-out/engine/v0.bin, v1.bin). Each .OBJ: a load address, the data, version, build.
+LOOK.OBJ (src/loader), ENGINE.OBJ and ENGINE2.OBJ (the engine images saved by
+tools/engine.py, out/engine/v2.bin..., and engines/). Each .OBJ: a load address, the data, version, build.
 by Chris Kewl
 usage: build_loader.py OUTDIR
 A test build: the startup screen says BUILD n and when it was made; n is kept
@@ -28,17 +28,19 @@ number = int(open(nfile).read()) + (not public) if os.path.exists(nfile) else 1
 made = datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%Y-%m-%d %H:%M')
 VERTAG = 20                      # the version in the .OBJ files' last two bytes, then the build: v0.2 = 20
 ENG = []
-for v in engine.IN_LOADER:
+for v in engine.IN_LOADER + engine.IN_LOADER2:
     base = engine.load_base(v)
     if base is None:
         raise SystemExit(f'build_loader: no engine image v{v}: build the reference games first')
     ENG.append(engine.base_chunks(base))
     print(f'engine v{v}: {len(ENG[-1])} bytes')
-eng = b''.join(ENG)
-if len(eng) > 65500:
-    raise SystemExit(f'build_loader: the engines need {len(eng)} bytes, more than an REU bank')
+N1 = len(engine.IN_LOADER)
+eng, eng2 = b''.join(ENG[:N1]), b''.join(ENG[N1:])
+for e in eng, eng2:
+    if len(e) > 65500:
+        raise SystemExit(f'build_loader: the engines need {len(e)} bytes, more than an REU bank')
 with open(os.path.join(B, 'build.asm'), 'w') as f:
-    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nVERTAG  = {VERTAG}\n' + ''.join(f'BASE{i}   = {sum(len(x) for x in ENG[:i])}\n' for i in range(len(ENG))) + f'ENGLEN  = {len(eng)}\n')
+    f.write(f'PUBLIC  = {int(public)}\nBUILDNO = {number}\nVERTAG  = {VERTAG}\n' + ''.join(f'BASE{i}   = {sum(len(x) for x in ENG[N1 * (i >= N1):i])}\n' for i in range(len(ENG))) + f'ENGLEN  = {len(eng)}\nENGLEN2 = {len(eng2)}\nENG2    = {N1}\n')
 with open(os.path.join(B, 'buildtext.asm'), 'w') as f:
     f.write(f't_build !scr "{"" if public else f"build {number} "}{made}", 0\n')
 with open(os.path.join(B, 'buildtext2.asm'), 'w') as f:          # (the screensaver's copies of both)
@@ -93,7 +95,7 @@ parts = {'c64u-2600.prg': b'\x01\x08' + cut(0x0801, lbl['MENUAT']) + cut(lbl['bo
          'MENU.OBJ': obj(lbl['MENUAT'], cut(lbl['MENUAT'], lbl['MENUEND'])),
          'CONFIG.OBJ': obj(lbl['OVL'], cut(lbl['ovsrc'], lbl['ovsrc'] + m)),
          'LOOK.OBJ': obj(lbl['OVL'], cut(lbl['lksrc'], lbl['lksrc'] + lbl['LKEND'] - lbl['OVL'])),
-         'ENGINE.OBJ': obj(0, eng)}
+         'ENGINE.OBJ': obj(0, eng), 'ENGINE2.OBJ': obj(0, eng2)}
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'out', 'c64u-2600')
 os.makedirs(out, exist_ok=True)
 for name, d in parts.items():

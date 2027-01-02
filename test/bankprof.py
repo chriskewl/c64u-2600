@@ -6,8 +6,8 @@ usage: bankprof.py ROM OUT.json SEEDS FRAMES LINES-A-FRAME
 Runs in pypy3. OUT.json: count {bank: {address: times}}, enter {bank: {address: times}}
 (reached by RTS, JMP (), a bank switch or from RAM), slow {bank: [address]} (reads or writes through
 a pointer that hit the TIA, the RIOT or a bank switch), hi {bank: high 3 bits of its addresses},
-ram (instructions run from RAM), crossed (indexed reads that took the extra cycle the engine
-doesn't count, with the picture on), vec and reads {bank: times it read its last 6 bytes, or any, as data}"""
+ram (instructions run from RAM), cross {bank: [address]} (indexed reads that
+went across a page, a cycle more), vec and reads {bank: times it read its last 6 bytes, or any, as data}"""
 import json
 import os
 import sys
@@ -33,7 +33,8 @@ class Prof:
         self.hi = [{} for _ in range(n)]
         self.vec = [0] * n
         self.reads = [0] * n        # its bytes read as data
-        self.ram = self.crossed = 0
+        self.ram = 0
+        self.cross = [set() for _ in range(n)]      # instructions whose indexed read went across a page
         self.odd = {}
         self.next = None            # (bank, address) a plain jump, branch or the next instruction leads to
 
@@ -83,14 +84,14 @@ class Prof:
         elif md in ('abx', 'aby'):
             x = cpu.x if md == 'abx' else cpu.y
             ea = w + x & 0xFFFF
-            if (w ^ ea) & 0xFF00 and m not in recomp.STORES and not mem.cpu_blank:
-                self.crossed += 1
+            if (w ^ ea) & 0xFF00 and m not in recomp.STORES and m not in recomp.RMW and m != 'NOP':
+                self.cross[b].add(a)
         elif md in ('izx', 'izy'):
             z = (lo + cpu.x) & 255 if md == 'izx' else lo
             p = mem.ram[z & 127] | mem.ram[(z + 1) & 127] << 8 if z & 128 else 0
             ea = p if md == 'izx' else p + cpu.y & 0xFFFF
-            if md == 'izy' and (p ^ ea) & 0xFF00 and m not in recomp.STORES and not mem.cpu_blank:
-                self.crossed += 1
+            if md == 'izy' and (p ^ ea) & 0xFF00 and m not in recomp.STORES:
+                self.cross[b].add(a)
         if ea is not None:
             e = ea & 0x1FFF
             hot = mem.hot <= e < mem.hot + mem.nbanks
@@ -113,19 +114,11 @@ def main():
     def i(self, *a, **k):
         init(self, *a, **k)
         self.log = NoLog()
-        self.cpu_blank = 1
     ref2600.Mem.__init__ = i
-    put = ref2600.Mem.__setitem__
-
-    def s(self, a, v):
-        if not a & 0x1080 and a & 0x3F == 1:
-            self.cpu_blank = v & 2
-        put(self, a, v)
-    ref2600.Mem.__setitem__ = s
     P = Prof(len(rom) // 4096)
     for sd in range(1, seeds + 1):
         ref2600.run(rom, 10**12, 76 * lpf * frames, script=scripts.make(sd, frames + 100), lpf=lpf, prof=P)
-    json.dump(dict(count=P.count, enter=P.enter, slow=[sorted(x) for x in P.slow], ram=P.ram, crossed=P.crossed,
+    json.dump(dict(count=P.count, enter=P.enter, slow=[sorted(x) for x in P.slow], ram=P.ram, cross=[sorted(x) for x in P.cross],
                    hi=[max(h, key=h.get) if h else 7 for h in P.hi], vec=P.vec, reads=P.reads, odd=P.odd), open(sys.argv[2], 'w'))
 
 

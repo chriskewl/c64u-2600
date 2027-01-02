@@ -27,9 +27,11 @@ GAP = 24                         # equal bytes that may sit inside one run
 # Engine variants. 0 and 1 were v0.1's (single bank; banked with collisions). A game file
 # holds what differs from its engine, so an engine that files were released for never changes:
 # 1 is kept in engines/v1.img (its game parts are cleared: no game data in it). Nothing was
-# released for 0. Files that need v0.2 use 2-4.
-VARIANTS = {(False, False): 2, (False, True): 3, (True, True): 4}
+# released for 0. Files that need v0.2 use 2-6. (kind, collisions); kinds: 0 single bank,
+# 1 32K (F4), 2 8K and 16K (F8, F6; tools/multi.py)
+VARIANTS = {(0, False): 2, (0, True): 3, (1, True): 4, (2, False): 5, (2, True): 6}
 IN_LOADER = (1, 2, 3, 4)         # in ENGINE.OBJ, in this order (loader.asm: engine)
+IN_LOADER2 = (5, 6)              # in ENGINE2.OBJ
 
 
 def labels(path):
@@ -49,7 +51,7 @@ def image(prg):
 
 
 def game_regions(L, banked):
-    r = [(0x1000, 0x2000), (L['gamebeg'], L['codeend']), (L['t_game'], L['t_game'] + 41)]
+    r = [(0x1000, 0x2000), (L['gamebeg'], 0x8000 if banked == 2 else L['codeend']), (L['t_game'], L['t_game'] + 41)]
     if banked:
         r.append((L['TAILTMP'], L['tmpend']))
     else:
@@ -153,12 +155,12 @@ def load_base(variant):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'save':                    # engine.py save BUILDDIR BANKED(0/1) COLLISIONS(0/1)
-        print('engine variant', save(sys.argv[2], sys.argv[3] == '1', sys.argv[4] == '1'), 'saved')
+    if sys.argv[1] == 'save':                    # engine.py save BUILDDIR KIND(0-2) COLLISIONS(0/1)
+        print('engine variant', save(sys.argv[2], int(sys.argv[3]), sys.argv[4] == '1'), 'saved')
         raise SystemExit
-    # engine.py BUILDDIR BANKED(0/1) [OTHERBUILDDIR]: sizes; with a second
+    # engine.py BUILDDIR KIND(0-2) [OTHERBUILDDIR]: sizes; with a second
     # build of the same variant, how many engine bytes differ between them
-    bdir, banked = sys.argv[1], sys.argv[2] == '1'
+    bdir, banked = sys.argv[1], int(sys.argv[2])
     base = engine_image(bdir, banked)
     full = image(open(os.path.join(bdir, 'game.prg'), 'rb').read())
     bc, gc = base_chunks(base), game_chunks(full, base)

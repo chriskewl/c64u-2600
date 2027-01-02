@@ -1,0 +1,57 @@
+TEST    8K and 16K games
+# 2600-next/: 2048, Bank Test 8K and 16K (games/banktest), Qb in 16K (private)
+RUN     /ftp/CBM Folder/2600-next/c64u-2600.prg
+EXPECT  "BUILD 48" WITHIN 40
+SHOT    start
+WAIT    20
+EXPECT  "1 of 4" WITHIN 90
+KEYS    "B"
+EXPECT  "2 of 4" WITHIN 3
+KEYS    RETURN
+EXPECT  "Released" WITHIN 8
+WAIT    1
+KEYS    RETURN
+WAIT    13
+SHOT    b16
+WAIT    1
+SHOT    b16b
+KEYS    J2RIGHT:900
+SHOT    b16c
+KEYS    F7
+WAIT    2
+SHOT    b16f7
+KEYS    F7
+WAIT    2
+SHOT    b16d
+KEYS    BACK
+EXPECT  "of 4" WITHIN 15
+KEYS    DOWN
+EXPECT  "3 of 4" WITHIN 3
+KEYS    RETURN
+EXPECT  "Released" WITHIN 8
+WAIT    1
+KEYS    RETURN
+WAIT    13
+SHOT    b8
+KEYS    BACK
+EXPECT  "of 4" WITHIN 15
+KEYS    "Q"
+EXPECT  "4 of 4" WITHIN 3
+KEYS    RETURN
+EXPECT  "Players" WITHIN 8
+WAIT    1
+KEYS    RETURN
+WAIT    14
+SHOT    q16
+KEYS    F1
+WAIT    4
+SHOT    q16b
+KEYS    F7
+WAIT    2
+SHOT    q16f7
+KEYS    F7
+WAIT    1
+KEYS    BACK
+EXPECT  "of 4" WITHIN 15
+KEYS    RESET
+EXPECT  "READY." WITHIN 15

@@ -816,22 +816,23 @@ s_cdir  !text "/c64u-2600", 0
 s_test  !text "/ftp/CBM Folder/2600/v0.2-test", 0
         }
 
-PARTS   = 4
+PARTS   = 5
 pno     !byte 0
 ptries  !byte 0
 pofs    !byte 0, 0
 tailb   !byte 0, 0
-p_namel !byte <s_pmenu, <s_pconf, <s_plook, <s_peng
-p_nameh !byte >s_pmenu, >s_pconf, >s_plook, >s_peng
-p_bank  !byte ENGBANK + 2, ENGBANK + 1, ENGBANK + 4, ENGBANK
-p_lenl  !byte <MENULEN, <(OVLEND - OVL), <(LKEND - OVL), <ENGLEN      ; (the data; 2 check bytes, version, build after it)
-p_lenh  !byte >MENULEN, >(OVLEND - OVL), >(LKEND - OVL), >ENGLEN
+p_namel !byte <s_pmenu, <s_pconf, <s_plook, <s_peng, <s_peng2
+p_nameh !byte >s_pmenu, >s_pconf, >s_plook, >s_peng, >s_peng2
+p_bank  !byte ENGBANK + 2, ENGBANK + 1, ENGBANK + 4, ENGBANK, ENGBANK + 6
+p_lenl  !byte <MENULEN, <(OVLEND - OVL), <(LKEND - OVL), <ENGLEN, <ENGLEN2      ; (the data; 2 check bytes, version, build after it)
+p_lenh  !byte >MENULEN, >(OVLEND - OVL), >(LKEND - OVL), >ENGLEN, >ENGLEN2
 p_tol   !byte <MENUAT, <OVL
 p_toh   !byte >MENUAT, >OVL
 s_pmenu !text "MENU.OBJ", 0
 s_pconf !text "CONFIG.OBJ", 0
 s_plook !text "LOOK.OBJ", 0
 s_peng  !text "ENGINE.OBJ", 0
+s_peng2 !text "ENGINE2.OBJ", 0
 
 ; bootgames: find the games; none: say so, and a key looks again
 bootgames

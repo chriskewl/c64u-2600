@@ -1,9 +1,9 @@
 #!/bin/sh
-# C64U 2600 Loader - convert one 4K Atari 2600 ROM into a C64U program.
+# C64U 2600 Loader - convert an Atari 2600 ROM into a C64U program.
 # by Chris Kewl
 #
 # usage: ./build.sh ROM NAME [GAMEDIR]
-#   ROM      the 2600 ROM image (.a26/.bin, 4K)
+#   ROM      the 2600 ROM image (.a26/.bin: 2K, 4K, 8K F8, 16K F6, 32K F4)
 #   NAME     output name: writes out/NAME.prg and out/NAME.cfg
 #   GAMEDIR  optional folder with extra.txt (extra code entry points) and
 #            rts.txt (extra return/jump-table targets), e.g. games/qb
@@ -72,6 +72,20 @@ moved = [k for k in a if k in b and int(a[k], 16) != int(b[k], 16) and k not in 
 if moved:
     raise SystemExit("build: labels moved between passes: " + " ".join(moved[:8]))
 PYEOF
+  cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
+elif [ "$SIZE" -eq 8192 ] || [ "$SIZE" -eq 16384 ]; then
+  # F8 (8K) and F6 (16K): all banks alike, the busiest code native (tools/multi.py)
+  DEFS="$DEFS -DBANKED=1 -DMULTI=1"
+  P="$B/profile.json"
+  if [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/profile.json" ]; then cp "$GAMEDIR/profile.json" "$P"
+  else
+    LPF=262; case " $OPTS " in *" --hz 50 "*) LPF=312 ;; esac
+    pypy3 "$HERE/test/bankprof.py" "$ROM" "$P" 4 3000 $LPF
+  fi
+  python3 "$HERE/tools/multi.py" prep "$ROM" "$B" "$P" -- $OPTS
+  (cd "$B" && acme $DEFS -l game.lbl main.asm)
+  python3 "$HERE/tools/multi.py" build "$ROM" "$B" "$P" "$B/game.lbl" -- $OPTS
+  (cd "$B" && acme $DEFS -l game.lbl main.asm)
   cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
 else
   python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS

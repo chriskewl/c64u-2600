@@ -98,6 +98,7 @@ CURBANK = 0               # the bank being translated
 HOT0, HOT1 = 0x1FF4, 0x1FFB
 ROMHOOK = None            # native.py: f(op, mnemonic, value, comment) -> line, for ROM accesses
 RTSJMP = 'rt_rts'         # where a translated RTS goes
+CROSS = ()                # multi.py: instructions whose indexed read can go across a page
 MULTI = None              # multi.py (8K and 16K games): the high bits of this bank's addresses ($f000, $d000...)
 
 
@@ -249,6 +250,8 @@ def translate(rom, insts, extra_starts=()):
             flush(lv(a))
         e(f"L_{a:04x}")
         val = opd[0] if L == 2 else (opd[0] | opd[1] << 8 if L == 3 else None)
+        if a in CROSS:
+            e(f"        jsr XC_{ {'abx': 'x', 'aby': 'y', 'izy': 'z'}[md]}{opd[0]:02x}")
         src = f"; ${a:04x} {m} {md} {val if val is None else hex(val)}"
 
         def plain(bytes_):
@@ -372,7 +375,7 @@ def translate(rom, insts, extra_starts=()):
             kind, v = classify(val)
             # indexed read from just below a 4K block, landing in the ROM
             # (e.g. LDY $EFFF,X): keep it pointing below the ROM copy at $F000
-            if (ROMBASE == 0xF000 and md in ('abx', 'aby') and kind != 'rom' and m not in STORES
+            if (MULTI is None and ROMBASE == 0xF000 and md in ('abx', 'aby') and kind != 'rom' and m not in STORES
                     and (val & 0xFFF) >= 0xF00 and ((val + 0x100) & 0x1000)):
                 kind, v = 'rom', 0xE000 | (val & 0xFFF)
             if (MULTI is not None and md in ('abx', 'aby') and kind != 'rom' and m not in STORES

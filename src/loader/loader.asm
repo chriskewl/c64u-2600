@@ -32,7 +32,7 @@ USTA    = $df1f                  ; status text
 IMGBANK = $e0                    ; REU bank of the program being built
 ENGBANK = $d0                    ; REU banks: the engine images, CONFIG.OBJ (+ 1), MENU.OBJ (+ 2),
                                  ; what the screensaver covers (+ 3), LOOK.OBJ (+ 4),
-                                 ; what the joystick's Menu and test cover (+ 5)
+                                 ; what the joystick's Menu and test cover (+ 5), ENGINE2.OBJ (+ 6)
 FILBANK = $f8                    ; REU bank of the loaded .c26
 
 zs      = $f0                    ; lzdec source / dest / match
@@ -1137,12 +1137,12 @@ bldgame jsr loadfile             ; the whole file to REU $f80000
         jsr secent
         jsr descram
         jsr clearimg
-        lda #ENGBANK             ; the engine image for this kind of game
-        sta fbank                ; (in the REU since the start)
-        lda #0
-        sta rp
-        sta rp+1
-        jsr engine
+        jsr engine               ; the engine image for this kind of game
+        ldy #ENGBANK             ; (in the REU since the start)
+        cpx #ENG2
+        bcc +
+        ldy #ENGBANK + 6
++       sty fbank
         lda engl,x
         sta rp
         lda engh,x
@@ -1156,8 +1156,11 @@ bldgame jsr loadfile             ; the whole file to REU $f80000
 ; here. A file holds what differs from its engine, so v0.1's (bank-switched:
 ; Strike Zone Xmas) stays as it was; files from v0.2 on have the newer ones
 engine  lda hdr+6
-        and #3
-        tax
+        and #%00001011
+        cmp #8                   ; (bit 3, 8K and 16K games: 4-7)
+        bcc +
+        sbc #4
++       tax
         lda hdr+4
         bne +
         lda hdr+5
@@ -1176,8 +1179,9 @@ engine  lda hdr+6
 ++      sec
         rts
 engk    !byte 1, 0, 2, 3         ; single bank; (bank-switched, no collisions); with collisions: single, banked
-engl    !byte <BASE0, <BASE1, <BASE2, <BASE3
-engh    !byte >BASE0, >BASE1, >BASE2, >BASE3
+        !byte 0, 4, 0, 5         ; 8K and 16K; with collisions
+engl    !byte <BASE0, <BASE1, <BASE2, <BASE3, <BASE4, <BASE5
+engh    !byte >BASE0, >BASE1, >BASE2, >BASE3, >BASE4, >BASE5
 
 lderr   lda #<t_lderr
         ldy #>t_lderr

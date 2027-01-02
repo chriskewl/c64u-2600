@@ -57,6 +57,7 @@ class Game:
         self.count = [{0xF000 | int(a): c for a, c in d.items()} for d in self.p['count']]
         self.enter = [{0xF000 | int(a): c for a, c in d.items()} for d in self.p['enter']]
         self.slow = [{0xF000 | a for a in d} for d in self.p['slow']]
+        self.cross = [{0xF000 | a for a in d} for d in self.p['cross']]
         self.hi = [h << 13 | 0x1000 for h in self.p['hi']]
         # where each image goes: under I/O (slow to read) the bank whose data is read least,
         # at $f000 one whose last bytes the game doesn't read
@@ -156,7 +157,7 @@ def unsuited(g, b, a, inst):
 def prep_bank(g, b):
     recomp.MULTI, recomp.BANKED, recomp.OVERLAY, recomp.CURBANK = g.hi[b] & 0xF000, True, False, b
     recomp.HOT0, recomp.HOT1 = 0x1F00 + g.hot, 0x1F00 + g.hot + g.n - 1
-    recomp.ROMBASE, recomp.RTSJMP = 0xF000, f'nrts{b}'
+    recomp.ROMBASE, recomp.RTSJMP, recomp.CROSS = 0xF000, f'nrts{b}', g.cross[b]
 
 
 def analyze(g):
@@ -217,9 +218,9 @@ def izy_stub(g, b, op, z):
     L += [f"        lda ${z + 1 & 255:02x}", "        and #$10", "        beq +", f"        lda ${z + 1 & 255:02x}", "        and #$0f",
           f"        ora #${pg:02x}", "+       sta @s+2", f"        lda ${z:02x}", "        sta @s+1", "        pla", "        plp"]
     if pg == 0xD0:
-        L += ["        sei", "        dec $01", f"@s      !byte ${op + 8:02x}, 0, 0", "        php", "        inc $01", "        plp", "        cli"]
+        L += ["        sei", "        dec $01", f"@s      !byte ${op + (12 if op & 3 == 3 else 8):02x}, 0, 0", "        php", "        inc $01", "        plp", "        cli"]
     else:
-        L += [f"@s      !byte ${op + 8:02x}, 0, 0"]
+        L += [f"@s      !byte ${op + (12 if op & 3 == 3 else 8):02x}, 0, 0"]
     return L + ["        rts"]
 
 
@@ -259,8 +260,12 @@ def convert(g, b, addrs, part):
         if 0xD0 in g.pg:
             txt += f"        sei\n        dec $01\n        {st_} $d0{0x80 + int(off, 16):02x}{idx}\n        inc $01\n"
         txt += "        plp\n        rts\n"
+    for k, v in sorted(set(re.findall(r'jsr XC_(\w)(\w\w)\b', txt))):
+        # a cycle more when X or Y takes the address across a page
+        txt += f"XC_{k}{v}\n        php\n        pha\n        cld\n        {'txa' if k == 'x' else 'tya'}\n        clc\n"
+        txt += f"        adc {'' if k == 'z' else '#'}${v}\n        bcc +\n        lda #1\n        jsr addc\n+       pla\n        plp\n        rts\n"
     txt = re.sub(r'\bL_([0-9a-f]{4})\b', rf'N{b}_\1', txt)
-    txt = re.sub(r'\b(T|IOS|IZ|NIR|SCW)_(\w+)\b', rf'{part}{b}\1_\2', txt)
+    txt = re.sub(r'\b(T|IOS|IZ|NIR|SCW|XC)_(\w+)\b', rf'{part}{b}\1_\2', txt)
     return txt, [a for a in hot if a in st]
 
 
@@ -344,7 +349,8 @@ def build(g, bdir, lbl):
         while (mask + 1) * 3 // 4 < len(must) and mask < 255:
             mask = mask * 2 + 1
         room = (mask + 1) * 3 // 4
-        rest = [e for e in recs if e not in set(must)]
+        mset = set(must)
+        rest = [e for e in recs if e not in mset]
         rest.sort(key=lambda e: (e not in rets, -g.count[e[0]].get(e[1], 0)))
         return (must + rest)[:room], mask
 

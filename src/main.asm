@@ -969,5 +969,7 @@ tabend
         }
         !if tabend > $f000 { !error "renderer tables too big" }
 !ifdef BANKED {
+!ifdef COLL {
         !if resend > CXLN { !error "resident helpers run into CXLN at $e640" }
+}
 }

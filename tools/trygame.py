@@ -4,7 +4,8 @@ random input to find its code, translates it and compares every pixel with the
 reference 2600. by Chris Kewl
 usage: trygame.py [-f FRAMES] [-k] ROM or FOLDER ...
 -k: keep what it found as a game folder in build/try/NAME (extra.txt, rts.txt, options...)
-What can be tried: 2K and 4K games. Others are only listed, with their kind."""
+What can be tried: 2K and 4K games, 8K F8 and 16K F6 (with the Superchip's RAM too). Others are
+only listed, with their kind."""
 import argparse
 import os
 import re
@@ -86,6 +87,8 @@ def probe(path, seeds, frames):
         init(self, *a, **k)
         self.log = NL()
     ref2600.Mem.__init__ = i
+    if len(rom) > 4096:
+        seeds = 1                    # (bankprof.py does the rest)
     for s in range(1, seeds + 1):
         ref2600.run(rom, 10**12, 76 * lpf * frames, pcs=pcs, rts=rts, script=scripts.make(s, frames + 100), lpf=lpf)
     r.update(lpf=lpf, pcs=sorted(0xF000 | p & 0xFFF for p in pcs if p & 0x1000), ram=sum(1 for p in pcs if not p & 0x1000),
@@ -95,6 +98,7 @@ def probe(path, seeds, frames):
 
 def main():
     import json
+    from ref2600 import superchip
     ap = argparse.ArgumentParser()
     ap.add_argument('-f', type=int, default=300)
     ap.add_argument('-k', action='store_true')
@@ -108,12 +112,16 @@ def main():
         rom = open(p, 'rb').read()
         name = re.sub(r'[^a-z0-9]', '', os.path.splitext(os.path.basename(p))[0].lower())[:24] or 'game'
         k = kind(rom)
-        if len(rom) > 4096:
+        banked = k.startswith(('F8', 'F6')) and 'ARM' not in k
+        if len(rom) > 4096 and not banked:
             print(f'{name:24} {k}: not tried')
             continue
+        if banked and superchip(rom):
+            k += ' + RAM'
         W = os.path.join(ROOT, 'build', 'try', name)
         os.makedirs(W, exist_ok=True)
-        rom = (rom * 4)[:4096] if len(rom) in (1024, 2048) else rom.ljust(4096, b'\xff')
+        if not banked:
+            rom = (rom * 4)[:4096] if len(rom) in (1024, 2048) else rom.ljust(4096, b'\xff')
         R = os.path.join(W, 'rom4k.bin')
         open(R, 'wb').write(rom)
         out = subprocess.run(['pypy3', os.path.abspath(__file__), '--probe', R, '3', '1500'], capture_output=True, text=True)
@@ -135,7 +143,7 @@ def main():
             open(os.path.join(W, 'collisions'), 'w').write('')
         # code the translator can't see by itself (jumps through RAM): every first address of it
         sys.stdout.flush()
-        for _ in range(6):
+        for _ in range(0 if banked else 6):
             t = subprocess.run([sys.executable, os.path.join(HERE, 'recomp.py'), R, os.path.join(W, 'probe.asm'), '--extra', os.path.join(W, 'extra.txt'),
                                 '--rts', os.path.join(W, 'rts.txt')], capture_output=True, text=True)
             if t.returncode:
@@ -147,8 +155,12 @@ def main():
             open(os.path.join(W, 'extra.txt'), 'a').write(f' {miss[0]:x}')
         notes = [f'{r["lines"]} lines, top {r["top"]}, {r["height"]} high']
         notes += ['collisions'] * r['coll'] + ['PADDLES'] * r['paddles'] + ['lines a frame change'] * (not r['steady']) + [f'code in RAM ({r["ram"]})'] * (r['ram'] > 0)
+        if banked:
+            subprocess.run(['pypy3', os.path.join(ROOT, 'test', 'bankprof.py'), R, os.path.join(W, 'profile.json'), '4', '3000', str(r['lpf'])], check=True)
+            q = json.load(open(os.path.join(W, 'profile.json')))
+            notes += [f'UNKNOWN OPCODES {" ".join(sorted(q["odd"]))}'] * bool(q['odd'])
         # does it fit in the real program? (--compact: smaller code, a bit slower)
-        for opt in ('', ' --compact'):
+        for opt in ('',) if banked else ('', ' --compact'):
             if opt:
                 o = open(os.path.join(W, 'options')).read().strip()
                 open(os.path.join(W, 'options'), 'w').write(o + opt + '\n')
@@ -162,12 +174,14 @@ def main():
             notes.append('DOES NOT FIT: ' + ([x for x in (b.stderr + b.stdout).split('\n') if 'rror' in x] or ['?'])[0][-90:])
         elif opt:
             notes.append('compact')
+        x = re.search(r'(\S+)% of what runs', b.stdout)
+        notes += [f'{x[1]}% native'] if x else []
         try:
-            c = subprocess.run([os.path.join(ROOT, 'test', 'check.sh'), R, 'try-' + name, W, str(a.f), '7'], capture_output=True, text=True, timeout=900)
+            c = subprocess.run([os.path.join(ROOT, 'test', 'checkm.sh' if banked else 'check.sh'), R, 'try-' + name, W, str(a.f), '7'], capture_output=True, text=True, timeout=900)
         except subprocess.TimeoutExpired:
             print(f'{name:24} {k}: FAILED, the check took too long; ' + ', '.join(notes))
             continue
-        m = re.search(r'checked (\d+) frames, bad pixels (\d+); C64 cycles per 2600 frame avg (\d+), max (\d+)', c.stdout)
+        m = re.search(r'checked (\d+) frames, bad pixels (\d+).*?C64 cycles per 2600 frame avg\s+(\d+)', c.stdout)
         trap = re.search(r'TRAP.*', c.stdout)
         if not m or trap:
             e = trap.group(0) if trap else (c.stderr.strip().split('\n') or ['?'])[-1][:100]

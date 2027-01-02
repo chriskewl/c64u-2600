@@ -3,7 +3,8 @@
 A 6507 (py65 core plus the LAX opcodes), 2600 memory map, RIOT timer,
 WSYNC, and a log of every TIA write: (line, cycle in line, register, value).
 Indexed page-crossing extra cycles are left out on purpose, to match the
-recompiler's static cycle counting (branch extras are counted).
+recompiler's static cycle counting (branch extras are counted), but not in
+8K and 16K games, whose translation counts them.
 Collision registers read as 0, joystick idle, console switches at rest.
 """
 import sys
@@ -11,6 +12,8 @@ from py65.devices.mpu6502 import MPU
 
 
 class CPU(MPU):
+    cross = False                # count the cycle an indexed read across a page takes (our 8K and 16K games do)
+
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         # per-instance tables (py65 shares them between instances)
@@ -30,14 +33,20 @@ class CPU(MPU):
                 cpu.pc += 1 if two else 2
             self.instruct[op] = f
             self.cycletime[op] = cyc[op]
-            self.extracycles[op] = 0
+            self.extracycles[op] = mode in ('AbsoluteYAddr', 'IndirectYAddr')
+        for op, n, c in [(o, 2, 3) for o in (0x04, 0x44, 0x64)] + [(o, 2, 4) for o in (0x14, 0x34, 0x54, 0x74, 0xD4, 0xF4)] + \
+                [(o, 2, 2) for o in (0x80, 0x82, 0x89, 0xC2, 0xE2)] + [(0x0C, 3, 4)] + \
+                [(o, 3, 4) for o in (0x1C, 0x3C, 0x5C, 0x7C, 0xDC, 0xFC)] + [(o, 1, 2) for o in (0x1A, 0x3A, 0x5A, 0x7A, 0xDA, 0xFA)]:
+            def g(cpu, n=n):                     # undocumented NOPs
+                cpu.pc += n - 1
+            self.instruct[op], self.cycletime[op], self.extracycles[op] = g, c, 0
 
     def step(self):
         op = self.memory[self.pc]
         self.cur_cycles = self.cycletime[op]
         self.pc = (self.pc + 1) & self.addrMask
         self.excycles = 0
-        self.addcycles = 0          # no indexed page-cross extras
+        self.addcycles = self.extracycles[op] if self.cross else 0   # (indexed reads across a page)
         self.instruct[op](self)
         self.pc &= self.addrMask
         self.processorCycles += self.cycletime[op] + self.excycles
@@ -166,6 +175,7 @@ def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, s
         mem.coll = tia.Collisions(coll_top, all=mem.nbanks != 8)
     cpu = CPU(memory=mem)
     mem.cpu = cpu
+    cpu.cross = mem.nbanks in (2, 4)
     cpu.cur_cycles = 0
     cpu.reset()
     v = mem.bank << 12 | 0xFFC

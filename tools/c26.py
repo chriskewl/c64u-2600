@@ -18,7 +18,7 @@ import lz  # noqa: E402
 FORMAT = 1
 META_KEYS = ['TITLE', 'VERSION', 'AUTHOR', 'PUBLISHER', 'RELEASED', 'GENRE', 'PLAYERS',
              'REGION', 'CONTROLS', 'DIFFICULTY', 'TV', 'LICENSE']
-F_BANKED, F_COLL, F_TWO = 1, 2, 4
+F_BANKED, F_COLL, F_TWO, F_MULTI = 1, 2, 4, 8      # F_MULTI, with F_BANKED: 8K and 16K
 S_PACKED, S_SCRAMBLED = 1, 2
 
 
@@ -294,8 +294,8 @@ def pack(rom, bdir, gdir, out, loader='0.2', seed=0x2600):
     gasm = open(os.path.join(bdir, 'game.asm')).read()
     gsub = re.search(r'^GSUB = (\d+)', gasm, re.M)
     hmask = re.search(r'^HMASK = \$([0-9a-fA-F]+)', gasm, re.M)
-    banked = os.path.getsize(rom) == 32768
-    flags = (F_BANKED if banked else 0) | (F_COLL if os.path.exists(os.path.join(gdir, 'collisions')) else 0)
+    kind = {8192: 2, 16384: 2, 32768: 1}.get(os.path.getsize(rom), 0)
+    flags = (0, F_BANKED, F_BANKED | F_MULTI)[kind] | (F_COLL if os.path.exists(os.path.join(gdir, 'collisions')) else 0)
     if '2 JOYSTICKS' in fields.get('CONTROLS', '').upper() or fields.get('PLAYERS', '1') != '1':
         flags |= F_TWO
 
@@ -317,7 +317,7 @@ def pack(rom, bdir, gdir, out, loader='0.2', seed=0x2600):
 
     import engine
     prg = open(os.path.join(bdir, 'game.prg'), 'rb').read()
-    variant = engine.VARIANTS.get((bool(flags & F_BANKED), bool(flags & F_COLL)))
+    variant = engine.VARIANTS.get((kind, bool(flags & F_COLL)))
     base = engine.load_base(variant) if variant is not None else None
     if base is None:
         raise SystemExit(f'c26: no engine image for this kind of game (variant {variant}): '
@@ -375,7 +375,7 @@ def pictures(h, raw):
 def info(path):
     data = open(path, 'rb').read()
     h, secs = parse(data)
-    fl = [n for b, n in ((1, 'bank-switched'), (2, 'collisions'), (4, 'two joysticks')) if h['flags'] & b]
+    fl = [n for b, n in ((1, 'bank-switched'), (2, 'collisions'), (4, 'two joysticks'), (8, '8K or 16K')) if h['flags'] & b]
     print(f'{os.path.basename(path)}: {len(data)} bytes, format {h["format"]}, needs loader {h["loader"]}, '
           f'{", ".join(fl) or "no flags"}')
     for sid, (sf, raw) in secs.items():

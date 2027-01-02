@@ -1,0 +1,19 @@
+; C64U 2600 - our own 8K test game (games/banktest/banktest.asm)
+TITLE: Bank Test 8K
+VERSION: 1
+AUTHOR: Chris Kewl
+PUBLISHER: Chris Kewl
+RELEASED: 2027
+GENRE: Test
+PLAYERS: 1
+REGION: NTSC
+CONTROLS: Joystick
+DIFFICULTY: B B
+TV: COLOR
+LICENSE: GPL-3.0-or-later
+
+INSTRUCTIONS:
+#Goal
+A test of the engine, not a game.
+Two banks of 4K.
+Move the man, fire a missile.

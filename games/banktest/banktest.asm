@@ -140,6 +140,15 @@ boot=ORG0+COM            ; (the addresses in bank 0: the other banks' are $2000 
         sta PF1
         eor #.k
         sta PF2
+        nop                      ; (into the picture)
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        lda .block,y             ; (across a page on half of the lines: a cycle more)
         lda .cols,x
         sta COLUPF
         ldx #0
