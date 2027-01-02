@@ -353,6 +353,7 @@ sp_go   jsr mul_kk_spp           ; advance = spa + spp*k + 2
         ldy sy
         rts
 
+!ifdef MULTI {
 ; wskip: a loop that waits for the timer starts here (recomp.py: LDA/LDX/LDY/BIT
 ; INTIM or the timer's flag, maybe a CMP, and a branch back). Move the clock on by
 ; whole passes that can't be the last, so only the end of it is run. After the JSR:
@@ -436,6 +437,7 @@ ws_x    ldx sxx
         pla
         plp
         rts
+}
 
 sp_slow                          ; one pass at a time
 -       lda spa

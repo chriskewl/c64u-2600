@@ -298,7 +298,7 @@ def translate(rom, insts, extra_starts=()):
                     e(f"        +SPIN {cyc}, {per}   {src} (timer wait)")
                     skip.add(nxt0)
                     continue
-        if a in starts and m in ('LDA', 'LDX', 'LDY', 'BIT') and md == 'abs' and classify(val)[0] == 'riot' and classify(val)[1] & 4:
+        if MULTI is not None and a in starts and m in ('LDA', 'LDX', 'LDY', 'BIT') and md == 'abs' and classify(val)[0] == 'riot' and classify(val)[1] & 4:
             wait_loop(insts, a, cyc, classify(val)[1] & 1, e)
         if a in skip:
             e(f"        ; ${a:04x} (part of the timer wait above)")
