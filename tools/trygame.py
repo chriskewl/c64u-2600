@@ -196,6 +196,8 @@ def main():
         if a.c and not bad and b.returncode == 0:
             title = re.sub(r'\s*\([^)]*\)', '', os.path.splitext(os.path.basename(p))[0]).split(' ~ ')[0].strip()
             title = re.sub(r'^(.*), (The|A|An)\b', r'\2 \1', title)
+            more = [x for x in re.findall(r'\(([^)]*)\)', os.path.basename(p)) if re.match(r'v\d|rev|alt|proto', x, re.I)]
+            title += ''.join(f' ({x})' for x in more)
             open(os.path.join(W, 'game.txt'), 'w').write(f'TITLE: {title}\nREGION: {"PAL" if pal else "NTSC"}\nPLAYERS: ?\nCONTROLS: Joystick\nDIFFICULTY: B B\nTV: COLOR\nSCREENSHOT: 25 260\n\nINSTRUCTIONS:\n#{title[:30]}\nNo instructions yet.\n')
             d = os.path.join(a.c, 'paddles') if r['paddles'] else a.c     # (reads the paddles: not supported yet)
             os.makedirs(d, exist_ok=True)
