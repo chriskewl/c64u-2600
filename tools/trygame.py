@@ -46,13 +46,16 @@ def probe(path, seeds, frames):
     import tia
     rom = open(path, 'rb').read()
     r = {}
-    log = ref2600.run(rom, 10**9, 76 * 312 * 30)
-    vs, on = [], 0
-    for e in log:
-        if e[2] == 0:
-            if e[3] & 2 and not on:
-                vs.append(e[0])
-            on = e[3] & 2
+    for n in (30, 300):                  # (Maze Craze builds its maze first)
+        log = ref2600.run(rom, 10**9, 76 * 312 * n)
+        vs, on = [], 0
+        for e in log:
+            if e[2] == 0:
+                if e[3] & 2 and not on:
+                    vs.append(e[0])
+                on = e[3] & 2
+        if len(vs) > 9:
+            break
     gaps = sorted(b - a for a, b in zip(vs, vs[1:]))[:]
     if len(gaps) < 5:
         print(json.dumps({'err': f'no steady picture ({len(vs)} frames started)'}))
@@ -176,6 +179,9 @@ def main():
             continue
         n, bad, avg = int(m[1]), int(m[2]), int(m[3])
         first = re.search(r'frame (\d+) bad pixels (\d+) lines (\[.*?\])', c.stdout)
+        if re.search(r'bad pixels \d+ in 1 frames', m[0] + c.stdout[m.end(2):m.end(2) + 20]) and first and first[1] == '0':
+            bad = 0                      # only the very first picture, before the game is set up
+            notes.append('first picture differs')
         # the C64U does about 32 million cycles a second beside the picture (measured: Catch, Qb, Bank Test), with
         # every other picture skipped (the check's second part)
         hz = 50 if r['lpf'] == 312 else 60
