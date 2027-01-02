@@ -464,5 +464,29 @@ there's one package.
   config, buttons (U64-II). config failed there once: the hub read the screen during the save (W11), and the program said
   "Saved: Disk, Not in Flash" though the file was there; the test waits now. buttons failed once: a tap got lost.
 
-- **What the engine can't do yet, most wanted first:** (1) 8K and 16K bank-switched games (F8, F6); (2) paddles; (3) 8K E0/FE/3F,
+### 8K and 16K games, faster collisions, the screen first (2027-01-01, build 53)
+
+- **8K F8 and 16K F6 games, with or without the Superchip's RAM** (`tools/multi.py`; defines BANKED and MULTI). All banks are in
+  memory (images at $1000, $f000, $d000, $7000); the code of every bank is native, the busiest first by a profile
+  (`test/bankprof.py`: GAMEDIR/profile.json, or made by build.sh), the rest runs in the interpreter; src/native.asm is how they meet.
+  A 4K game's code takes about 9K, so 8K games should fit whole and 16K ones nearly (11K of room with four banks in memory).
+- They count the cycle an indexed read takes across a page (the older engines don't: a known difference from a 2600).
+- New engines 5 (no collisions) and 6, in **ENGINE2.OBJ** (ENGINE.OBJ is full: one REU bank); header flag 8 (docs/c26.md).
+- Tests: `games/banktest` (our own 8K and 16K game: calls through stubs, jumps through RAM, JMP (), the stack, every kind of
+  switch), `test/checkm.sh ROM NAME GAMEDIR`, `test/ramcmp.py` (the 2600's RAM against the reference), NATMAX=n (only n blocks
+  native: any mix has to be right), and Qb copied 2 and 4 times. 0 wrong pixels in all of them; trygame.py tries 8K and 16K too.
+- **No commercial or other people's 8K or 16K game has run yet**: there is none here. Start bank: always the last one.
+- **Collisions are faster** (pxall, cxneed, cxbrk in render.asm and cxline.asm): one look per pixel, only for pairs the game asks for
+  and that aren't known yet. C64CU, 64 MHz: Catch 34 -> 42 of 60, Bank Test 16K 20 -> 26 (it changes colors on every line: a worst
+  case). Qb in 16K: 57.8 of 60. **Still too slow for busy games with collisions**: next to work on.
+- **Draw the screen first, then load** (GUI Standard, 2027-01-01): a game's page, its Help and the folder picker show their
+  screen and "Reading: ..." at once. After a second the Working box comes up (`src/loader/wait.asm`, called from pollst), with the
+  moving bar; folders and the games list have a count and Cancel (what was read so far stays; F2 reads again).
+- No dialog box over the loading screen: checked, ours all wait for the list.
+- The picker holds 124 entries now (was 140): MENU.OBJ is 1K bigger.
+- Passed, build 53: startup, help-about, buttons, crash, banked (Gold); list-favorites, look, config, joystick, backup, backup-newer,
+  games, ntsc (C64CU). Not run on the U64-II (reserved). help-about failed once: two machines starting at once from the server took
+  longer than the test's 12 seconds (60 now). config's folder steps wait for "Item" now: the keys are there before the folder is.
+
+- **What the engine can't do yet, most wanted first:** (1) speed of busy games with collisions; (2) paddles; (3) undocumented opcodes other than LAX, SAX, NOP; (4) 8K E0/FE/3F,
   12K FA, ARM games.

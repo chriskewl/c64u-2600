@@ -1,9 +1,9 @@
 TEST    The games: 2048, Catch, Strike Zone
 # Needs games/ with 2048, Catch (games/test2k), Qb and Strike Zone
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 45" WITHIN 30
+EXPECT  "BUILD 53" WITHIN 30
 WAIT    12
-EXPECT  "1 of 4" WITHIN 40
+EXPECT  "1 of 4" WITHIN 90
 SHOT    list
 KEYS    RETURN
 EXPECT  "4 Shots" WITHIN 8

@@ -27,7 +27,7 @@ drive's serial bus would be far slower and need separate code.
 | File | What it is |
 |---|---|
 | `c64u-2600.prg` | the start: checks the computer, finds and loads the rest (the one you run) |
-| `MENU.OBJ`, `CONFIG.OBJ`, `LOOK.OBJ`, `ENGINE.OBJ` | the menu, Config, the screensaver and crash screen, the engines (v0.2; they belong next to it) |
+| `MENU.OBJ`, `CONFIG.OBJ`, `LOOK.OBJ`, `ENGINE.OBJ`, `ENGINE2.OBJ` | the menu, Config, the screensaver and crash screen, the engines (v0.2; they belong next to it) |
 | `c64u-2600.cfg` | C64U settings applied when it starts |
 | `games/GAMES.IDX` | written by the loader: one entry per game (file name, size and date; title, author, year, region, players, genre; the favorite heart; its saved config). Read at start-up so the list doesn't open every game; new or changed .c26 files are read and added, missing ones dropped (also on F2 DISK). Deleted, it's rebuilt from the games, losing only hearts and configs |
 | `games/QB.C26`, ... | one file per game |

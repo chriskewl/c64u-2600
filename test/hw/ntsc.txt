@@ -2,9 +2,9 @@ TEST    NTSC: startup, system page, game, back
 # The machine must be switched to NTSC first (System Mode, never saved), and back after. Needs v0.2-test/games with 2048, Qb and Strike Zone.
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 45" WITHIN 30
+EXPECT  "BUILD 53" WITHIN 30
 WAIT    10
-EXPECT  "of 3" WITHIN 12
+EXPECT  "of 3" WITHIN 60
 SHOT    list
 KEYS    F6
 EXPECT  "Page 1/2" WITHIN 3

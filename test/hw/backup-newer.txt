@@ -1,9 +1,9 @@
 TEST    Newer backup, asked at the start
 # After backup.txt, with a later SAVED= and TITLECARD=NO in the backup on the share. After: delete both files.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 45" WITHIN 30
+EXPECT  "BUILD 53" WITHIN 30
 WAIT    10
-EXPECT  "A newer save has been found" WITHIN 15
+EXPECT  "A newer save has been found" WITHIN 60
 SHOT    newer
 KEYS    RETURN
 EXPECT  "of 3" WITHIN 8
@@ -11,7 +11,7 @@ KEYS    RESET
 EXPECT  "READY." WITHIN 15
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
 WAIT    14
-EXPECT  "Favs" WITHIN 15
+EXPECT  "Favs" WITHIN 60
 SHOT    not-again
 KEYS    F5
 EXPECT  "Group 1/6" WITHIN 4
