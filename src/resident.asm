@@ -560,7 +560,9 @@ f7t     !byte <OVRUN, >OVRUN, <OVREU, >OVREU, ^OVREU, <(ovend - OVRUN), >(ovend 
 
         !source "clock.asm"      ; rebase (render.asm's nextline)
 !ifdef BANKED {                  ; (single-bank games: after status.asm, main.asm)
+!ifndef MULTI {
 !ifdef COLL {
         !source "cxline.asm"     ; collisions in a skipped picture (nextline)
+}
 }
 }

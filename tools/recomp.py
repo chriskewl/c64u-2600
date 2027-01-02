@@ -98,6 +98,7 @@ CURBANK = 0               # the bank being translated
 HOT0, HOT1 = 0x1FF4, 0x1FFB
 ROMHOOK = None            # native.py: f(op, mnemonic, value, comment) -> line, for ROM accesses
 RTSJMP = 'rt_rts'         # where a translated RTS goes
+MULTI = None              # multi.py (8K and 16K games): the high bits of this bank's addresses ($f000, $d000...)
 
 
 def trace(rom, entries):
@@ -125,6 +126,16 @@ def trace(rom, entries):
             if md == 'rel':
                 off = opd[0] - 256 if opd[0] > 127 else opd[0]
                 work.append(a + 2 + off)
+            if MULTI is not None and md == 'abs':
+                w = (opd[0] | opd[1] << 8) & 0x1FFF
+                if m in ('JMP', 'JSR'):
+                    if not w & 0x1000:       # into the 2600's RAM: the interpreter
+                        if m == 'JMP':
+                            break
+                        a += L
+                        continue
+                elif HOT0 <= w <= HOT1 and w - HOT0 != CURBANK:
+                    break                    # the next instruction is another bank's
             if m == 'JSR':
                 work.append(opd[0] | opd[1] << 8)
             if m == 'JMP' and md == 'abs':
@@ -199,7 +210,7 @@ def addc_lines(n, live):
     out = []
     while n > 0:
         k = min(n, 64)
-        out.append(f"        +{'ADDC' if live or OVERLAY else 'ADDCF'} {k}")   # (smaller in screen banks)
+        out.append(f"        +{'ADDC' if live or OVERLAY or MULTI is not None else 'ADDCF'} {k}")   # (smaller in screen banks)
         n -= k
     return out
 
@@ -259,6 +270,8 @@ def translate(rom, insts, extra_starts=()):
                     continue
         if a in skip:
             e(f"        ; ${a:04x} (part of the timer wait above)")
+            if i + 1 >= len(addrs) or addrs[i + 1] != a + L:
+                e(f"        jmp L_{0xF000 | ((a + L) & 0xFFF):04x}   ; fall through")
             continue
         if m in BRANCH_INV:
             off = opd[0] - 256 if opd[0] > 127 else opd[0]
@@ -281,8 +294,17 @@ def translate(rom, insts, extra_starts=()):
             raise SystemExit(f"JMP indirect at ${a:04x} not supported yet")
         elif m == 'JSR':
             pend += 6
-            flush(lv(0xF000 | (val & 0xFFF)))
             r = a + 2
+            if MULTI is not None:
+                while pend > 128:
+                    e("        +ADDC 64")
+                    pend -= 64
+                e(f"        jsr ncall   {src}")
+                e(f"        !byte {pend}")
+                e(f"        !word ${MULTI | (r & 0xFFF):04x}, L_{0xF000 | (val & 0xFFF):04x}")
+                pend = 0
+                continue
+            flush(lv(0xF000 | (val & 0xFFF)))
             e(f"        +EPUSHW ${r:04x}   {src}")
             e(f"        jmp L_{0xF000 | (val & 0xFFF):04x}")
         elif m == 'RTS':
@@ -322,6 +344,9 @@ def translate(rom, insts, extra_starts=()):
             # (zp),y read: the pointer may hold a $1xxx ROM address
             pend += cyc
             e(f"        +IZYR ${op:02x}, ${opd[0]:02x}   ; {src}")
+        elif MULTI is not None and md == 'izy':
+            pend += cyc
+            e(f"        jsr IZ_{op:02x}_{opd[0]:02x}   {src}")
         elif md in ('imp', 'acc', 'imm', 'rel', 'izx', 'izy') or (
                 md in ('zp', 'zpx', 'zpy') and val >= 0x80):
             plain([op] + opd)
@@ -338,6 +363,9 @@ def translate(rom, insts, extra_starts=()):
                 e(f"        ; {src} (store to a bank hotspot)")
             if nb != CURBANK:
                 flush()
+                if MULTI is not None:
+                    e(f"        jmp N{nb}_{0xF000 | ((a + L) & 0xFFF):04x}   ; to bank {nb}")
+                    continue
                 e(f"        +BANKGO {nb}, ${0x1000 | ((a + L) & 0xFFF):04x}   ; to bank {nb}")
                 continue
         else:
@@ -347,6 +375,9 @@ def translate(rom, insts, extra_starts=()):
             if (ROMBASE == 0xF000 and md in ('abx', 'aby') and kind != 'rom' and m not in STORES
                     and (val & 0xFFF) >= 0xF00 and ((val + 0x100) & 0x1000)):
                 kind, v = 'rom', 0xE000 | (val & 0xFFF)
+            if (MULTI is not None and md in ('abx', 'aby') and kind != 'rom' and m not in STORES
+                    and (val & 0xFFF) >= 0xF00 and ((val + 0x100) & 0x1000)):
+                kind, val = 'rom', -0x1000 | (val & 0xFFF)     # (a negative offset)
             if md in ('zp', 'zpx', 'zpy'):
                 kind, v = ('tia', val) if val < 0x80 else ('ram', val)
             if kind == 'rom' and ROMHOOK:
@@ -397,6 +428,8 @@ def compact_io(out):
     (macro, cycles, register): 3 bytes a site instead of about 13."""
     import re
     pat = re.compile(r'^\s+\+(IOWR|IOWRX|IOWRY|IORD|IORDX|IORDY) (\d+), (\$[0-9a-f]+)(.*)$')
+    if MULTI is not None:    # the stack's too
+        pat = re.compile(r'^\s+\+(IOWRX?Y?|IORDX?Y?|EPHA|EPLA|EPHP|EPLP)(?: (\d+), (\$[0-9a-f]+))?(.*)$')
     stubs = {}
     res = []
     for line in out:
@@ -410,7 +443,7 @@ def compact_io(out):
         res.append(f"        jsr {stubs[key]}{m.group(4)}")
     for (mac, n, r), lab in stubs.items():
         res.append(lab)
-        res.append(f"        +{mac} {n}, {r}")
+        res.append(f"        +{mac} {n}, {r}" if n else f"        +{mac}")
         res.append("        rts")
     return res
 

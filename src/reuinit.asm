@@ -13,11 +13,13 @@ reuinit ldx #6                   ; the overlay (viewer, screenshots) -> REU
         sta $df0a
         lda #$90
         sta $df01
+!ifndef MULTI {
         ldx #127                 ; resident banks' stub area -> ITAIL
 -       lda TAILTMP,x
         sta ITAIL,x
         dex
         bpl -
+}
         php                      ; resident banks -> $d000 (RAM under I/O)
         sei
         lda #<RESIOLZ

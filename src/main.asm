@@ -8,6 +8,8 @@
 ;   $3000-$7fff runtime, renderer, game   $e000-$efff line-drawing code (built at start)
 ;   $8000-$cfff picture: 80 columns x 192 rows (2 pixels per byte), one
 ;               page each (rows 192-207: status text)
+; 8K and 16K games (MULTI, with BANKED; tools/multi.py): the banks' images at $1000, $f000, $d000
+;   (RAM under I/O) and $7000; native code of all banks after the engine and at OVL.
 ; Bank-switched games: $2100-$2fff the converted screen bank (OVL),
 ;   $e000-$e6ff helpers (resident.asm), $e700 WAITK, and DRAW in the free
 ;   ends of the picture pages ($80d0-$80ff, $81d0-..., chained with JMPs);
@@ -24,6 +26,9 @@
 !ifdef COLL {
 !ifndef BANKED {
 CXALL   = 1                      ; every collision (render.asm)
+}
+!ifdef MULTI {
+CXALL   = 1
 }
 }
 IMG     = $8000          ; picture: 80 columns, a page apart (COLSTEP)
@@ -832,14 +837,24 @@ diagend
 !ifdef BANKED {
         !source "interp.asm"
         !source "interp_tab.asm"
+!ifdef MULTI {
+        !source "native.asm"
+!ifdef COLL {
+        !source "cxline.asm"     ; (with every collision: no room in resident.asm)
+}
+}
 }
 gamebeg                          ; from here to codeend: this game's own code and data
         !source "game.asm"
+!ifdef MULTI {
+        !binary "nat.bin"        ; (tools/multi.py)
+} else {
 !ifdef BANKED {
         !source "banks.asm"
 ITAIL   = $0380                  ; stub area of the resident banks (128,
                                  ; copied there at start-up)
 RESMAIN !binary "resmain.bin"    ; resident banks that didn't fit at $d000
+}
 }
 codeend
         !if codeend > IMG { !error "game code too big" }
@@ -855,7 +870,10 @@ OVIMG                            ; the overlay: -> REU at start-up
 ovend
         }
         !if ovend > $0800 { !error "overlay too big" }
-TAILTMP !binary "tail.bin"       ; -> ITAIL
+TAILTMP
+!ifndef MULTI {
+        !binary "tail.bin"       ; -> ITAIL
+}
 RESIOLZ !binary "resio.lz"       ; resident banks for $d000, packed
 REULZ   !binary "reu.lz"         ; window banks, packed
 tmpend

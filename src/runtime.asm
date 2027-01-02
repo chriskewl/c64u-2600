@@ -946,6 +946,7 @@ epull
         ldy ey
         rts
 
+!ifndef MULTI {                 ; (8K and 16K games: nrts, native.asm)
 ; rt_rts: return through the 2600 stack and the dispatch tables
 rt_rts  php
         pha
@@ -999,3 +1000,4 @@ rlj2    lda rh_jhi,y
         plp
         jmp (jvec)
 rt_miss jmp rt_trap
+}

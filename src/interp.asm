@@ -18,6 +18,54 @@ ifp     = $7e            ; C64 pointer to the instruction being run
                          ; ($7e/$7f; the status text saves and restores it)
 
 
+!ifdef MULTI {
+; 8K and 16K games (F8, F6; tools/multi.py): every bank's image is in memory,
+; each on a page of its own, and the busiest code of all banks runs native
+; (src/native.asm). The interpreter does the rest: no bank is special.
+
+; game_reset: the 2600 starts, in bank bk_strt at its reset vector
+ienter
+game_reset
+        cld
+        lda iwbank               ; the bank at $f000 and the native code at OVL:
+        beq +                    ; from the REU, once
+        lda #0
+        jsr iwload
++       lda bk_strt
+        sta ibank
+        lda bk_rst
+        sta ipc
+        lda bk_rst+1
+        sta ipc+1
+        lda #0
+        sta ipend
+        sta ia
+        sta ix
+        sta iy
+        sta ip
+        lda #$ff
+        sta inewb
+        jmp inewpc
+
+; isel: point the fetch at bank ibank
+isel    ldx ibank
+        lda bk_pg,x
+        sta ilbh
+        lda bk_io,x
+        sta iio
+        rts
+
+; imap: ifp = C64 address of 2600 address A (lo) / X (hi), current bank
+imap    sta ifp
+        txa
+        and #$10
+        beq +                    ; code in the 2600's RAM
+        txa
+        and #$0f
+        ora ilbh
++       sta ifp+1
+        rts
+} else {
 ; ienter: P on the stack, A in ia. Bank 0 and the screen (window) banks
 ; run as converted code: the window bank's code and data are copied in
 ; from the REU when needed, then the return table for that code is used.
@@ -121,6 +169,8 @@ imap    stx ifp+1
         inc ifp+1
 +       rts
 
+}
+
 ; irb: A = byte at (ifp),y (under I/O when the bank is)
 irb     lda iio
         bne +
@@ -200,14 +250,18 @@ idec    ldx iop
         sta ifp
         bcc +
         inc ifp+1
-+       lda ipc+1                ; into the stub area ($f80-$fff): map again
++
+!ifndef MULTI {
+        lda ipc+1                ; into the stub area ($f80-$fff): map again
         and #$0f
         cmp #$0f
         bne +
         lda ipc
         bpl +
         jsr imapc
-+       ldx iop
++
+}
+        ldx iop
         lda icls,x               ; class (bits 4-7) -> handler
         lsr
         lsr
@@ -220,19 +274,28 @@ idec    ldx iop
         pha
         rts                      ; (handlers end with jmp inext / inewpc)
 
+!ifdef MULTI {
+inewpc  jmp nlook                ; native code there?
+inewpc0 jsr isel                 ; (native code may have changed the bank)
+} else {
 inewpc  jmp NATLOOK               ; native code there? (tools/native.py; else inewpc0)
-inewpc0 jsr imapc                ; ipc changed: point ifp at it
+inewpc0
+}
+        jsr imapc                ; ipc changed: point ifp at it
 inext   lda inewb
         bpl +
         jmp iloop
 +       sta ibank
         ldx #$ff
         stx inewb
+!ifndef MULTI {
         lda ibank
         beq iexit
         jsr isel
+}
         jmp inewpc
 
+!ifndef MULTI {
 ; iexit: back to translated bank 0 at ipc
 iexit   jsr iflush
         lda ipc
@@ -248,6 +311,7 @@ iexit   jsr iflush
         lda iy
         sta ry
         jmp rt_look
+}
 
 imapc   lda ipc
         ldx ipc+1
@@ -621,7 +685,21 @@ ird_rom jsr ihot                 ; (ifp points at the instruction: keep it)
 ; iwr: store ival at iea
 iwr     lda iea+1
         and #$10
+!ifdef MULTI {
+        beq +
+        lda bk_sc                ; the Superchip's RAM: written at $1000-$107f
+        beq ihot
+        lda iea+1
+        and #$0f
+        bne ihot
+        ldx iea
+        bmi ihot
+        lda ival
+        jmp scw_x
++
+} else {
         bne ihot                 ; ROM: only the bank switch matters
+}
         jsr iflush
         lda ival
         sta tval
@@ -648,8 +726,13 @@ ihot    lda iea+1
         bne +
         lda iea
         sec
+!ifdef MULTI {
+        sbc bk_hot
+        cmp bk_n
+} else {
         sbc #$f4
         cmp #8
+}
         bcs +
         sta inewb
 +       rts

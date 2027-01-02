@@ -44,14 +44,25 @@ class CPU(MPU):
         return self
 
 
+def superchip(rom):
+    """a bank-switched game with the Superchip's RAM: as Stella, the first 256 bytes of every
+    bank (where the RAM is) are the same 128 twice"""
+    n = len(rom) // 4096
+    return n in (2, 4, 8) and all(rom[b * 4096:b * 4096 + 128] == rom[b * 4096 + 128:b * 4096 + 256] and
+                                  len(set(rom[b * 4096:b * 4096 + 256])) == 1 for b in range(n))
+
+
 class Mem:
     def __init__(self, rom, swcha=0xFF, swchb=0x0B, inpt4=0x80, script=None):
         self.script = script
         self.lpf = 262           # lines per frame, for the input script's frame count
         self.rom = rom
-        # bank switching: F4 (32K, 8 banks, hotspots $1FF4-$1FFB)
+        # bank switching: F8 (8K, hotspots $1FF8-$1FF9), F6 (16K, $1FF6-$1FF9),
+        # F4 (32K, $1FF4-$1FFB). F8 and F6 games start in the last bank here.
         self.nbanks = len(rom) // 4096
-        self.bank = 0
+        self.hot = {2: 0x1FF8, 4: 0x1FF6, 8: 0x1FF4}.get(self.nbanks, 0x2000)
+        self.bank = self.nbanks - 1 if self.nbanks in (2, 4) else 0
+        self.sc = bytearray(128) if superchip(rom) else None     # 128 bytes more RAM: $1000 write, $1080 read
         self.switches = 0
         self.ram = bytearray(128)
         self.log = []
@@ -93,9 +104,11 @@ class Mem:
     def __getitem__(self, a):
         a &= 0x1FFF
         if a & 0x1000:
+            if self.sc is not None and a < 0x1100:
+                return self.sc[a & 127] if a & 128 else 0xFF
             v = self.rom[(self.bank << 12) | (a & 0xFFF)]
-            if self.nbanks == 8 and 0x1FF4 <= a <= 0x1FFB:
-                self.switch(a - 0x1FF4)
+            if self.hot <= a < self.hot + self.nbanks:
+                self.switch(a - self.hot)
             return v
         if a & 0x80 == 0:                       # TIA read
             self.inputs()
@@ -119,8 +132,10 @@ class Mem:
     def __setitem__(self, a, v):
         a &= 0x1FFF
         if a & 0x1000:
-            if self.nbanks == 8 and 0x1FF4 <= a <= 0x1FFB:
-                self.switch(a - 0x1FF4)
+            if self.sc is not None and a < 0x1080:
+                self.sc[a & 127] = v
+            if self.hot <= a < self.hot + self.nbanks:
+                self.switch(a - self.hot)
             return
         if a & 0x80 == 0:
             t = self.now()
@@ -143,21 +158,24 @@ class Mem:
 
 
 def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, script=None, rts=None, lpf=262,
-        coll_top=None):
+        coll_top=None, prof=None):
     mem = Mem(rom, script=script)
     mem.lpf = lpf
     if coll_top is not None:
         import tia
-        mem.coll = tia.Collisions(coll_top, all=mem.nbanks == 1)
+        mem.coll = tia.Collisions(coll_top, all=mem.nbanks != 8)
     cpu = CPU(memory=mem)
     mem.cpu = cpu
     cpu.cur_cycles = 0
     cpu.reset()
-    cpu.pc = rom[0xFFC] | rom[0xFFD] << 8
+    v = mem.bank << 12 | 0xFFC
+    cpu.pc = rom[v] | rom[v + 1] << 8
     cpu.processorCycles = 0
     while len(mem.log) < max_events and cpu.processorCycles < max_cycles:
         if pcs is not None:
             pcs.add(cpu.pc if mem.nbanks == 1 else (mem.bank << 16) | (cpu.pc & 0x1FFF))
+        if prof is not None:
+            prof.step(cpu, mem)
         was_rts = rts is not None and mem[cpu.pc] == 0x60
         cpu.step()
         if was_rts:
