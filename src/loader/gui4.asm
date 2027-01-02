@@ -19,8 +19,8 @@ NONEWER = $40
 OWNBITS = $01                    ; cfg_sw's bits that are settings of a game
 PK      = BUFB                   ; the picker's entries: 64 bytes each: kind, name, 0
 pord    = $fa00                  ; the entries, sorted (under the KERNAL)
-MAXP    = 140
-MAXPF   = 100                    ; files (gray): no more than this, so the folders fit
+MAXP    = 124
+MAXPF   = 84                     ; files (gray): no more than this, so the folders fit
 PROWS   = 13                     ; its rows, in two columns
 
         !convtab "ck.ct" {
@@ -1685,6 +1685,8 @@ refind  lda #<t_reading
         ldy #>t_reading
         ldx #YELLOW
         jsr gmsg
+        lda #3
+        jsr wkarm
         jsr usefold
         jsr findgames
         bcs +
@@ -1698,7 +1700,7 @@ refind  lda #<t_reading
         sta cur
         sta gfav
         sta nogseen
-        rts
+        jmp wkend
 usefold ldx #PATHL - 1
 -       lda gfolder,x
         sta ufolder,x
@@ -1805,7 +1807,8 @@ picker  ldx #0                   ; start where the games are, in the folder abov
 +       lda ppath
         bne +
         jsr pkdrv0
-+       jsr pkread
++       jsr pkfrm
+        jsr pkread
         bcc pkshow
         jsr pkdrv0               ; (gone: the first drive)
         jsr pkread
@@ -1814,13 +1817,7 @@ pkshow  lda #0
         bne +
         lda #$ff
 +       sta psel
-pkdraw0 lda #SC_FP
-        sta scrid
-        jsr frame_
-        lda #<t_gfold
-        ldy #>t_gfold
-        jsr setsp_
-        jsr gtbar
+pkdraw0 jsr pkfrm
         ldx #3
         ldy #1
         lda #LGREY
@@ -2018,24 +2015,7 @@ pkstat  lda #<gb1
         ldy #>t_pkhint
         jsr setsp_
         jsr ghint
-        lda #1
-        sta gt
-        ldx #1
-        lda #<t_f1
-        ldy #>t_f1
-        jsr pgcap
-        ldx #4
-        lda #<t_use
-        ldy #>t_use
-        jsr pgword
-        ldx #31
-        lda #<t_larrow
-        ldy #>t_larrow
-        jsr pgcap
-        ldx #34
-        lda #<t_back
-        ldy #>t_back
-        jsr pgword
+ 
 pkkey   jsr getkey
         cmp #K_BACK
         bne +
@@ -2375,13 +2355,14 @@ pkdrvn  lda #<(ppath + 1)        ; gb1 = the drive ppath is on
 
 ; pkread: the folder ppath: entries to PK, sorted: <- UP, folders, files.
 ; Carry set if it can't be opened
-pkread  lda #0
+pkread  jsr pkbusy
+        lda #0
         sta pnum
         lda #<ppath
         ldy #>ppath
         jsr cdpath
         bcc +
-        rts
+        jmp wkend
 +       ldx #0                   ; below the drive's top: a way up
         ldy #0
 -       lda ppath,x
@@ -2450,6 +2431,8 @@ pknext  lda #<entry
         bcs ++
 +
         jsr pkadd
+        jsr wkone
+        bcs pksort
 ++      jsr uack
         cmp #$30
         bne pksort
@@ -2497,7 +2480,7 @@ ps8     lda bi
         inc bi
         jmp ps1
 ps9     clc
-        rts
+        jmp wkend
 pkadd   pha                      ; kind A, the name at zd
         lda pnum
         jsr pkptr

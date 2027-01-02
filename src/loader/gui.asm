@@ -1074,17 +1074,6 @@ mainfav php
 +       jmp mainpage
 mwarn   !byte 0
 
-random  lda $d012                ; A = a place in the list
-        eor rseed
-        adc $dc04
-        sta rseed
--       cmp nview
-        bcc +
-        sec
-        sbc nview
-        jmp -
-+       rts
-rseed   !byte $5a
 
 reread  = refind                 ; F2: the games folder again (gui4.asm)
 

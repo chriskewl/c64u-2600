@@ -55,6 +55,7 @@ def shot(n):
     f = f'{pre}-{n}.bin'; files.append(f)
     open(f, 'wb').write(bytes(mem.ram[:0x800]) + bytes(mem.io) + bytes(mem.ram[0x2000:0x2800]) + bytes([mem.ram[lbl['spfont']], mem.ram[lbl['spend']]]))
 run(int(os.environ.get('LONG', '12000000'))); shot('start')
+mem.uciwait = int(os.environ.get('SLOWUCI', mem.uciwait))     # from here on, cycles a command takes
 for i, k in enumerate(sys.argv[5:]):
     n, _, k = k.rpartition(':')
     k, _, h = k.partition('@')

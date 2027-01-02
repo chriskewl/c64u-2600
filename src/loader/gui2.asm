@@ -7,21 +7,27 @@ gamepage
         lda #SC_GP
         sta scrid
         jsr mkview               ; (its place in the list)
-        lda cur                  ; everything from the Ultimate first: then the
-        sta ig                   ; page can be drawn in one go
+        jsr gpfrm                ; the screen first, then what goes in it
+        lda #<t_rgame
+        ldy #>t_rgame
+        ldx #YELLOW
+        jsr gmsg
+        lda #0
+        jsr wkarm
+        lda cur
+        sta ig
         jsr gameptr
         jsr readhdr
         ldy #63
         lda (tp),y
         sta gpbad
         jsr picinfo              ; pictures to show?
-        jsr frame_
-        lda #23
-        sta gmrow
-        lda cur
+        jsr wkend
+        bne +
+        jsr gpfrm
++       lda cur
         jsr gameptr
         jsr gtitle
-        jsr gtbar
         jsr byline
         ldx #4
         ldy #1
@@ -206,6 +212,18 @@ gpkeys  jsr getkey
 gpplay  lda gpbad
         bne gpkeys
         jmp rungame
+gpfrm   jsr frame_               ; its title bar and keys
+        lda #23
+        sta gmrow
+        lda cur
+        jsr gameptr
+        jsr gtitle
+        jsr gtbar
+        lda #0
+        sta gkoff
+        lda #<k_game
+        ldy #>k_game
+        jmp gkeys
 gpprt   lda #<gpport
         sta sp
         lda #>gpport

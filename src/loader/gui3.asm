@@ -199,7 +199,20 @@ howto   lda #SC_GH
         lda cur
         cmp ilgame
         beq +
+        lda #23                  ; the screen first
+        sta gmrow
+        jsr htfrm
+        lda #0
+        sta hpage
+        lda #2
+        sta pgn
+        lda #<t_f7
+        ldy #>t_f7
+        jsr pgbars
+        lda #1
+        jsr wkarm
         jsr loadinstr
+        jsr wkend
 +       lda #0
         sta hpage
         ldx ipages
@@ -207,7 +220,9 @@ howto   lda #SC_GH
         stx pgn
         lda #23
         sta gmrow
-htshow  jsr frame_
+htshow  jsr htfrm
+        jmp htbody
+htfrm   jsr frame_
         lda #<gb3
         ldy #>gb3
         jsr gst
@@ -221,8 +236,8 @@ htshow  jsr frame_
         lda #<gb3
         ldy #>gb3
         jsr setsp_
-        jsr gtbar
-        lda hpage                ; which page: the keys are page 1, or page 2
+        jmp gtbar
+htbody  lda hpage                ; which page: the keys are page 1, or page 2
         sta hp2                  ; after an Order page (the game's first)
         ldx ibuy
         beq +

@@ -364,8 +364,12 @@ pollst  lda $d011                ; WORKAROUND W10 (1541ultimate #1278): 20 secon
         eor #$82
         ora stopk
         sta stopk
-        rts
+        lda wkst                 ; the Working box (wait.asm)
+        beq +
+        jmp wkpoll
++       rts
 stopk   !byte 0
+wkst    !byte 0                  ; 1: it may come up, 2: it's up
 utf     !byte 0
 utm     !byte 0, 0
 started !byte 0                  ; 1: the menu is up
@@ -700,6 +704,8 @@ lgnext  lda #<entry
         cmp #MAXG
         bcs +
         jsr keepgame
+        jsr wkone
+        bcs lgend
 +       jsr uack
         cmp #$30
         bne lgend
@@ -774,8 +780,11 @@ keepgame
 
 ; readheads: each game's first 512 bytes: title, flags, version needed
 readheads
-        lda #0
-        sta ig
+        ldx #0
+        stx ig
+        stx wkn
+        lda ngames
+        sta wktot
 rhnext  lda ig
         cmp ngames
         bcc +
@@ -804,7 +813,11 @@ rhbad   lda ig                   ; no title: its file name without .c26
         bne +
         jsr nametitle
 +       inc ig
-        jmp rhnext
+        jsr wkone                ; (stopped: the games so far)
+        bcc rhnext
+        lda ig
+        sta ngames
+        jmp sortgames
 nametitle
         ldx #0
 -       txa
@@ -1108,6 +1121,7 @@ ckfont  !binary "ck.fnt", 2048, 2        ; the own font: the VIC reads it here
         !source "gui2.asm"
         !source "gui3.asm"
         !source "ui.asm"
+        !source "wait.asm"
         !source "shots.asm"
         !source "look.asm"
 
