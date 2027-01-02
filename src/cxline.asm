@@ -28,10 +28,7 @@ cxline  lda #0
         bcc +
 cx_appj jmp cx_app
 +       stx drow
-!ifdef CXALL {
-        bit cxuse                ; (then missiles and the ball count too)
-        bmi cx_fp
-}
+!ifndef CXALL {                  ; (with it missiles and the ball count too)
         lda gn0                  ; no player graphics all line: no collisions
         ora gn0+1                ; (every one the renderer detects is a
         ora go0                  ; player pixel), just the writes
@@ -47,6 +44,7 @@ cx_appj jmp cx_app
         beq cx_fp
         inx
         bne -
+}
 cx_fp   jsr p1scan               ; the fingerprint (as finalize's pass 1)
         ldy drow
         lda h0
@@ -91,6 +89,11 @@ cx_chg  lda #0                   ; changed: replay, players up to each write
         sta rr_
         lda EVV,x
         sta rv
+!ifdef CXALL {
+        ldy rr_                  ; a color, a motion...: the objects stay as they
+        lda cxbrk,y              ; are, no need to stop here
+        beq ++
+}
         lda rxb                  ; up to x = clamp(rxb - 68, 0, 160)
         sec
         sbc #68
@@ -136,13 +139,34 @@ cxcomp  lda RREG+VBLANK_
         and #2
         bne +                    ; blanked: nothing drawn, no collisions
 !ifdef CXALL {
-        bit cxuse
-        bpl cxc_p
+        lda cxl                  ; anything new to find?
+        ora cxlat
+        sta cxk1
+        lda cxl2
+        ora cxlat2
+        sta cxk2
+        jsr cxneed
+        tax
+        bmi +
+        sta cxoff
+        inc cxskp
         jsr draw_ball
         jsr draw_m1
         jsr draw_m0
-cxc_p
-}
+        jsr draw_p1
+        jsr draw_p0
+        dec cxskp
+        rts
+} else {
         jsr draw_p1
         jmp draw_p0
+}
 +       rts
+!ifdef CXALL {
+; writes that change where an object shows, or whether: VBLANK, NUSIZ0/1, CTRLPF, REFP0/1,
+; PF0-PF2, RESxx, GRP0/1, ENAxx, VDELxx, RESMPx, HMOVE (and VSYNC)
+cxbrk   !byte 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
+        !byte 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1
+        !byte 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0
+        !fill 16, 0
+}

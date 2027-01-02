@@ -765,7 +765,16 @@ compose lda RREG+VBLANK_
         sta fb
         lda #0
         jmp fill                 ; blanked: black
-+       lda RREG+COLUBK_
++
+!ifdef CXALL {
+        lda cxl                  ; (not cxlat: cxl is kept for frames that
+        sta cxk1                 ; don't draw this line again)
+        lda cxl2
+        sta cxk2
+        jsr cxneed
+        sta cxoff
+}
+        lda RREG+COLUBK_
         lsr
         sta bki
         tax
@@ -1209,16 +1218,16 @@ plot    cmp sx0
         cmp sx1
         bcs +
 !ifdef COLL {
-        bit pcol                 ; a player pixel: collision checks
-        bpl pl_go
-        jsr pxcol                ; (keeps A)
-pl_go
 !ifdef CXALL {
-        bit cxuse                ; the other pairs, if the game looks at them
-        bpl pl_no
+        bit cxoff                ; could it touch something new? (cxneed)
+        bmi pl_no
         jsr pxall                ; (keeps A)
-pl_no
+} else {
+        bit pcol                 ; a player pixel: collision checks
+        bpl pl_no
+        jsr pxcol                ; (keeps A)
 }
+pl_no
 }
         lsr
         tay
@@ -1463,6 +1472,7 @@ pxi     !byte 0
 pxn     !byte 0
 pxc     !byte 0
 pxs     !byte 0
+!ifndef CXALL {
 pxcol   sta pxx
         stx pxsx
         sty pxsy
@@ -1563,105 +1573,201 @@ pxrun   sta pxs
         adc #160
 +       cmp pxw
         rts
+}
 !ifdef CXALL {
-; the rest: P0-P1, the missiles and the ball with the playfield and with each
-; other (cxlat2). OBM has who was at each pixel of the line so far; every
-; object, drawn in whatever order, looks who is there already. cxl2, cxlat2:
-; 0 M0-PF, 1 M0-BL, 2 M1-PF, 3 M1-BL, 4 BL-PF, 5 P0-P1, 6 M0-M1. Only when
-; the game reads CXM0FB, CXM1FB, CXBLPF or CXPPMM (cxuse, from recomp.py)
+; single-bank, 8K and 16K games (CXALL): every pair. OBM has who was at each pixel of
+; the line so far; every object, drawn in whatever order, looks who is there
+; already. cxl2, cxlat2: 0 M0-PF, 1 M0-BL, 2 M1-PF, 3 M1-BL, 4 BL-PF, 5 P0-P1,
+; 6 M0-M1. cxw1, cxw2 (from recomp.py): the bits the game can ask for.
+; cxneed: A = 0 if what shows now can make a pair that the game asks for and that
+; isn't known yet (cxk1, cxk2), else $80: then no pixel needs a look
+cxneed  lda #$ff
+        sta pxpf
+        ldx #0                   ; who shows: pxid bits
+        lda RREG+ENAM0_
+        and #2
+        beq +
+        lda RREG+RESMP0_
+        and #2
+        bne +
+        inx
++       lda RREG+ENAM0_+1
+        and #2
+        beq +
+        lda RREG+RESMP0_+1
+        and #2
+        bne +
+        inx
+        inx
++       lda RREG+VDELBL_
+        lsr
+        lda enn
+        bcc +
+        lda eno
++       and #2
+        beq +
+        inx
+        inx
+        inx
+        inx
++       stx cxvis
+        lda RREG+VDELP0_
+        lsr
+        lda gn0
+        bcc +
+        lda go0
++       tay
+        beq +
+        lda #8
+        ora cxvis
+        sta cxvis
++       lda RREG+VDELP0_+1
+        lsr
+        lda gn1
+        bcc +
+        lda go1
++       tay
+        beq +
+        lda #16
+        ora cxvis
+        sta cxvis
++       ldx cxvis
+        lda RREG+PF0_
+        and #$f0
+        ora RREG+PF1_
+        ora RREG+PF2_
+        beq +
+        lda cxf1,x               ; with a playfield
+        ora cxt1,x
+        tay
+        lda cxf2,x
+        ora cxt2,x
+        jmp ++
++       lda cxt1,x
+        tay
+        lda cxt2,x
+++      and cxw2
+        ora cxk2
+        cmp cxk2                 ; (equal: nothing that isn't there)
+        bne cxn_y
+        tya
+        and cxw1
+        ora cxk1
+        cmp cxk1
+        bne cxn_y
+        lda #$80
+        rts
+cxn_y   lda #0
+        rts
+cxvis   !byte 0
+pxpf    !byte 0
+cxk1    !byte 0
+cxk2    !byte 0
+cxoff   !byte 0
+cxf1    !for .s, 0, 31 { !byte (.s & 8) / 8 | (.s & 16) }
+cxf2    !for .s, 0, 31 { !byte (.s & 1) | (.s & 2) * 2 | (.s & 4) * 4 }
 cxl2    !byte 0
 cxlat2  !byte 0
-obmuse  !byte 0
+cxskp   !byte 0                  ; 1 in a skipped picture (cxcomp): nothing to draw
 pxid    !byte 0                  ; 1 M0, 2 M1, 4 ball, 8 P0, 16 P1
 pxid_m  !byte 1, 2
 pxid_p  !byte 8, 16
+; pxall: pixel A of object pxid: with who's there already, and the playfield.
+; Finds the players' collisions too (cxl), so pxcol isn't needed
 pxall   sta pxx
         stx pxsx
         sty pxsy
         tax
-        lda #$80
-        sta obmuse
-        lda OBM,x
-        sta pxb
+        ldy OBM,x
+        bne +
+        ldy obmn                 ; the first here: obmclr clears it
+        sta OBML,y
+        inc obmn
+        lda pxid                 ; (no pairs)
+        sta OBM,x
+        tax
+        lda cxl2
+        jmp pa_pf
++       tya
         ora pxid
         sta OBM,x
-        lda pxid
-        cmp #8
-        bcs pa_pl
-        cmp #2
-        beq pa_m1
-        bcs pa_bl
-        lda pxb                  ; missile 0
-        and #2
-        beq +
-        lda #$40
-+       sta pxs
-        lda pxb
-        and #4
-        beq +
-        lda #2
-+       ora pxs
-        ldy #1
-        bne pa_pf
-pa_m1   lda pxb                  ; missile 1
-        and #1
-        beq +
-        lda #$40
-+       sta pxs
-        lda pxb
-        and #4
-        asl
-        ora pxs
-        ldy #4
-        bne pa_pf
-pa_bl   lda pxb                  ; the ball
-        and #1
-        asl
-        sta pxs
-        lda pxb
-        and #2
-        asl
-        asl
-        ora pxs
-        ldy #16
-pa_pf   ora cxl2
+        tax                      ; every pair of those at this pixel
+        lda cxt1,x
+        ora cxl
+        sta cxl
+        lda cxt2,x
+        ora cxl2
         sta cxl2
-        sty pxs                  ; the playfield here?
-        tya
-        and cxl2
-        bne pa_end               ; (known already)
+        ldx pxid                 ; the playfield here? (if not known already)
+pa_pf   and cxp2,x
+        bne pa_end
+        lda cxl
+        and cxp1,x
+        bne pa_end
         lda pxx
         lsr
         lsr
+        cmp pxpf                 ; (the block just looked at: nothing)
+        beq pa_end
+        sta pxpf
         sta pfn
         jsr pfon
         beq pa_end
-        lda pxs
-        ora cxl2
+        lda #$ff                 ; (another object may be here too)
+        sta pxpf
+        ldx pxid
+        lda cxl
+        ora cxp1,x
+        sta cxl
+        lda cxl2
+        ora cxp2,x
         sta cxl2
-pa_end  ldx pxsx
+pa_end  lda cxskp
+        beq +
+        pla                      ; a skipped picture: back to plot's caller
+        pla
+        rts
++       ldx pxsx
         ldy pxsy
         lda pxx
         rts
-pa_pl   eor #24                  ; a player: the other one there?
-        and pxb
-        beq pa_end
-        lda cxl2
-        ora #$20
-        sta cxl2
-        bne pa_end
+; the pairs (cxl, cxl2 bits) among the objects in a set of pxid bits
+!macro PAIR .s, .a, .b, .bit { !if (.s & .a) != 0 & (.s & .b) != 0 { !set t = t | .bit } }
+cxt1
+!for .s, 0, 31 {
+        !set t = 0
+        +PAIR .s, 8, 4, 2
+        +PAIR .s, 8, 1, 4
+        +PAIR .s, 8, 2, 8
+        +PAIR .s, 16, 4, 32
+        +PAIR .s, 16, 1, 64
+        +PAIR .s, 16, 2, 128
+        !byte t
+}
+cxt2
+!for .s, 0, 31 {
+        !set t = 0
+        +PAIR .s, 1, 4, 2
+        +PAIR .s, 2, 4, 8
+        +PAIR .s, 8, 16, 32
+        +PAIR .s, 1, 2, 64
+        !byte t
+}
+cxp1    !byte 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 16       ; an object's bit with the playfield
+cxp2    !byte 0, 1, 4, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 ; obmclr: a new line
 obmclr  lda #0
         sta cxl2
-        bit obmuse
-        bpl +
-        sta obmuse
-        ldx #79
--       sta OBM,x
-        sta OBM+80,x
+        ldx obmn
+        beq +
+-       ldy OBML - 1,x
+        sta OBM,y
         dex
-        bpl -
+        bne -
+        sta obmn
 +       rts
+obmn    !byte 0                  ; how many pixels of OBM are set, and which
+OBML    !fill 160, 0
 OBM     !fill 160, 0
 CXLN2   !fill 192, 0
 }

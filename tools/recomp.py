@@ -426,6 +426,22 @@ def translate(rom, insts, extra_starts=()):
     return out, lo, hi, starts
 
 
+def cx_wanted(insts):
+    """the bits of cxl and cxl2 (render.asm) of the collision registers these instructions read"""
+    w1 = w2 = 0
+    for _, m, md, _, opd in insts:
+        if m in STORES or md not in ('zp', 'zpx', 'zpy', 'abs', 'abx', 'aby'):
+            continue
+        t = opd[0] | (opd[1] << 8 if len(opd) > 1 else 0)
+        if t & 0x1080:
+            continue
+        for r in [t & 15] if md in ('zp', 'abs') else range(8):
+            if r < 8:
+                w1 |= (0x44, 0x88, 0x03, 0x30, 0, 0, 0, 0)[r]
+                w2 |= (0, 0, 0, 0, 0x03, 0x0C, 0x10, 0x60)[r]
+    return w1, w2
+
+
 def compact_io(out):
     """Replace each I/O macro call with a JSR to one shared copy per
     (macro, cycles, register): 3 bytes a site instead of about 13."""
@@ -542,11 +558,8 @@ def main():
         f.write(f"TOPLINE = {args.topline}\n")
         f.write(f"GSUB = {6 if args.hz == 50 else 5}   ; game frame in pacing units ({args.hz} Hz)\n")
         f.write("game_reset = L_%04x\n" % (0xF000 | ((rom[0xFFC] | rom[0xFFD] << 8) & 0xFFF)))
-        if not BANKED:           # bit 7: it reads CXM0FB, CXM1FB, CXBLPF or CXPPMM (render.asm, pxall)
-            use = any(op not in ('STA', 'STX', 'STY', 'SAX') and md in ('zp', 'zpx', 'zpy', 'abs', 'abx', 'aby') and
-                      (lambda t: not t & 0x1080 and (md not in ('zp', 'abs') or 4 <= t & 15 < 8))
-                      (opd[0] | (opd[1] << 8 if len(opd) > 1 else 0)) for _, op, md, _, opd in insts.values())
-            f.write(f"cxuse   !byte ${0x80 if use else 0:02x}\n")
+        if not BANKED:           # the collisions it can ask for
+            f.write("cxw1    !byte $%02x\ncxw2    !byte $%02x\n" % cx_wanted(insts.values()))
         f.write("\n".join(out) + "\n")
         if not args.compact:
             f.write("\n        !align $ff, 0\n")

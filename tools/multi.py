@@ -35,9 +35,9 @@ import recomp  # noqa: E402
 from ref2600 import superchip  # noqa: E402
 
 TAB = 0x140                      # bytes of fixed tables at gamebeg
-EQU = ['C64COL', 'C64ALT', 'bk_pg', 'bk_io', 'bk_hi', 'bk_strt', 'bk_rst', 'bk_sc', 'bk_hot', 'bk_n', 'cxuse',
+EQU = ['C64COL', 'C64ALT', 'bk_pg', 'bk_io', 'bk_hi', 'bk_strt', 'bk_rst', 'bk_sc', 'bk_hot', 'bk_n', 'cxw1', 'cxw2',
        'wn_ol', 'wn_om', 'wn_oh', 'wn_ll', 'wn_lh', 'wn_cl', 'wn_ch', 'wn_tl', 'wn_th', 'wn_zl', 'wn_zh']
-OFF = dict(zip(EQU, [0, 128, 256, 260, 264, 268, 269, 271, 272, 273, 274] + list(range(275, 286))))
+OFF = dict(zip(EQU, [0, 128, 256, 260, 264, 268, 269, 271, 272, 273, 274, 275] + list(range(276, 287))))
 SKIP = re.compile(r'^(L_|T_|IOS_|N\d|IZ|nat[kj][hl]$|NATMASK$|natend$|scw_x$|TOPLINE$|GSUB$|NWIN$|' + '|'.join(x + '$' for x in EQU) + ')')
 BK3 = 0x7000
 
@@ -91,11 +91,11 @@ def equates(g, mask, n_ent):
     L += [f"{k} = gamebeg + {OFF[k]}" for k in EQU]
     L += [f"NATMASK = ${mask:02x}"]
     L += [f"{k} = gamebeg + {TAB + i * (mask + 1)}" for i, k in enumerate(('natkh', 'natkl', 'natjl', 'natjh'))]
-    L += [f"scw_x = gamebeg + {TAB - 0x22}"]
+    L += [f"scw_x = gamebeg + {TAB - 0x21}"]
     return "\n".join(L) + "\n"
 
 
-def tables(g, cxuse, w):
+def tables(g, cxw, w):
     """the fixed tables (TAB bytes, from gamebeg), as ACME lines. w: the wn_ numbers"""
     pad = lambda v: ", ".join(str(x) for x in (list(v) + [0] * 4)[:4])
     L = []
@@ -108,9 +108,9 @@ def tables(g, cxuse, w):
     L.append("        !byte " + pad(int(x == 0xD0) for x in g.pg))
     L.append("        !byte " + pad(h >> 8 for h in g.hi))
     L.append(f"        !byte {g.start}, {rst & 255}, {(rst >> 8 & 0x1F) | g.hi[g.start] >> 8}, {int(g.sc)}, "
-             f"${g.hot:02x}, {g.n}, ${0x80 if cxuse else 0:02x}")
+             f"${g.hot:02x}, {g.n}, ${cxw[0]:02x}, ${cxw[1]:02x}")
     L.append("        !byte " + ", ".join(str(x) for x in w))
-    L.append(f"        !align $ffff, gamebeg + {TAB - 0x22}, 0" if 0 else f"        !fill gamebeg + {TAB - 0x22} - *, 0")
+    L.append(f"        !align $ffff, gamebeg + {TAB - 0x21}, 0" if 0 else f"        !fill gamebeg + {TAB - 0x21} - *, 0")
     # scw_x: A to the Superchip's RAM byte X: into every bank's image, where the
     # game reads it (keeps A, X, Y and the flags)
     if g.sc:
@@ -123,18 +123,12 @@ def tables(g, cxuse, w):
     return L
 
 
-def cx_used(g):
-    """does it read CXM0FB, CXM1FB, CXBLPF or CXPPMM? (render.asm, pxall)"""
-    for b in range(g.n):
-        for a in g.count[b]:
-            o = recomp.OPS.get(g.rom[b * 4096 + (a & 0xFFF)])
-            if not o or o[0] in recomp.STORES or o[1] not in ('zp', 'zpx', 'zpy', 'abs', 'abx', 'aby'):
-                continue
-            i = b * 4096 + (a & 0xFFF)
-            v = g.rom[i + 1] | (g.rom[i + 2] << 8 if recomp.MODES[o[1]] == 3 else 0)
-            if not v & 0x1080 and (o[1] not in ('zp', 'abs') or 4 <= v & 15 < 8):
-                return True
-    return False
+def cx_wanted(g):
+    """the collisions it can ask for (recomp.py). A read through a pointer: all of them"""
+    w = [recomp.cx_wanted(full.values()) for full in g.full]
+    if any(g.slow):
+        return 0xFF, 0x7F
+    return w[0][0] | w[1][0] | (w[2][0] | w[3][0] if g.n == 4 else 0), w[0][1] | w[1][1] | (w[2][1] | w[3][1] if g.n == 4 else 0)
 
 
 def unsuited(g, b, a, inst):
@@ -299,7 +293,7 @@ def build(g, bdir, lbl):
             if not SKIP.match(k) and k != 'gamebeg':
                 f.write(f"{k} = ${E[k]:02x}\n" if E[k] < 256 else f"{k} = ${E[k]:04x}\n")
     size = {}                                    # bytes a block takes, about (from an assembly of everything)
-    cxuse = cx_used(g)
+    cxw = cx_wanted(g)
     win = g.at(0xF0)
     wimg = g.image(win)
     nw = 0xF80
@@ -330,7 +324,7 @@ def build(g, bdir, lbl):
             tb = '        rts\n'
         src += [f'        * = {"$0200" if free else "OVL"}', '!zone', tb, 'natbend', f'        * = {beg}' if not free else '        !fill 16, 0',
                 '!zone', 'gamebeg']
-        src += tables(g, cxuse, WN) + nat_table([e for e in ents if f'N{e[0]}_{e[1]:04x}' in have], mask) + [ta, 'natend']
+        src += tables(g, cxw, WN) + nat_table([e for e in ents if f'N{e[0]}_{e[1]:04x}' in have], mask) + [ta, 'natend']
         open(os.path.join(bdir, 'natw.asm'), 'w').write("\n".join(src) + "\n")
         r = subprocess.run(['acme', '-l', 'nat.lbl', 'natw.asm'], cwd=bdir, capture_output=True, text=True)
         errs = [x for x in (r.stdout + r.stderr).splitlines() if 'Error' in x or 'rror -' in x]
