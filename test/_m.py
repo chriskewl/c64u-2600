@@ -166,7 +166,7 @@ while j < NF:
             checked += 1; bad_total += bad
             if bad:
                 nbad += 1
-                print([(y,x,got[y][x],exp[y][x]) for y in range(192) for x in range(160) if got[y][x]!=exp[y][x]][:3])
+                print([(y,x,got[y][x],exp[y][x]) for y in range(192) for x in range(160) if got[y][x]!=exp[y][x]][:30])
                 L1=[e for e in log if e[2]==0 and e[3]&2 and 1]
                 if nbad <= 12: print('frame', j - 2, 'bad pixels', bad, 'lines', badl[:10])
     prev = fl

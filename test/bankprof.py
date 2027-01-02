@@ -5,7 +5,7 @@ instructions that must stay in the interpreter. For tools/multi.py. by Chris Kew
 usage: bankprof.py ROM OUT.json SEEDS FRAMES LINES-A-FRAME
 Runs in pypy3. OUT.json: count {bank: {address: times}}, enter {bank: {address: times}}
 (reached by RTS, JMP (), a bank switch or from RAM), slow {bank: [address]} (reads or writes through
-a pointer that hit the TIA, the RIOT or a bank switch), hi {bank: high 3 bits of its addresses},
+a pointer that hit the TIA, the RIOT or a bank switch; an index that left the RAM), hi {bank: high 3 bits of its addresses},
 ram (instructions run from RAM), cross {bank: [address]} (indexed reads that
 went across a page, a cycle more), vec and reads {bank: times it read its last 6 bytes, or any, as data}"""
 import json
@@ -92,6 +92,10 @@ class Prof:
             ea = p if md == 'izx' else p + cpu.y & 0xFFFF
             if md == 'izy' and (p ^ ea) & 0xFF00 and m not in recomp.STORES:
                 self.cross[b].add(a)
+        elif md in ('zpx', 'zpy') and lo & 128 and lo + (cpu.x if md == 'zpx' else cpu.y) & 128 == 0:
+            self.slow[b].add(a)     # from the RAM round to the TIA
+        if md in ('abx', 'aby') and w & 0x1280 == 0x80 and ea & 0x1280 != 0x80:
+            self.slow[b].add(a)
         if ea is not None:
             e = ea & 0x1FFF
             hot = mem.hot <= e < mem.hot + mem.nbanks

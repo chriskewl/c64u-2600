@@ -180,10 +180,11 @@ def main():
         if a.c and not bad and b.returncode == 0:
             title = re.sub(r'\s*\([^)]*\)', '', os.path.splitext(os.path.basename(p))[0]).split(' ~ ')[0].strip()
             title = re.sub(r'^(.*), (The|A|An)\b', r'\2 \1', title)
-            open(os.path.join(W, 'game.txt'), 'w').write(f'TITLE: {title}\nREGION: {"PAL" if pal else "NTSC"}\nPLAYERS: 1\nCONTROLS: Joystick\nDIFFICULTY: B B\nTV: COLOR\n\nINSTRUCTIONS:\n#{title[:30]}\nNo instructions yet.\n')
-            os.makedirs(a.c, exist_ok=True)
+            open(os.path.join(W, 'game.txt'), 'w').write(f'TITLE: {title}\nREGION: {"PAL" if pal else "NTSC"}\nPLAYERS: ?\nCONTROLS: Joystick\nDIFFICULTY: B B\nTV: COLOR\n\nINSTRUCTIONS:\n#{title[:30]}\nNo instructions yet.\n')
+            d = os.path.join(a.c, 'paddles') if r['paddles'] else a.c     # (reads the paddles: not supported yet)
+            os.makedirs(d, exist_ok=True)
             t = subprocess.run([sys.executable, os.path.join(HERE, 'c26.py'), 'pack', R, os.path.join(ROOT, 'build', 'try-' + name), W,
-                                os.path.join(a.c, name.upper()[:20] + '.C26')], capture_output=True, text=True)
+                                os.path.join(d, name.upper()[:20] + '.C26')], capture_output=True, text=True)
             if t.returncode:
                 print(name, 'not packed:', (t.stderr.strip().split('\n') or ['?'])[-1])
         sys.stdout.flush()
