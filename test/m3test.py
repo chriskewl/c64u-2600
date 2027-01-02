@@ -169,9 +169,10 @@ while j < NF:
                 if nbad <= 12: print('frame', j - 2, 'bad pixels', bad, 'lines', badl[:10])
     prev = fl
 print('line now', hex(mem.ram[8] | mem.ram[9] << 8 | mem.ram[10] << 16), 'shifted', shifted)
+CY = sorted(cyc[2:]); CY = CY[:max(1, len(CY) * 9 // 10)]     # (less the longest: a game that waits while Reset is held)
 print(f'checked {checked} frames, bad pixels {bad_total} in {nbad} frames; window loads {mem.loads}; '
       f'interpreter {100 * inint // max(1, steps)}% of steps; C64 cycles per 2600 frame avg '
-      f'{sum(cyc[2:]) // max(1, len(cyc[2:]))}; {time.time() - t0:.0f}s')
+      f'{sum(CY) // max(1, len(CY))}; {time.time() - t0:.0f}s')
 if READLOG:
     open(READLOG, 'w').write(' '.join('%04x' % a for a in sorted(mem.rd)) + '\n')
 if HOTLOG:
