@@ -46,7 +46,8 @@ def probe(path, seeds, frames):
     import tia
     rom = open(path, 'rb').read()
     r = {}
-    for n in (30, 300):                  # (Maze Craze builds its maze first)
+    vis = []
+    for n in (30, 300):                  # (Maze Craze builds its maze first, California Games starts black)
         log = ref2600.run(rom, 10**9, 76 * 312 * n)
         vs, on = [], 0
         for e in log:
@@ -55,6 +56,12 @@ def probe(path, seeds, frames):
                     vs.append(e[0])
                 on = e[3] & 2
         if len(vs) > 9:
+            fr = tia.render(log)
+            for F in fr[len(fr) * 2 // 3:]:
+                vis = [i for i, x in enumerate(F) if any(c is not None for c in x)]
+                if vis:
+                    break
+        if vis:
             break
     gaps = sorted(b - a for a, b in zip(vs, vs[1:]))[:]
     if len(gaps) < 5:
@@ -62,9 +69,6 @@ def probe(path, seeds, frames):
         return
     r['lines'] = gaps[len(gaps) // 2]
     r['steady'] = gaps[1] == gaps[-2]
-    fr = tia.render(log)
-    F = fr[len(fr) * 2 // 3]
-    vis = [i for i, x in enumerate(F) if any(c is not None for c in x)]
     if not vis:
         print(json.dumps({'err': 'the picture stays black'}))
         return
