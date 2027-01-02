@@ -440,6 +440,8 @@ def translate(rom, insts, extra_starts=()):
                     if m not in ZPOP:
                         raise SystemExit(f"can't redirect {m} at ${a:04x}")
                     pend += cyc
+                    if MULTI is not None and kind == 'tia' and md == 'abs':
+                        rid |= 0x80      # (runtime.asm, ioread)
                     e(f"        +IORD{idx} {pend}, ${rid:02x}   {src}")
                     pend = 0
                     e(f"        !byte ${ZPOP[m]:02x}, tval")

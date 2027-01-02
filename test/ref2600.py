@@ -12,6 +12,7 @@ from py65.devices.mpu6502 import MPU
 
 
 class CPU(MPU):
+    op = 0
     cross = False                # count the cycle an indexed read across a page takes (our 8K and 16K games do)
 
     def __init__(self, *a, **k):
@@ -48,7 +49,7 @@ class CPU(MPU):
             self.instruct[op], self.cycletime[op], self.extracycles[op] = g, c, 0
 
     def step(self):
-        op = self.memory[self.pc]
+        op = self.op = self.memory[self.pc]
         self.cur_cycles = self.cycletime[op]
         self.pc = (self.pc + 1) & self.addrMask
         self.excycles = 0
@@ -128,13 +129,15 @@ class Mem:
         if a & 0x80 == 0:                       # TIA read
             self.inputs()
             r = a & 0x0F
+            # bits 0-5: what was last on the bus, for a zero page read the address byte (the 32K engine has 0)
+            bus = a & 0x3F if self.nbanks != 8 and self.cpu.op & 0x1C == 4 else 0
             if r == 0x0C:
-                return self.inpt4
+                return self.inpt4 | bus
             if r == 0x0D:
-                return self.inpt5
+                return self.inpt5 | bus
             if r < 8 and self.coll is not None:  # collisions
-                return self.coll.read(r, self.now() // 76)
-            return 0                            # collisions, paddles
+                return self.coll.read(r, self.now() // 76) | bus
+            return bus                          # collisions, paddles
         if a & 0x200 == 0:
             return self.ram[a & 0x7F]
         if a & 0x04:                            # timer

@@ -814,7 +814,9 @@ logev   lda logp+1
 
 ; ---------------------------------------------------------------- reads
 inpt5   !byte $80            ; right controller's fire, set by the input code
-; ioread: A = register id, result in tval
+; ioread: A = register id, result in tval. The TIA drives only bits 7 and 6 of a read;
+; the others keep what was last on the bus: after LDA $0f that's $0f, the address byte
+; itself (Haunted House counts on it). Bit 7 of A: not a zero page read, those bits are 0
 ioread
         cld
         sta rreg
@@ -863,7 +865,17 @@ ioread
         tya
         jmp r_done
 r_none  lda #0                   ; paddles
-r_done  sta tval
+r_done
+!ifdef MULTI {
+        bit rreg
+        bmi +
+        sta tval
+        lda rreg
+        and #$3f
+        ora tval
++
+}
+r_riod  sta tval
         ldx sxx
         ldy sy
         rts
@@ -874,21 +886,21 @@ r_riot  lda rreg
         and #$03
         bne +
         lda swcha
-        jmp r_done
+        jmp r_riod
 +       cmp #$02
         bne +
         lda swchb
-        jmp r_done
+        jmp r_riod
 +       lda #0
-        jmp r_done
+        jmp r_riod
 r_timer jsr timer
         lda rreg
         and #1
         beq +
         lda tflag
-        jmp r_done
+        jmp r_riod
 +       lda tvalv
-        jmp r_done
+        jmp r_riod
 
 ioread_x
         cld
@@ -906,6 +918,7 @@ ioread_y
 ior_ix  sta eff
         bmi +
         and #$3f
+        ora #$80
         jmp ioread
 +       stx sxx
         ldx eff
@@ -1029,6 +1042,7 @@ epull
         jmp ++
 +       txa
         and #$3f
+        ora #$80
         jsr ioread
 ++      ldx ex
         ldy ey

@@ -719,6 +719,17 @@ ird     lda iea+1
         lda iea
         bmi ird_rr
         and #$3f                 ; TIA
+!ifdef MULTI {
+        tax
+        lda iop
+        and #$1c
+        cmp #$04                 ; a zero page address? (ioread)
+        beq +
+        txa
+        ora #$80
+        tax
++       txa
+}
         jsr ioread
         lda tval
         rts
