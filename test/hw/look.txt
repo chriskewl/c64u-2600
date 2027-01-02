@@ -1,7 +1,7 @@
 TEST    Look and Sound, screensaver
 # No C64U2600.INI in /Flash/saves before it; nothing is saved. HANDS OFF while it loads.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 44" WITHIN 30
+EXPECT  "BUILD 45" WITHIN 30
 WAIT    10
 EXPECT  "of 3" WITHIN 12
 KEYS    F5
@@ -16,6 +16,12 @@ SHOT    look
 KEYS    F5
 EXPECT  "of 3" WITHIN 5
 SHOT    list
+KEYS    UPARROW
+EXPECT  "ATARI 2600 PLAYER" WITHIN 4
+WAIT    1
+SHOT    upkey
+KEYS    DOWN
+EXPECT  "1 of 3" WITHIN 4
 WAIT    60
 WAIT    4
 SHOT    saver

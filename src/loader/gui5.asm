@@ -6,7 +6,9 @@ SVSCR   = $e000
         jmp crash                ; (brk_ there)
         jmp jmenu                ; (getkey: gui7.asm)
         jmp jtest                ; (Config)
-s5run   ldx #0
+s5run   jsr s5key                ; (the key that started it: let go first)
+        bne s5run
+        ldx #0
 -       lda $0400,x
         sta SVSCR,x
         lda $0500,x

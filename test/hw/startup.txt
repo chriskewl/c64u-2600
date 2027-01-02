@@ -2,7 +2,7 @@ TEST    Startup, files, Qb, Strike Zone, and back
 # BUILD: see build-number.txt. Needs v0.2-test/ with the .prg, the three .OBJ files and games/ with 2048, Qb and Strike Zone.
 # HANDS OFF while it loads (WAIT, no EXPECT): on the U64-II the hub's looks at the memory make bytes go missing.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 44" WITHIN 30
+EXPECT  "BUILD 45" WITHIN 30
 WAIT    10
 EXPECT  "1 of 3" WITHIN 40
 SHOT    list

@@ -912,7 +912,7 @@ npg     !byte 0
 pgi     !byte 0
 pgoff   !byte 0, 0
 pglen   !byte 0, 0
-phead   !fill 1 + 3 * MAXPIC, 0
+phead   = $fc00                  ; 1 + 3 * MAXPIC (under the KERNAL)
 pcx     !byte 0
 pbsrc   !byte 0, 0
 pbcmd   !byte 0

@@ -7,7 +7,7 @@ import os, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..', 'tools')]
 K = {'down': [(0, 7)], 'up': [(0, 7), (1, 7)], 'ret': [(0, 1)], 'f1': [(0, 4)], 'f3': [(0, 5)], 'f5': [(0, 6)],
      'f7': [(0, 3)], 'f2': [(0, 4), (1, 7)], 'f4': [(0, 5), (1, 7)], 'f6': [(0, 6), (1, 7)], 'f8': [(0, 3), (1, 7)],
-     'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)], 'right': [(0, 2)], 'left': [(0, 2), (1, 7)], 'stop': [(7, 7)], 'at': [(5, 6)], 'z': [(1, 4)], 'm': [(4, 4)], 'i': [(4, 1)]}
+     'back': [(7, 1)], 'star': [(6, 1)], 'plus': [(5, 0)], 'minus': [(5, 3)], 'right': [(0, 2)], 'left': [(0, 2), (1, 7)], 'stop': [(7, 7)], 'at': [(5, 6)], 'up2': [(6, 6)], 'z': [(1, 4)], 'm': [(4, 4)], 'i': [(4, 1)]}
 if sys.argv[1] == '--render':
     from PIL import Image
     import gui20 as G

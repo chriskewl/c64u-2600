@@ -415,7 +415,7 @@ def help_list():
         ('Game List', (('CRSR', 'Move Up and Down'), ('RETURN F1', 'Open the Game'), ('+ -', 'Turn the Page'),
                        ('A-Z 0-9', 'Jump to a Name'), ('*', 'Favorite On / Off'))),
         ('More Keys', (('F3', 'Pick a Random Game'), ('F5', 'Config'), ('F7', 'Help'), ('F2', 'Read the Disk Again'),
-                       ('F4', 'Favorites / All Games'), ('F6', 'About'), ('F8', 'Quit')))))
+                       ('F4', 'Favorites / All Games'), ('F6', 'About'), ('F8', 'Quit'), ('↑', 'Screensaver')))))
 
 
 def help_gamepage():

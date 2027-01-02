@@ -32,6 +32,7 @@ K_PLUS  = 14
 K_MINUS = 15
 K_LEFT  = 16
 K_RIGHT = 17
+K_SAVER = 19                     ; the up arrow key: the screensaver
 K_AT    = 18                     ; (test builds)
 
 
@@ -158,9 +159,120 @@ sdl     dex
         ldx sbrow
         bne sdl
 +       rts
-side1   lda #$5d
+; letters: a list with two pages or more: # to S down the left side, on later
+; pages as far as the last letter they need. White: a name on this page (view,
+; from gstop) starts with it. Names past that: letters nobody uses here make
+; room, the lowest on the screen first
+LROWS   = 20                     ; rows 2-21
+lmark   = gb1                    ; #, A-Z: 0 no, 1 dark, 2 white
+letters lda nview
+        cmp #ROWS + 1
+        bcs +
+        rts
++       ldx #26
+        lda #0
+-       sta lmark,x
+        dex
+        bpl -
+        lda #LROWS - 1           ; the last letter shown
+        sta lhi
+        ldx gstop
+-       stx lix
+        lda view,x
+        jsr gameptr
+        ldy #32
+        lda (tp),y
+        jsr fold
+        sec
+        sbc #$40
+        bcc +
+        cmp #27
+        bcc ++
++       lda #0
+++      tax
+        lda #2
+        sta lmark,x
+        ldy gstop                ; (page 1 stays at S)
+        beq +
+        cpx lhi
+        bcc +
+        stx lhi
++       ldx lix
+        inx
+        cpx nview
+        bcs +
+        txa
+        sec
+        sbc gstop
+        cmp #ROWS
+        bcc -
++       lda lhi                  ; the 20 up to lhi: dark, unless they're used
+        tax
+        sec
+        sbc #LROWS
+        sta lix
+-       lda lmark,x
+        bne +
+        inc lmark,x
++       dex
+        cpx lix
+        bne -
+        ldy #0                   ; too many: the dark ones go, from the end
+        ldx #26
+-       lda lmark,x
+        beq +
+        iny
++       dex
+        bpl -
+        ldx #26
+-       cpy #LROWS + 1
+        bcc +
+        lda lmark,x
+        cmp #1
+        bne ++
+        dec lmark,x
+        dey
+++      dex
+        bpl -
++       ldx #0
+        lda #2
+        sta sbrow
+-       lda lmark,x
+        beq ++
+        stx lix
+        ldx #DGREY
+        cmp #1
+        beq +
+        ldx #WHITE
++       stx lhi
+        ldx sbrow
+        lda rowlo,x
+        sta dp
+        lda rowhi,x
+        sta dp+1
+        inc sbrow
+        lda lix
+        ora #$40
+        cmp #$40
+        bne +
+        lda #$23
++       ldx lhi
+        ldy #0
+        jsr sbput
+        ldx lix
+++      inx
+        cpx #27
+        bne -
+        rts
+lhi     !byte 0
+lix     !byte 0
+side1   lda (dp),y               ; (not over the scroll bar or the letters)
+        cmp #$20
+        bne +
+        lda #$5d
         ldx #DGREY
         jmp sbput
++       rts
 sbcol   !byte 0
 sbrow   !byte 0
 sbw     !byte 0
@@ -263,8 +375,11 @@ holdt   !byte 60, 90, 120, 150, 180
 gklast  !byte 0
 gkt     !byte 0
 gkrep   !byte 0
-gkkey
-        sta gk1
+gkkey   cmp #K_SAVER
+        bne +
+        jsr saver
+        jmp getkey
++       sta gk1
         lda shift
         sta gksh
         lda #1
@@ -467,7 +582,7 @@ kltr    !byte $33, $57, $41, $34, $5a, $53, $45, 0
         !byte $37, $59, $47, $38, $42, $48, $55, $56
         !byte $39, $49, $4a, $30, $4d, $4b, $4f, $4e
         !byte 0, $50, $4c, 0, 0, 0, 0, 0
-        !byte 0, 0, 0, 0, 0, 0, 0, 0
+        !byte 0, 0, 0, 0, 0, 0, K_SAVER, 0
         !byte $31, 0, 0, $32, 0, 0, $51, K_BACK
 
 ; ------------------------------------------------------------------ numbers

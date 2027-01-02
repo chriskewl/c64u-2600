@@ -56,8 +56,13 @@ frame_  lda #0
         sta $d015
         sta $d020
         sta $d021
-        jsr cls
-        jsr gfont
+        jsr clrscr
+        lda $d018                ; from the C64's font to ours: once nothing of
+        cmp #$18                 ; it is on the screen any more
+        beq +
+-       bit $d011
+        bpl -
++       jsr gfont
         lda #WHITE
         ldx #0
         ldy #13
@@ -288,7 +293,9 @@ blabel  ldx #0
 bput    jsr sbput
         iny
         rts
-bgset   cpy #40                  ; bg,y = A, if it's on the screen
+bgset   cpy #1                   ; bg,y = A for columns 1-38 (the corners stay dark gray)
+        bcc +
+        cpy #39
         bcs +
         sta bg,y
 +       rts
@@ -420,7 +427,7 @@ gkm     !byte 0
 gkoff   !byte 0
 
 ; ------------------------------------------------------------------ scroll bar
-; gsbar: column 38 from row 2, ROWS high: gstop = first shown, A = how many
+; gsbar: column 39 (part of the right side) from row 2, ROWS high: gstop = first shown, A = how many
 gsbar   sta gsn
         cmp #ROWS + 1
         bcs +
@@ -468,7 +475,7 @@ gsbar   sta gsn
         sta dp
         lda rowhi,x
         sta dp+1
-        ldy #38
+        ldy #39
         lda gt
         cmp gsp
         bcc +
@@ -1139,11 +1146,7 @@ dlrow   lda di
         sta dp
         lda rowhi,x
         sta dp+1
-        ldy #38                  ; (up to the scroll bar, if there is one)
-        lda nview
-        cmp #ROWS + 1
-        bcc *+3
-        dey
+        ldy #38
 -       lda #$a0
         ldx #CYAN
         jsr sbput
@@ -1217,6 +1220,7 @@ dlrow   lda di
         jmp dlrow
 +       lda nview
         jsr gsbar
+        jsr letters
         lda cur                  ; the hint: the title, how many players
         sta ig
         jsr gameptr

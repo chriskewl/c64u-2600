@@ -207,8 +207,8 @@ start2  jsr bootgames            ; startup.asm: the settings, then the games
         jmp mainpage
 
 ; ------------------------------------------------------------------ text
-cls     jsr rfont                ; (frame_ sets the own font after it)
-        ldx #0
+cls     jsr rfont
+clrscr  ldx #0
 -       lda #32
         sta $0400,x
         sta $0500,x

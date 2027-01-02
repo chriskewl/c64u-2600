@@ -238,9 +238,7 @@ keysnd  ldx #SN_BACK
 
 ; ------------------------------------------------------------------ the screensaver
 ; idle: called while a key is waited for: long enough? the saver (gui5.asm)
-idle    lda lkon                 ; (not over the joystick's Menu: that's where the saver runs)
-        bne +
-        ldx xv + X_DELAY
+idle    ldx xv + X_DELAY
         lda idlem,x
         beq +
         cmp idl+1

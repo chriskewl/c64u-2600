@@ -452,7 +452,10 @@ jtl1    cpx jline_
         jsr scankb               ; the keyboard: <- or RUN/STOP
         cmp #K_BACK
         beq jtclose
-        jmp jtloop
+        cmp #K_SAVER
+        bne +
+        jsr saver
++       jmp jtloop
 
 jtclose lda #0                   ; (a button still down: not a new press)
         sta jbup

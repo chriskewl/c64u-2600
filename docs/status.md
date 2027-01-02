@@ -449,5 +449,20 @@ there's one package.
 - Passed: games (U64-II, build 44: 2048, Catch, Strike Zone, the picture viewer), build 43: startup, help-about (U64-II),
   joystick, list-favorites (C64CU). config, build 44. Not run since build 39: backup, backup-newer, look, crash, ntsc.
 - tests/ on the share: Catch is in tests/CATCH.C26; games.txt needs it in games/, the others expect 3 games.
+
+### GUI Standard v1.23, the evening's additions (2027-01-01, build 45)
+
+- Corners always dark gray (bgset). Scroll bar in column 39, as part of the right side (side1 leaves it and the letters alone).
+- Letters # to S down the left side when the list has two pages or more (letters in ui.asm; the Standard's rules, as GUI Demo's
+  ll_letters). One column of 18 names never needs more than the 20 rows there are, so pages never end early.
+- The up arrow key starts the screensaver (K_SAVER in getkey, and in the Test Joystick box), also over dialog boxes; the
+  saver waits until the key is up. Not in the picture viewer or a game: those run in the engine. In Help, page 1.
+- From the C64's font to ours only when the screen is clear and the picture is done (frame_).
+- The folder picker already had files on their own row: nothing to do.
+- Test builds for testers: c64u-2600-v0.2-b45 and so on (the Standard's names), when one goes out as a file.
+- Passed, build 45: look, backup, backup-newer, joystick, list-favorites, games, ntsc (C64CU); crash, startup, help-about,
+  config, buttons (U64-II). config failed there once: the hub read the screen during the save (W11), and the program said
+  "Saved: Disk, Not in Flash" though the file was there; the test waits now. buttons failed once: a tap got lost.
+
 - **What the engine can't do yet, most wanted first:** (1) 8K and 16K bank-switched games (F8, F6); (2) paddles; (3) 8K E0/FE/3F,
   12K FA, ARM games.
