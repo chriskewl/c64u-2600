@@ -103,6 +103,9 @@ game pictures. Format: [docs/c26.md](docs/c26.md); look inside one with
   Commodore 64 Christmas Album (youtube.com/@RunStopRestored).
 - Mockup font: SIDAmp C64 Mono (chriskewl/sidamp-android).
 
+Enjoying this? It's free, and it always will be. If you'd like to
+say thanks, you can buy me a cold brew: https://ko-fi.com/chriskewl
+
 ## License
 
 C64U 2600 is free software: you can use, change and share it under the

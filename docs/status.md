@@ -140,6 +140,10 @@ needs `git add -f`), and after it release/publish.txt: pushing that file
 publishes (.github/workflows/publish-release.yml). First used for v0.11.
 Full steps: `/mnt/media/cbm/mailbox/shared/GITHUB-RELEASES.txt`.
 
+Release notes, from the next release on, end with this line (Chris, 2027-01-02; old
+releases stay as they are, and it never goes in the program itself):
+Enjoying this? It's free, and it always will be. If you'd like to say thanks, you can buy me a cold brew: https://ko-fi.com/chriskewl
+
 ## Next: v0.2 (Chris, 2026-12-28)
 
 1. Move the menu to the Chris Kewl CBM Text-Based GUI Standard v1.12
