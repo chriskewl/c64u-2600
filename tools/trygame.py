@@ -107,6 +107,7 @@ def main():
     ap.add_argument('-f', type=int, default=300)
     ap.add_argument('-k', action='store_true')
     ap.add_argument('-c', metavar='FOLDER', help='pack each game that matches the 2600 as a .c26 there (your own games: keep them private)')
+    ap.add_argument('-r', action='store_true', help='reuse what an earlier run found (build/try/NAME)')
     ap.add_argument('roms', nargs='+')
     a = ap.parse_args()
     files = []
@@ -128,7 +129,11 @@ def main():
             rom = (rom * 4)[:4096] if len(rom) in (1024, 2048) else rom.ljust(4096, b'\xff')
         R = os.path.join(W, 'rom4k.bin')
         open(R, 'wb').write(rom)
-        out = subprocess.run(['pypy3', os.path.abspath(__file__), '--probe', R, '3', '1500'], capture_output=True, text=True)
+        found = os.path.join(W, 'probe.json')
+        again = a.r and os.path.exists(found) and os.path.exists(os.path.join(W, 'profile.json'))
+        if not again:
+            open(found, 'w').write('{}')
+        out = subprocess.CompletedProcess([], 0, open(found).read(), '') if again else subprocess.run(['pypy3', os.path.abspath(__file__), '--probe', R, '3', '1500'], capture_output=True, text=True)
         try:
             r = json.loads(out.stdout.strip().split('\n')[-1])
         except (ValueError, IndexError):
@@ -136,6 +141,7 @@ def main():
         if 'err' in r:
             print(f'{name:24} {k}: FAILED, {r["err"]}')
             continue
+        open(found, 'w').write(json.dumps(r))
         pal = r['lpf'] == 312 or re.search(r'\bPAL', os.path.basename(p), re.I)
         for f in ('collisions',):
             if os.path.exists(os.path.join(W, f)):
@@ -146,7 +152,7 @@ def main():
         sys.stdout.flush()
         notes = [f'{r["lines"]} lines, top {r["top"]}, {r["height"]} high']
         notes += ['collisions'] * r['coll'] + ['PADDLES'] * r['paddles'] + ['lines a frame change'] * (not r['steady']) + [f'code in RAM ({r["ram"]})'] * (r['ram'] > 0)
-        subprocess.run(['pypy3', os.path.join(ROOT, 'test', 'bankprof.py'), R, os.path.join(W, 'profile.json'), '4', '3000', str(r['lpf'])], check=True)
+        again or subprocess.run(['pypy3', os.path.join(ROOT, 'test', 'bankprof.py'), R, os.path.join(W, 'profile.json'), '4', '3000', str(r['lpf'])], check=True)
         q = json.load(open(os.path.join(W, 'profile.json')))
         notes += [f'UNKNOWN OPCODES {" ".join(sorted(q["odd"]))}'] * bool(q['odd'])
         b = subprocess.run([os.path.join(ROOT, 'build.sh'), R, 'try-' + name, W], capture_output=True, text=True)
