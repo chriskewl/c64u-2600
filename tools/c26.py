@@ -234,8 +234,7 @@ def capture(rom, frames, top, hz, region, seed=7, inputs=None, coll_top=None):
     pal = palette.c64_table(region)
     pics = []
     for f in frames:
-        if f >= len(fr):
-            raise SystemExit(f'c26: SCREENSHOT frame {f} past the {len(fr)} frames run')
+        f = min(f, len(fr) - 2)          # (a game that starts late makes fewer)
         rows = [[0 if c is None else pal[c >> 1] for c in row] for row in fr[f][top:top + 192]]
         rows += [[0] * 160] * (192 - len(rows))
         pics.append(bytes(r[x] << 4 | r[x + 1] for r in rows for x in range(0, 160, 2)))

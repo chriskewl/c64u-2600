@@ -1,7 +1,7 @@
 TEST    Newer backup, asked at the start
 # After backup.txt, with a later SAVED= and TITLECARD=NO in the backup on the share. After: delete both files.
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 53" WITHIN 30
+EXPECT  "BUILD 55" WITHIN 30
 WAIT    10
 EXPECT  "A newer save has been found" WITHIN 60
 SHOT    newer

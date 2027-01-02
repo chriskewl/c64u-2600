@@ -1,7 +1,7 @@
 TEST    8K and 16K games
 # 2600/v0.2-test/: 2048, Bank Test 8K and 16K (games/banktest), Qb in 16K (private)
 RUN     /ftp/CBM Folder/2600/v0.2-test/c64u-2600.prg
-EXPECT  "BUILD 53" WITHIN 40
+EXPECT  "BUILD 55" WITHIN 40
 SHOT    start
 WAIT    20
 EXPECT  "1 of 4" WITHIN 90
