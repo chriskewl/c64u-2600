@@ -1192,10 +1192,10 @@ engine  lda hdr+6
         rts
 ++      sec
         rts
-engk    !byte 1, 0, 2, 3         ; single bank; (bank-switched, no collisions); with collisions: single, banked
-        !byte 0, 4, 0, 5         ; 8K and 16K; with collisions
-engl    !byte <BASE0, <BASE1, <BASE2, <BASE3, <BASE4, <BASE5
-engh    !byte >BASE0, >BASE1, >BASE2, >BASE3, >BASE4, >BASE5
+engk    !byte 0, 0, 0, 1         ; 32K (with collisions)
+        !byte 0, 2, 0, 3         ; the others; with collisions
+engl    !byte <BASE0, <BASE1, <BASE2, <BASE3
+engh    !byte >BASE0, >BASE1, >BASE2, >BASE3
 
 lderr   lda #<t_lderr
         ldy #>t_lderr

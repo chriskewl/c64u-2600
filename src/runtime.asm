@@ -82,8 +82,10 @@ rt_init
         lda #$80
         sta inpt4
         sta inpt5
-        lda #10
-        sta ts
+        lda #10                  ; the timer runs from the start, as in a real 2600 (some
+        sta ts                   ; games read it at once for random numbers: Blueprint)
+        lda #$83
+        sta tv
 !ifdef LOGEVENTS {
         lda #<LOGBUF
         sta logp
@@ -349,6 +351,90 @@ sp_go   jsr mul_kk_spp           ; advance = spa + spp*k + 2
 +       jsr addbig
         ldx sxx
         ldy sy
+        rts
+
+; wskip: a loop that waits for the timer starts here (recomp.py: LDA/LDX/LDY/BIT
+; INTIM or the timer's flag, maybe a CMP, and a branch back). Move the clock on by
+; whole passes that can't be the last, so only the end of it is run. After the JSR:
+; a byte m, the cycles of a pass (bit 7: a BPL on INTIM). It waits until the timer,
+; now above it, comes to m - 1. Keeps A, X, Y and the flags
+wskip   php
+        cld
+        pha
+        stx sxx
+        sty sy
+        tsx
+        lda $0103,x
+        sta jvec
+        clc
+        adc #2
+        sta $0103,x
+        lda $0104,x
+        sta jvec+1
+        adc #0
+        sta $0104,x
+        ldy #2
+        lda (jvec),y
+        bpl +
+        bit tv                   ; (128 or more: a BPL goes on at once)
+        bmi ws_x
++       and #$7f
+        sta spp
+        dey
+        lda tv
+        sec
+        sbc (jvec),y
+        bcc ws_x
+        sta wlo                  ; the cycles from t0 to there: (tv - m) << ts (+ 1)
+        lda #0
+        sta wlo+1
+        sta wlo+2
+        ldx ts
+        beq +
+-       asl wlo
+        rol wlo+1
+        rol wlo+2
+        dex
+        bne -
++       jsr nowT                 ; less the ones gone by: kk
+        ldx #0
+        ldy #3
+        sec
+-       lda tmp,x
+        sbc t0,x
+        sta tmp,x
+        inx
+        dey
+        bpl -
+        lda tmp+3
+        bne ws_x
+        ldx #0
+        ldy #2
+        sec
+-       lda wlo,x
+        sbc tmp,x
+        sta kk,x
+        inx
+        dey
+        bpl -
+        bcc ws_x
+        jsr div_kk_spp           ; whole passes, less one
+        lda kk
+        bne +
+        lda kk+1
+        ora kk+2
+        beq ws_x
+        lda kk+1
+        bne ++
+        dec kk+2
+++      dec kk+1
++       dec kk
+        jsr mul_kk_spp
+        jsr addbig
+ws_x    ldx sxx
+        ldy sy
+        pla
+        plp
         rts
 
 sp_slow                          ; one pass at a time
@@ -745,7 +831,7 @@ ioread
         lda inpt5
         jmp r_done
 +       cmp #8                   ; collisions (from the renderer's latch)
-        bcs +
+        bcs r_none
         tax
         ldy #0
         lda cxlat
@@ -774,7 +860,7 @@ ioread
 }
         tya
         jmp r_done
-+       lda #0                   ; paddles
+r_none  lda #0                   ; paddles
 r_done  sta tval
         ldx sxx
         ldy sy

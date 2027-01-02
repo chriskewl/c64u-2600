@@ -110,6 +110,7 @@
         pha
         tsx
         lda $0102,x
+        ora #$34                 ; (interrupts off, as every 2600 game has them)
         sta tval
         jsr epush
         ldx sx

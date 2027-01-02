@@ -488,7 +488,8 @@ h_jmpi  lda io1                  ; JMP (ind), with the 6502 page wrap
         lda ival
         sta ipc
         jmp inewpc
-h_jsr   lda ipc                  ; push the address of the JSR's last byte
+h_jsr   jsr iflush               ; (the stack can be in the TIA: the time now)
+        lda ipc                  ; push the address of the JSR's last byte
         sec
         sbc #1
         sta ival
@@ -510,16 +511,19 @@ h_rts   jsr epull
         bne +
         inc ipc+1
 +       jmp inewpc
-h_pha   lda ia
+h_pha   jsr iflush               ; (the stack can be in the TIA: the time now)
+        lda ia
         sta tval
         jsr epush
         jmp inext
-h_php   lda ip
-        ora #$30
+h_php   jsr iflush               ; (the stack can be in the TIA: the time now)
+        lda ip
+        ora #$34
         sta tval
         jsr epush
         jmp inext
-h_pla   jsr epull
+h_pla   jsr iflush               ; (the stack can be in the TIA: the time now)
+        jsr epull
         lda tval
         sta ival
         lda #$ad                 ; LDA ival (sets N and Z)
@@ -541,7 +545,46 @@ h_plp   jsr epull
 h_txs   lda ix
         sta fsp
         jmp inext
-h_trap  lda ipc
+h_trap
+!ifdef MULTI {
+        lda iop                  ; BRK: a short JSR in some games (Joust); RTI comes back
+        bne +
+        lda ipc
+        clc
+        adc #1
+        sta ival
+        lda ipc+1
+        adc #0
+        sta tval
+        jsr epush
+        lda ival
+        sta tval
+        jsr epush
+        lda ip
+        ora #$34
+        sta tval
+        jsr epush
+        ldx ibank
+        lda bk_vl,x
+        sta ipc
+        lda bk_vh,x
+        sta ipc+1
+        jmp inewpc
++       cmp #$40                 ; RTI
+        bne +
+        jsr epull
+        lda tval
+        sta ip
+        jsr epull
+        lda tval
+        sta ipc
+        jsr epull
+        lda tval
+        sta ipc+1
+        jmp inewpc
++
+}
+        lda ipc
         sta rlo
         lda ipc+1
         sta rhi
@@ -691,7 +734,23 @@ ird_rr  lda iea+1
         jsr ioread
         lda tval
         rts
-ird_rom jsr ihot                 ; (ifp points at the instruction: keep it)
+ird_rom
+!ifdef MULTI {
+        lda iea+1                ; the bank at $f000: its last 6 bytes are the C64's
+        and #$0f                 ; vectors there
+        cmp #$0f
+        bne +
+        ldx iea
+        cpx #$fa
+        bcc +
+        lda ilbh
+        cmp #$f0
+        bne +
+        lda bk_v6 - $fa,x
+        rts
++
+}
+        jsr ihot                 ; (ifp points at the instruction: keep it)
         lda ifp
         pha
         lda ifp+1

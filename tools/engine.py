@@ -27,10 +27,10 @@ GAP = 24                         # equal bytes that may sit inside one run
 # Engine variants. 0 and 1 were v0.1's (single bank; banked with collisions). A game file
 # holds what differs from its engine, so an engine that files were released for never changes:
 # 1 is kept in engines/v1.img (its game parts are cleared: no game data in it). Nothing was
-# released for 0. Files that need v0.2 use 2-6. (kind, collisions); kinds: 0 single bank,
-# 1 32K (F4), 2 8K and 16K (F8, F6; tools/multi.py)
-VARIANTS = {(0, False): 2, (0, True): 3, (1, True): 4, (2, False): 5, (2, True): 6}
-IN_LOADER = (1, 2, 3, 4)         # in ENGINE.OBJ, in this order (loader.asm: engine)
+# released for 0. Files that need v0.2 use 4-6 (2 and 3 were for 2K and 4K games, before 5 and 6
+# ran those too). (kind, collisions); kinds: 1 32K (F4), 2 all others (tools/multi.py)
+VARIANTS = {(1, True): 4, (2, False): 5, (2, True): 6}
+IN_LOADER = (1, 4)         # in ENGINE.OBJ, in this order (loader.asm: engine)
 IN_LOADER2 = (5, 6)              # in ENGINE2.OBJ
 
 

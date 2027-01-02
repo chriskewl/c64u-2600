@@ -73,8 +73,8 @@ if moved:
     raise SystemExit("build: labels moved between passes: " + " ".join(moved[:8]))
 PYEOF
   cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
-elif [ "$SIZE" -eq 8192 ] || [ "$SIZE" -eq 16384 ]; then
-  # F8 (8K) and F6 (16K): all banks alike, the busiest code native (tools/multi.py)
+elif [ "$SIZE" -eq 4096 ] || [ "$SIZE" -eq 8192 ] || [ "$SIZE" -eq 16384 ]; then
+  # 2K, 4K, F8 (8K) and F6 (16K): all banks alike, the busiest code native (tools/multi.py)
   DEFS="$DEFS -DBANKED=1 -DMULTI=1"
   P="$B/profile.json"
   if [ -n "$GAMEDIR" ] && [ -f "$GAMEDIR/profile.json" ]; then cp "$GAMEDIR/profile.json" "$P"
@@ -88,9 +88,7 @@ elif [ "$SIZE" -eq 8192 ] || [ "$SIZE" -eq 16384 ]; then
   (cd "$B" && acme $DEFS -l game.lbl main.asm)
   cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"
 else
-  python3 "$HERE/tools/recomp.py" "$ROM" "$B/game.asm" $EXTRA $OPTS
-  (cd "$B" && acme $DEFS -l game.lbl main.asm)
-  cp "$HERE/tools/c64u_reu.cfg" "$HERE/out/$NAME.cfg"   # F7 keeps the screen area in the REU
+  echo "build.sh: a ROM of $SIZE bytes: not supported"; exit 1
 fi
 python3 "$HERE/tools/timingcheck.py" "$B"     # no page-crossing branch in the line timing
 cp "$B/game.prg" "$HERE/out/$NAME.prg"

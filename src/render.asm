@@ -599,6 +599,7 @@ ap_hm
         lsr
         lsr
         lsr
+        beq ap_hmn               ; (doesn't move)
         cmp #8
         bcc +
         ora #$f0                 ; negative
@@ -620,7 +621,7 @@ ap_hm
         bcc ++
         sbc #160
 ++      sta posp0,x
-        inx
+ap_hmn  inx
         cpx #5
         bne -
         lda rxb
@@ -1066,14 +1067,16 @@ mk_r                             ; reflected: block 20+i = block 19-i
 
 pfcolor_l
         lda RREG+CTRLPF_
-        and #2
-        beq +
+        and #6                   ; score mode only counts without priority
+        cmp #2
+        bne +
         ldx #COLUP0_
         jmp ++
 pfcolor_r
         lda RREG+CTRLPF_
-        and #2
-        beq +
+        and #6                   ; score mode only counts without priority
+        cmp #2
+        bne +
         ldx #COLUP1_
         jmp ++
 +       ldx #COLUPF_
@@ -1134,8 +1137,9 @@ pfon    ldx pfn
 
 ; pfcolor: A = C64 color for playfield block pfn
 pfcolor lda RREG+CTRLPF_
-        and #2
-        beq +
+        and #6                   ; score mode only counts without priority
+        cmp #2
+        bne +
         ldx #COLUP0_             ; score mode
         lda pfn
         cmp #20
@@ -1583,7 +1587,9 @@ pxrun   sta pxs
 ; isn't known yet (cxk1, cxk2), else $80: then no pixel needs a look
 cxneed  lda #$ff
         sta pxpf
-        ldx #0                   ; who shows: pxid bits
+        jsr cxnow
+        jmp cxposs
+cxnow   ldx #0                   ; who shows: pxid bits
         lda RREG+ENAM0_
         and #2
         beq +
@@ -1631,11 +1637,20 @@ cxneed  lda #$ff
         lda #16
         ora cxvis
         sta cxvis
-+       ldx cxvis
-        lda RREG+PF0_
++       lda RREG+PF0_
         and #$f0
         ora RREG+PF1_
         ora RREG+PF2_
+        beq +
+        lda #32                  ; a playfield
+        ora cxvis
+        sta cxvis
++       rts
+cxposs  lda cxvis
+        and #31
+        tax
+        lda cxvis
+        and #32
         beq +
         lda cxf1,x               ; with a playfield
         ora cxt1,x

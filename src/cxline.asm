@@ -45,6 +45,29 @@ cx_appj jmp cx_app
         inx
         bne -
 }
+!ifdef CXALL {
+        jsr cxnow                ; anything that may show in this line, now or after
+        ldx #0                   ; a write in it
+-       cpx evn
+        beq +
+        ldy EVR,x
+        lda cxob,y
+        ora cxvis
+        sta cxvis
+        inx
+        bne -
++       bit cxvis
+        bvs +                    ; (VBLANK written)
+        lda RREG+VBLANK_
+        and #2
+        bne cx_appj              ; blanked
++       lda cxlat
+        sta cxk1
+        lda cxlat2
+        sta cxk2
+        jsr cxposs               ; can it make a pair that isn't known yet?
+        bmi cx_appj              ; no: just the writes
+}
 cx_fp   jsr p1scan               ; the fingerprint (as finalize's pass 1)
         ldy drow
         lda h0
@@ -168,5 +191,10 @@ cxcomp  lda RREG+VBLANK_
 cxbrk   !byte 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
         !byte 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1
         !byte 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0
+        !fill 16, 0
+; what a write can make show: cxvis bits; 64 VBLANK
+cxob    !byte 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 32, 32
+        !byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 28, 1, 2, 4
+        !byte 0, 0, 0, 0, 0, 8, 16, 4, 1, 2, 0, 0, 0, 0, 0, 0
         !fill 16, 0
 }

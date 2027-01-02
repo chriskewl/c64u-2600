@@ -1,5 +1,7 @@
-"""C64U 2600 - 8K and 16K bank-switched games (F8: 2 banks, F6: 4 banks), with
-or without the Superchip's 128 bytes of RAM. by Chris Kewl
+"""C64U 2600 - every game but the 32K ones: 2K and 4K, and bank-switched 8K and 16K (F8: 2
+banks, F6: 4 banks) with or without the Superchip's 128 bytes of RAM. by Chris Kewl
+
+A 4K game is bank 1 of two here; bank 0 is empty and nothing switches to it.
 
 All banks are in memory while the game runs, each image on pages of its own.
 The code of all banks is converted to native code (recomp.py) as far as it
@@ -34,21 +36,27 @@ import palette  # noqa: E402
 import recomp  # noqa: E402
 from ref2600 import superchip  # noqa: E402
 
-TAB = 0x140                      # bytes of fixed tables at gamebeg
+TAB = 0x150                      # bytes of fixed tables at gamebeg
 EQU = ['C64COL', 'C64ALT', 'bk_pg', 'bk_io', 'bk_hi', 'bk_strt', 'bk_rst', 'bk_sc', 'bk_hot', 'bk_n', 'cxw1', 'cxw2',
-       'wn_ol', 'wn_om', 'wn_oh', 'wn_ll', 'wn_lh', 'wn_cl', 'wn_ch', 'wn_tl', 'wn_th', 'wn_zl', 'wn_zh']
-OFF = dict(zip(EQU, [0, 128, 256, 260, 264, 268, 269, 271, 272, 273, 274, 275] + list(range(276, 287))))
+       'wn_ol', 'wn_om', 'wn_oh', 'wn_ll', 'wn_lh', 'wn_cl', 'wn_ch', 'wn_tl', 'wn_th', 'wn_zl', 'wn_zh', 'bk_vl', 'bk_vh', 'iz_nul', 'bk_v6']
+OFF = dict(zip(EQU, [0, 128, 256, 260, 264, 268, 269, 271, 272, 273, 274, 275] + list(range(276, 287)) + [287, 291, 295, 296]))
 SKIP = re.compile(r'^(L_|T_|IOS_|N\d|IZ|nat[kj][hl]$|NATMASK$|natend$|scw_x$|TOPLINE$|GSUB$|NWIN$|' + '|'.join(x + '$' for x in EQU) + ')')
 BK3 = 0x7000
 
 
 class Game:
     def __init__(self, rom, prof, opts):
+        self.single = len(rom) == 4096
+        if self.single:
+            rom = b'\0' + b'\xff' * 4095 + rom
         self.rom = rom
         self.n = len(rom) // 4096
         self.hot = {2: 0xF8, 4: 0xF6}[self.n]
-        self.sc = superchip(rom)
+        self.sc = not self.single and superchip(rom)
         self.p = json.load(open(prof))
+        if self.single:
+            for k, v in (('count', {}), ('enter', {}), ('slow', []), ('cross', []), ('hi', 7), ('vec', 0), ('reads', 0)):
+                self.p[k] = [v] + self.p[k]
         ap = argparse.ArgumentParser()
         ap.add_argument('--topline', type=int, default=32)
         ap.add_argument('--region', default='ntsc')
@@ -65,7 +73,7 @@ class Game:
         pg = {}
         if self.n == 4:
             pg[left.pop()] = 0xD0
-        w = min(left, key=lambda b: (self.p['vec'][b], left.index(b)))
+        w = 0 if self.single else min(left, key=lambda b: (self.p['vec'][b], left.index(b)))
         pg[w] = 0xF0
         left.remove(w)
         for b, x in zip(left, (0x10, BK3 >> 8)):
@@ -108,8 +116,12 @@ def tables(g, cxw, w):
     L.append("        !byte " + pad(int(x == 0xD0) for x in g.pg))
     L.append("        !byte " + pad(h >> 8 for h in g.hi))
     L.append(f"        !byte {g.start}, {rst & 255}, {(rst >> 8 & 0x1F) | g.hi[g.start] >> 8}, {int(g.sc)}, "
-             f"${g.hot:02x}, {g.n}, ${cxw[0]:02x}, ${cxw[1]:02x}")
+             f"${g.hot:02x}, {0 if g.single else g.n}, ${cxw[0]:02x}, ${cxw[1]:02x}")
     L.append("        !byte " + ", ".join(str(x) for x in w))
+    for i in (0xFFE, 0xFFF):                     # BRK's vector, for each bank
+        L.append("        !byte " + pad(g.rom[b * 4096 + i] for b in range(g.n)))
+    v = b'' if g.at(0xF0) is None else g.rom[g.at(0xF0) * 4096 + 0xFFA:g.at(0xF0) * 4096 + 0x1000]
+    L.append("        !byte 0, " + ", ".join(str(x) for x in v))      # iz_nul, bk_v6
     L.append(f"        !align $ffff, gamebeg + {TAB - 0x21}, 0" if 0 else f"        !fill gamebeg + {TAB - 0x21} - *, 0")
     # scw_x: A to the Superchip's RAM byte X: into every bank's image, where the
     # game reads it (keeps A, X, Y and the flags)
@@ -141,6 +153,10 @@ def unsuited(g, b, a, inst):
     v = (opd[0] if opd else 0) | (opd[1] << 8 if len(opd) > 1 else 0)
     if m in ('JMP', 'JSR'):
         return not v & 0x1000
+    if md in ('abx', 'aby') and recomp.classify(v)[0] == 'riot' and not (v & 0xFFF) >= 0xF00:
+        return True
+    if md in ('abx', 'aby') and m in recomp.STORES and not v & 0x1000 and (v & 0xFFF) >= 0xF00:
+        return True                 # (into the Superchip's RAM from below)
     if md in ('abs', 'abx', 'aby', 'zp', 'zpx', 'zpy') and m in recomp.RMW:
         kind = 'tia' if md[0] == 'z' and v < 0x80 else recomp.classify(v)[0]
         if kind != 'ram':
@@ -150,7 +166,7 @@ def unsuited(g, b, a, inst):
 
 def prep_bank(g, b):
     recomp.MULTI, recomp.BANKED, recomp.OVERLAY, recomp.CURBANK = g.hi[b] & 0xF000, True, False, b
-    recomp.HOT0, recomp.HOT1 = 0x1F00 + g.hot, 0x1F00 + g.hot + g.n - 1
+    recomp.HOT0, recomp.HOT1 = (0x2000, 0x2000) if g.single else (0x1F00 + g.hot, 0x1F00 + g.hot + g.n - 1)
     recomp.ROMBASE, recomp.RTSJMP, recomp.CROSS = 0xF000, f'nrts{b}', g.cross[b]
 
 
@@ -163,7 +179,7 @@ def analyze(g):
         for a in g.count[b]:
             i = a & 0xFFF
             o = recomp.OPS.get(im[i])
-            if o and o[1] == 'abs' and i < 0xFFD:
+            if o and o[1] == 'abs' and i < 0xFFD and not g.single:
                 t = ((im[i + 1] | im[i + 2] << 8) & 0x1FFF) - 0x1F00 - g.hot
                 if 0 <= t < g.n and t != b:
                     ent[t].add(0xF000 | i + 3)
@@ -172,6 +188,9 @@ def analyze(g):
         im = g.rom[b * 4096:(b + 1) * 4096]
         prep_bank(g, b)
         full = recomp.trace(im, list(ent[b] | set(g.count[b])))
+        # a read seldom run may go across a page some other time: look each time (often run ones: as the profile saw)
+        g.cross[b] |= {a for a, (op, m, md, cyc, opd) in full.items() if m not in recomp.STORES | recomp.RMW and m != 'NOP' and
+                       (md == 'izy' or md in ('abx', 'aby') and opd[0]) and g.count[b].get(a, 0) < 50000}
         st = {a for a in native.all_starts(full, ent[b])}
         st |= {0xF000 | a & 0xFFF for a in st}
         g.full.append(full)
@@ -209,12 +228,12 @@ def izy_stub(g, b, op, z):
               f"        adc ${z:02x}", "        bpl +", "        sta @s+1", "        pla", "        pha", "@s      sta $ff", "+       pla", "        plp", "        rts"]
         return L
     pg = g.pg[b]
-    L += [f"        lda ${z + 1 & 255:02x}", "        and #$10", "        beq +", f"        lda ${z + 1 & 255:02x}", "        and #$0f",
-          f"        ora #${pg:02x}", "+       sta @s+2", f"        lda ${z:02x}", "        sta @s+1", "        pla", "        plp"]
+    L += ["        cld", "        tya", "        clc", f"        adc ${z:02x}", "        sta @s+1", f"        lda ${z + 1 & 255:02x}", "        adc #0",
+          "        and #$1f", "        cmp #$10", "        bcc +", f"        ora #${pg:02x}", "        bne ++", "+       lda @s+1", "        bmi +", "        lda #<iz_nul             ; (the TIA: nothing there reads as 0)", "        sta @s+1", "        lda #>iz_nul", "        bne ++", "+       lda #0", "++      sta @s+2", "        pla", "        plp"]
     if pg == 0xD0:
-        L += ["        sei", "        dec $01", f"@s      !byte ${op + (12 if op & 3 == 3 else 8):02x}, 0, 0", "        php", "        inc $01", "        plp", "        cli"]
+        L += ["        sei", "        dec $01", f"@s      !byte ${op - 4:02x}, 0, 0", "        php", "        inc $01", "        plp", "        cli"]
     else:
-        L += [f"@s      !byte ${op + (12 if op & 3 == 3 else 8):02x}, 0, 0"]
+        L += [f"@s      !byte ${op - 4:02x}, 0, 0"]
     return L + ["        rts"]
 
 
@@ -231,6 +250,8 @@ def convert(g, b, addrs, part):
                 return f"        ; {src} (a store to ROM: nothing)"
             return f"        jsr SCW_{op:02x}_{off:02x}   {src}"
         ad = base + off & 0xFFFF
+        if ad >= 0xFFFA:                         # (the C64's vectors are there)
+            return f"        !byte ${op:02x}, <(bk_v6 + {ad - 0xFFFA}), >(bk_v6 + {ad - 0xFFFA})   {src}"
         if g.pg[b] == 0xD0:
             return f"        jsr NIR_{op:02x}_{ad:04x}   {src}"
         return f"        !byte ${op:02x}, ${ad & 0xFF:02x}, ${ad >> 8:02x}   {src}"
@@ -248,12 +269,14 @@ def convert(g, b, addrs, part):
         idx = {'abx': ',x', 'aby': ',y'}.get(md, '')
         st_ = {'STA': 'sta', 'STX': 'stx', 'STY': 'sty'}[m]
         txt += f"SCW_{op}_{off}\n        php\n"
+        if idx:                          # (past its 128 bytes: nothing)
+            txt += f"        pha\n        cld\n        {'txa' if idx == ',x' else 'tya'}\n        clc\n        adc #${off}\n        bmi ++\n        pla\n        pha\n"
         for p in g.pg:
             if p != 0xD0:
                 txt += f"        {st_} ${p:02x}{0x80 + int(off, 16):02x}{idx}\n"
         if 0xD0 in g.pg:
             txt += f"        sei\n        dec $01\n        {st_} $d0{0x80 + int(off, 16):02x}{idx}\n        inc $01\n"
-        txt += "        plp\n        rts\n"
+        txt += ("++      pla\n" if idx else '') + "        plp\n        rts\n"
     for k, v in sorted(set(re.findall(r'jsr XC_(\w)(\w\w)\b', txt))):
         # a cycle more when X or Y takes the address across a page
         txt += f"XC_{k}{v}\n        php\n        pha\n        cld\n        {'txa' if k == 'x' else 'tya'}\n        clc\n"
@@ -323,7 +346,7 @@ def build(g, bdir, lbl):
         if not tb:
             tb = '        rts\n'
         src += [f'        * = {"$0200" if free else "OVL"}', '!zone', tb, 'natbend', f'        * = {beg}' if not free else '        !fill 16, 0',
-                '!zone', 'gamebeg']
+                '!zone', 'gamebeg', f'iz_nul = gamebeg + {OFF["iz_nul"]}', f'bk_v6 = gamebeg + {OFF["bk_v6"]}']
         src += tables(g, cxw, WN) + nat_table([e for e in ents if f'N{e[0]}_{e[1]:04x}' in have], mask) + [ta, 'natend']
         open(os.path.join(bdir, 'natw.asm'), 'w').write("\n".join(src) + "\n")
         r = subprocess.run(['acme', '-l', 'nat.lbl', 'natw.asm'], cwd=bdir, capture_output=True, text=True)
@@ -433,7 +456,7 @@ def build(g, bdir, lbl):
     open(os.path.join(bdir, 'game.asm'), 'w').write(equates(g, mask, 0))
     tot = sum(sum(d.values()) for d in g.count)
     done = sum(g.count[b].get(a, 0) for c, b, bl in blocks[:lo] for a in bl)
-    print(f"multi: {g.n * 4}K{' + Superchip RAM' if g.sc else ''}: {lo} of {len(blocks)} blocks native, {100 * done / tot:.2f}% of what runs; "
+    print(f"multi: {4 if g.single else g.n * 4}K{' + Superchip RAM' if g.sc else ''}: {lo} of {len(blocks)} blocks native, {100 * done / tot:.2f}% of what runs; "
           f"{len(pa)} + {len(pb)} bytes (room {top - beg} + {cap}); images at {' '.join('$%02x00' % x for x in g.pg)}")
 
 

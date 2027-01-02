@@ -213,10 +213,8 @@ pace    jsr sqpush               ; this frame's sound settings -> queue
 +       cmp #GSUB                ; behind by a frame or more: skip a picture
         bcc pc_draw
         lda nskip
-        cmp #1
-        bcs pc_draw              ; ...but draw at least every 2nd (a skipped
-                                 ; picture saves only ~10%: drawing more is
-                                 ; much smoother for a little game speed)
+        cmp #2
+        bcs pc_draw              ; ...but draw at least every 3rd
         inc nskip
         lda #$80
         sta rskip

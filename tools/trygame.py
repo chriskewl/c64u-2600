@@ -21,10 +21,14 @@ def kind(rom):
                              for a in range(lo, hi + 1) for hb in (0x1F, 0x3F, 0x5F, 0x7F, 0x9F, 0xBF, 0xDF, 0xFF))
     if n <= 4096:
         return f'{max(1, n // 1024)}K'
+    if n == 16384 and not hot(0x1FF6, 0x1FF9) and hot(0x1FE0, 0x1FE7):
+        return 'E7 (16K, 2K of RAM)'
+    if n in (8448, 16896, 25344, 33792):
+        return 'Supercharger (from tape)'
     names = {8192: 'F8 (8K)', 12288: 'FA (12K)', 16384: 'F6 (16K)', 32768: 'F4 (32K)', 65536: 'EF or F0 (64K)'}
     k = names.get(n, f'{n} bytes')
     if n == 8192 and not hot(0x1FF8, 0x1FF9):
-        k = '8K, not F8 (E0, FE or 3F)'
+        k = 'E0 (8K)' if hot(0x1FE0, 0x1FF7) else '3F (8K)' if rom.count(b'\x85\x3f') > 1 else 'FE (8K)'
     if 10240 <= n <= 10496:
         k = 'DPC (Pitfall II)'
     if b'ARM' in rom[:4096] or b'DPC+' in rom:
@@ -87,7 +91,7 @@ def probe(path, seeds, frames):
         init(self, *a, **k)
         self.log = NL()
     ref2600.Mem.__init__ = i
-    if len(rom) > 4096:
+    if True:
         seeds = 1                    # (bankprof.py does the rest)
     for s in range(1, seeds + 1):
         ref2600.run(rom, 10**12, 76 * lpf * frames, pcs=pcs, rts=rts, script=scripts.make(s, frames + 100), lpf=lpf)
@@ -102,6 +106,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-f', type=int, default=300)
     ap.add_argument('-k', action='store_true')
+    ap.add_argument('-c', metavar='FOLDER', help='pack each game that matches the 2600 as a .c26 there (your own games: keep them private)')
     ap.add_argument('roms', nargs='+')
     a = ap.parse_args()
     files = []
@@ -112,15 +117,14 @@ def main():
         rom = open(p, 'rb').read()
         name = re.sub(r'[^a-z0-9]', '', os.path.splitext(os.path.basename(p))[0].lower())[:24] or 'game'
         k = kind(rom)
-        banked = k.startswith(('F8', 'F6')) and 'ARM' not in k
-        if len(rom) > 4096 and not banked:
+        if len(rom) > 4096 and (not k.startswith(('F8', 'F6')) or 'ARM' in k):
             print(f'{name:24} {k}: not tried')
             continue
-        if banked and superchip(rom):
+        if len(rom) > 4096 and superchip(rom):
             k += ' + RAM'
         W = os.path.join(ROOT, 'build', 'try', name)
         os.makedirs(W, exist_ok=True)
-        if not banked:
+        if len(rom) <= 4096:
             rom = (rom * 4)[:4096] if len(rom) in (1024, 2048) else rom.ljust(4096, b'\xff')
         R = os.path.join(W, 'rom4k.bin')
         open(R, 'wb').write(rom)
@@ -137,47 +141,24 @@ def main():
             if os.path.exists(os.path.join(W, f)):
                 os.remove(os.path.join(W, f))
         open(os.path.join(W, 'options'), 'w').write(f'--topline {r["top"]} --region {"pal" if pal else "ntsc"} --hz {50 if r["lpf"] == 312 else 60}\n')
-        open(os.path.join(W, 'rts.txt'), 'w').write(' '.join(f'{x:x}' for x in r['rts']))
-        open(os.path.join(W, 'extra.txt'), 'w').write(' '.join(f'{x:x}' for x in r['rts']))
         if r['coll']:
             open(os.path.join(W, 'collisions'), 'w').write('')
-        # code the translator can't see by itself (jumps through RAM): every first address of it
         sys.stdout.flush()
-        for _ in range(0 if banked else 6):
-            t = subprocess.run([sys.executable, os.path.join(HERE, 'recomp.py'), R, os.path.join(W, 'probe.asm'), '--extra', os.path.join(W, 'extra.txt'),
-                                '--rts', os.path.join(W, 'rts.txt')], capture_output=True, text=True)
-            if t.returncode:
-                break
-            got = {int(x, 16) for x in re.findall(r'^L_([0-9a-f]{4})', open(os.path.join(W, 'probe.asm')).read(), re.M | re.I)}
-            miss = [x for x in r['pcs'] if x not in got]
-            if not miss:
-                break
-            open(os.path.join(W, 'extra.txt'), 'a').write(f' {miss[0]:x}')
         notes = [f'{r["lines"]} lines, top {r["top"]}, {r["height"]} high']
         notes += ['collisions'] * r['coll'] + ['PADDLES'] * r['paddles'] + ['lines a frame change'] * (not r['steady']) + [f'code in RAM ({r["ram"]})'] * (r['ram'] > 0)
-        if banked:
-            subprocess.run(['pypy3', os.path.join(ROOT, 'test', 'bankprof.py'), R, os.path.join(W, 'profile.json'), '4', '3000', str(r['lpf'])], check=True)
-            q = json.load(open(os.path.join(W, 'profile.json')))
-            notes += [f'UNKNOWN OPCODES {" ".join(sorted(q["odd"]))}'] * bool(q['odd'])
-        # does it fit in the real program? (--compact: smaller code, a bit slower)
-        for opt in ('',) if banked else ('', ' --compact'):
-            if opt:
-                o = open(os.path.join(W, 'options')).read().strip()
-                open(os.path.join(W, 'options'), 'w').write(o + opt + '\n')
-            b = subprocess.run([os.path.join(ROOT, 'build.sh'), R, 'try-' + name, W], capture_output=True, text=True)
-            if b.returncode == 0:
-                break
+        subprocess.run(['pypy3', os.path.join(ROOT, 'test', 'bankprof.py'), R, os.path.join(W, 'profile.json'), '4', '3000', str(r['lpf'])], check=True)
+        q = json.load(open(os.path.join(W, 'profile.json')))
+        notes += [f'UNKNOWN OPCODES {" ".join(sorted(q["odd"]))}'] * bool(q['odd'])
+        b = subprocess.run([os.path.join(ROOT, 'build.sh'), R, 'try-' + name, W], capture_output=True, text=True)
         for e in ('prg', 'cfg'):
             if os.path.exists(os.path.join(ROOT, 'out', f'try-{name}.{e}')):
                 os.remove(os.path.join(ROOT, 'out', f'try-{name}.{e}'))
         if b.returncode:
             notes.append('DOES NOT FIT: ' + ([x for x in (b.stderr + b.stdout).split('\n') if 'rror' in x] or ['?'])[0][-90:])
-        elif opt:
-            notes.append('compact')
         x = re.search(r'(\S+)% of what runs', b.stdout)
         notes += [f'{x[1]}% native'] if x else []
         try:
-            c = subprocess.run([os.path.join(ROOT, 'test', 'checkm.sh' if banked else 'check.sh'), R, 'try-' + name, W, str(a.f), '7'], capture_output=True, text=True, timeout=900)
+            c = subprocess.run([os.path.join(ROOT, 'test', 'checkm.sh'), R, 'try-' + name, W, str(a.f), '7'], capture_output=True, text=True, timeout=1500)
         except subprocess.TimeoutExpired:
             print(f'{name:24} {k}: FAILED, the check took too long; ' + ', '.join(notes))
             continue
@@ -189,9 +170,22 @@ def main():
             continue
         n, bad, avg = int(m[1]), int(m[2]), int(m[3])
         first = re.search(r'frame (\d+) bad pixels (\d+) lines (\[.*?\])', c.stdout)
-        budget = 64e6 / (50 if r['lpf'] == 312 else 60)
+        # the C64U does about 32 million cycles a second beside the picture (measured: Catch, Qb, Bank Test), with
+        # every other picture skipped (the check's second part)
+        hz = 50 if r['lpf'] == 312 else 60
+        half = re.findall(r'C64 cycles per 2600 frame avg\s+(\d+)', c.stdout)
+        speed = min(hz, int(32e6 / int(half[-1]))) if half and int(half[-1]) else 0
         print(f'{name:24} {k}: ' + ('pixel perfect' if not bad else f'{bad / n:.0f} wrong pixels a frame (first: frame {first[1]}, lines {first[3]})')
-              + f', {n} frames, {avg * 100 // int(budget)}% of the time a frame has; ' + ', '.join(notes))
+              + f', {n} frames, about {speed} of {hz} frames a second ({avg // 1000}K cycles drawn, {(2 * int(half[-1]) - avg) // 1000}K skipped); ' + ', '.join(notes))
+        if a.c and not bad and b.returncode == 0:
+            title = re.sub(r'\s*\([^)]*\)', '', os.path.splitext(os.path.basename(p))[0]).split(' ~ ')[0].strip()
+            title = re.sub(r'^(.*), (The|A|An)\b', r'\2 \1', title)
+            open(os.path.join(W, 'game.txt'), 'w').write(f'TITLE: {title}\nREGION: {"PAL" if pal else "NTSC"}\nPLAYERS: 1\nCONTROLS: Joystick\nDIFFICULTY: B B\nTV: COLOR\n\nINSTRUCTIONS:\n#{title[:30]}\nNo instructions yet.\n')
+            os.makedirs(a.c, exist_ok=True)
+            t = subprocess.run([sys.executable, os.path.join(HERE, 'c26.py'), 'pack', R, os.path.join(ROOT, 'build', 'try-' + name), W,
+                                os.path.join(a.c, name.upper()[:20] + '.C26')], capture_output=True, text=True)
+            if t.returncode:
+                print(name, 'not packed:', (t.stderr.strip().split('\n') or ['?'])[-1])
         sys.stdout.flush()
 
 

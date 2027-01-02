@@ -294,7 +294,7 @@ def pack(rom, bdir, gdir, out, loader='0.2', seed=0x2600):
     gasm = open(os.path.join(bdir, 'game.asm')).read()
     gsub = re.search(r'^GSUB = (\d+)', gasm, re.M)
     hmask = re.search(r'^HMASK = \$([0-9a-fA-F]+)', gasm, re.M)
-    kind = {8192: 2, 16384: 2, 32768: 1}.get(os.path.getsize(rom), 0)
+    kind = 1 if os.path.getsize(rom) == 32768 else 2
     flags = (0, F_BANKED, F_BANKED | F_MULTI)[kind] | (F_COLL if os.path.exists(os.path.join(gdir, 'collisions')) else 0)
     if '2 JOYSTICKS' in fields.get('CONTROLS', '').upper() or fields.get('PLAYERS', '1') != '1':
         flags |= F_TWO

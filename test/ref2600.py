@@ -34,6 +34,12 @@ class CPU(MPU):
             self.instruct[op] = f
             self.cycletime[op] = cyc[op]
             self.extracycles[op] = mode in ('AbsoluteYAddr', 'IndirectYAddr')
+        self.cycletime[0xCE] = 6         # DEC absolute (py65 says 3)
+        for op, mode, c in ((0x87, 'ZeroPageAddr', 3), (0x97, 'ZeroPageYAddr', 4), (0x8F, 'AbsoluteAddr', 4), (0x83, 'IndirectXAddr', 6)):
+            def h(cpu, mode=mode):               # SAX
+                cpu.memory[getattr(cpu, mode)()] = cpu.a & cpu.x
+                cpu.pc += 2 if mode == 'AbsoluteAddr' else 1
+            self.instruct[op], self.cycletime[op], self.extracycles[op] = h, c, 0
         for op, n, c in [(o, 2, 3) for o in (0x04, 0x44, 0x64)] + [(o, 2, 4) for o in (0x14, 0x34, 0x54, 0x74, 0xD4, 0xF4)] + \
                 [(o, 2, 2) for o in (0x80, 0x82, 0x89, 0xC2, 0xE2)] + [(0x0C, 3, 4)] + \
                 [(o, 3, 4) for o in (0x1C, 0x3C, 0x5C, 0x7C, 0xDC, 0xFC)] + [(o, 1, 2) for o in (0x1A, 0x3A, 0x5A, 0x7A, 0xDA, 0xFA)]:
@@ -79,7 +85,7 @@ class Mem:
         self.cpu = None
         self.wsync = False
         self.t0 = 0
-        self.tv = 0
+        self.tv = 0x83           # (as rt_init)
         self.ts = 10
         self.swcha, self.swchb, self.inpt4 = swcha, swchb, inpt4
         self.inpt5 = 0x80
@@ -175,7 +181,7 @@ def run(rom, max_events=20000, max_cycles=5_000_000, pcs=None, want_mem=False, s
         mem.coll = tia.Collisions(coll_top, all=mem.nbanks != 8)
     cpu = CPU(memory=mem)
     mem.cpu = cpu
-    cpu.cross = mem.nbanks in (2, 4)
+    cpu.cross = mem.nbanks != 8  # (the 32K engine doesn't count them)
     cpu.cur_cycles = 0
     cpu.reset()
     v = mem.bank << 12 | 0xFFC

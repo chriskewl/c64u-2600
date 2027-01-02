@@ -216,6 +216,30 @@ def addc_lines(n, live):
     return out
 
 
+def wait_loop(insts, a, cyc, flag, e):
+    """a loop at a that waits for the timer (or its flag): runtime.asm's wskip
+    takes the clock most of the way"""
+    n, per, c = a + 3, cyc, None
+    if n in insts and insts[n][1] in ('CMP', 'CPX', 'CPY') and insts[n][2] == 'imm' and not flag:
+        c = insts[n][4][0]
+        n, per = n + 2, per + 2
+    if n not in insts or insts[n][2] != 'rel':
+        return
+    b, d = insts[n][1], insts[n][4][0]
+    if 0xF000 | ((n + 2 + d - 256 * (d > 127)) & 0xFFF) != a:
+        return
+    per += 3 + (((n + 2) ^ a) & 0xFF00 != 0)
+    if flag:
+        m, f = (0, 0) if b == 'BPL' else (None, 0)
+    elif c is not None:
+        m, f = (c + 1, 0) if b in ('BNE', 'BCS') and c < 255 else (None, 0)
+    else:
+        m, f = {'BNE': (1, 0), 'BPL': (0, 0x80), 'BMI': (0x80, 0)}.get(b, (None, 0))
+    if m is not None:
+        e('        jsr wskip')
+        e(f'        !byte {m}, {per | f}')
+
+
 def translate(rom, insts, extra_starts=()):
     starts = set(extra_starts)
     starts.add(0xF000 | ((rom[0xFFC] | rom[0xFFD] << 8) & 0xFFF))
@@ -243,6 +267,9 @@ def translate(rom, insts, extra_starts=()):
         pend = 0
 
     addrs = sorted(insts)
+    for a, b in zip(addrs, addrs[1:]):       # code read two ways (a jump into the middle of an instruction):
+        if b != a + MODES[insts[a][2]]:      # where the ways meet again
+            starts.add(a + MODES[insts[a][2]])
     for i, a in enumerate(addrs):
         op, m, md, cyc, opd = insts[a]
         L = MODES[md]
@@ -271,6 +298,8 @@ def translate(rom, insts, extra_starts=()):
                     e(f"        +SPIN {cyc}, {per}   {src} (timer wait)")
                     skip.add(nxt0)
                     continue
+        if a in starts and m in ('LDA', 'LDX', 'LDY', 'BIT') and md == 'abs' and classify(val)[0] == 'riot' and classify(val)[1] & 4:
+            wait_loop(insts, a, cyc, classify(val)[1] & 1, e)
         if a in skip:
             e(f"        ; ${a:04x} (part of the timer wait above)")
             if i + 1 >= len(addrs) or addrs[i + 1] != a + L:
@@ -395,6 +424,8 @@ def translate(rom, insts, extra_starts=()):
                 if m in RMW:
                     raise SystemExit(f"read-modify-write on I/O at ${a:04x}")
                 idx = ''
+                if kind == 'tia' and md not in ('zp', 'abs'):
+                    rid = v & 0x7F       # (an index can take it on into the RAM: $6c,Y)
                 if md in ('zpx', 'abx'):
                     idx = 'X'
                 elif md in ('zpy', 'aby'):

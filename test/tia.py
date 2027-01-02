@@ -105,7 +105,7 @@ class TIA:
         m0 = self.missile_on(0, x)
         p1 = self.player_on(1, x)
         m1 = self.missile_on(1, x)
-        if r[CTRLPF] & 2:                       # score mode
+        if r[CTRLPF] & 6 == 2:                  # score mode (not with priority)
             pfcol = r[COLUP0] if x < 80 else r[COLUP1]
         else:
             pfcol = r[COLUPF]
