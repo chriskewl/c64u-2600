@@ -99,6 +99,7 @@ HOT0, HOT1 = 0x1FF4, 0x1FFB
 ROMHOOK = None            # native.py: f(op, mnemonic, value, comment) -> line, for ROM accesses
 RTSJMP = 'rt_rts'         # where a translated RTS goes
 CROSS = ()                # multi.py: instructions whose indexed read can go across a page
+ONE = ()                 # multi.py: instructions the interpreter runs, one at a time
 MULTI = None              # multi.py (8K and 16K games): the high bits of this bank's addresses ($f000, $d000...)
 
 
@@ -277,6 +278,13 @@ def translate(rom, insts, extra_starts=()):
             flush(lv(a))
         e(f"L_{a:04x}")
         val = opd[0] if L == 2 else (opd[0] | opd[1] << 8 if L == 3 else None)
+        if a in ONE:                     # this one in the interpreter (multi.py)
+            flush(lv(a))
+            e(f"        jsr nione   ; ${a:04x} {m} {md}")
+            e(f"        !word ${CURBANK << 13 | 0x1000 | (a & 0xFFF):04x}")
+            if i + 1 >= len(addrs) or addrs[i + 1] != a + L:
+                e(f"        jmp L_{0xF000 | ((a + L) & 0xFFF):04x}   ; fall through")
+            continue
         if a in CROSS:
             e(f"        jsr XC_{ {'abx': 'x', 'aby': 'y', 'izy': 'z'}[md]}{opd[0]:02x}")
         src = f"; ${a:04x} {m} {md} {val if val is None else hex(val)}"
@@ -379,6 +387,9 @@ def translate(rom, insts, extra_starts=()):
         elif MULTI is not None and md == 'izy':
             pend += cyc
             e(f"        jsr IZ_{op:02x}_{opd[0]:02x}   {src}")
+        elif MULTI is not None and md == 'izx':
+            pend += cyc
+            e(f"        jsr IX_{op:02x}_{opd[0]:02x}   {src}")
         elif md in ('imp', 'acc', 'imm', 'rel', 'izx', 'izy') or (
                 md in ('zp', 'zpx', 'zpy') and val >= 0x80):
             plain([op] + opd)

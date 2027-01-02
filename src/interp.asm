@@ -276,13 +276,21 @@ idec    ldx iop
 
 !ifdef MULTI {
 inewpc  jmp nlook                ; native code there?
-inewpc0 jsr isel                 ; (native code may have changed the bank)
+inewpc0 lda #0
+        sta ione
+        jsr isel                 ; (native code may have changed the bank)
 } else {
 inewpc  jmp NATLOOK               ; native code there? (tools/native.py; else inewpc0)
 inewpc0
 }
         jsr imapc                ; ipc changed: point ifp at it
-inext   lda inewb
+inext
+!ifdef MULTI {
+        bit ione
+        bmi idone
+inext2
+}
+        lda inewb
         bpl +
         jmp iloop
 +       sta ibank
@@ -294,6 +302,23 @@ inext   lda inewb
         jsr isel
 }
         jmp inewpc
+
+!ifdef MULTI {
+; an instruction done for native code (native.asm: nione): back there
+idone   lda #0
+        sta ione
+        lda inewb
+        bpl inext2               ; (it switched banks)
+        jsr iflush
+        lda ionel
+        sta jvec
+        lda ioneh
+        sta jvec+1
+        jmp nret
+ione    !byte 0                  ; $80: just one instruction
+ionel   !byte 0                  ; where to go on then
+ioneh   !byte 0
+}
 
 !ifndef MULTI {
 ; iexit: back to translated bank 0 at ipc

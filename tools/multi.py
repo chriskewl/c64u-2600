@@ -22,6 +22,7 @@ usage:
       game.asm, game.rom ($1000), resio.bin/.lz ($d000), reu.bin/.lz ($f000, OVL)
 """
 import argparse
+import functools
 import json
 import os
 import re
@@ -40,7 +41,7 @@ TAB = 0x150                      # bytes of fixed tables at gamebeg
 EQU = ['C64COL', 'C64ALT', 'bk_pg', 'bk_io', 'bk_hi', 'bk_strt', 'bk_rst', 'bk_sc', 'bk_hot', 'bk_n', 'cxw1', 'cxw2',
        'wn_ol', 'wn_om', 'wn_oh', 'wn_ll', 'wn_lh', 'wn_cl', 'wn_ch', 'wn_tl', 'wn_th', 'wn_zl', 'wn_zh', 'bk_vl', 'bk_vh', 'iz_nul', 'bk_v6']
 OFF = dict(zip(EQU, [0, 128, 256, 260, 264, 268, 269, 271, 272, 273, 274, 275] + list(range(276, 287)) + [287, 291, 295, 296]))
-SKIP = re.compile(r'^(L_|T_|IOS_|N\d|IZ|nat[kj][hl]$|NATMASK$|natend$|scw_x$|TOPLINE$|GSUB$|NWIN$|' + '|'.join(x + '$' for x in EQU) + ')')
+SKIP = re.compile(r'^(L_|T_|IOS_|N\d|IZ_|IX_|nat[kj][hl]$|NATMASK$|natend$|scw_x$|TOPLINE$|GSUB$|NWIN$|' + '|'.join(x + '$' for x in EQU) + ')')
 BK3 = 0x7000
 
 
@@ -136,17 +137,18 @@ def tables(g, cxw, w):
 
 
 def cx_wanted(g):
-    """the collisions it can ask for (recomp.py). A read through a pointer: all of them"""
+    """the collisions it can ask for (recomp.py), and through a pointer, as the profile saw"""
     w = [recomp.cx_wanted(full.values()) for full in g.full]
-    if any(g.slow):
-        return 0xFF, 0x7F
-    return w[0][0] | w[1][0] | (w[2][0] | w[3][0] if g.n == 4 else 0), w[0][1] | w[1][1] | (w[2][1] | w[3][1] if g.n == 4 else 0)
+    for r in g.p.get('tia', range(8)):
+        w.append(recomp.cx_wanted([(0, 'LDA', 'zp', 3, [int(r)])]))
+    f = lambda i: functools.reduce(lambda x, y: x | y, (x[i] for x in w))
+    return f(0), f(1)
 
 
 def unsuited(g, b, a, inst):
     """instructions left to the interpreter"""
     op, m, md, cyc, opd = inst
-    if a in g.slow[b] or md in ('izx', 'ind') or m in ('RTI', 'BRK'):
+    if a in g.slow[b] or md == 'ind' or m in ('RTI', 'BRK') or md == 'izx' and m in recomp.STORES:
         return True
     if md == 'izy' and m in recomp.STORES and m != 'STA':
         return True
@@ -167,12 +169,13 @@ def unsuited(g, b, a, inst):
 def prep_bank(g, b):
     recomp.MULTI, recomp.BANKED, recomp.OVERLAY, recomp.CURBANK = g.hi[b] & 0xF000, True, False, b
     recomp.HOT0, recomp.HOT1 = (0x2000, 0x2000) if g.single else (0x1F00 + g.hot, 0x1F00 + g.hot + g.n - 1)
-    recomp.ROMBASE, recomp.RTSJMP, recomp.CROSS = 0xF000, f'nrts{b}', g.cross[b]
+    recomp.ROMBASE, recomp.RTSJMP, recomp.CROSS, recomp.ONE = 0xF000, f'nrts{b}', g.cross[b], g.one[b]
 
 
 def analyze(g):
     """every bank's reachable code, cut into blocks: [(count, bank, [addresses])]"""
     g.full, g.starts = [], []
+    g.one = [set() for _ in range(g.n)]
     ent = [set(d) for d in g.enter]
     for b in range(g.n):                # where a switch in this bank lands in another
         im = g.rom[b * 4096:(b + 1) * 4096]
@@ -207,8 +210,10 @@ def analyze(g):
             if cur and (a in st or a != cur[-1] + recomp.MODES[full[cur[-1]][2]]):
                 done()
             if unsuited(g, b, a, inst):
-                done()
-                continue
+                if inst[1] in ('JMP', 'JSR', 'RTI', 'BRK'):
+                    done()
+                    continue
+                g.one[b].add(a)
             cur.append(a)
             v = inst[4][0] | inst[4][1] << 8 if len(inst[4]) > 1 else 0
             if inst[1] in recomp.BRANCH_INV or inst[1] in ('JMP', 'JSR', 'RTS') or (
@@ -229,12 +234,24 @@ def izy_stub(g, b, op, z):
         return L
     pg = g.pg[b]
     L += ["        cld", "        tya", "        clc", f"        adc ${z:02x}", "        sta @s+1", f"        lda ${z + 1 & 255:02x}", "        adc #0",
-          "        and #$1f", "        cmp #$10", "        bcc +", f"        ora #${pg:02x}", "        bne ++", "+       lda @s+1", "        bmi +", "        lda #<iz_nul             ; (the TIA: nothing there reads as 0)", "        sta @s+1", "        lda #>iz_nul", "        bne ++", "+       lda #0", "++      sta @s+2", "        pla", "        plp"]
+          "        and #$1f", "        cmp #$10", "        bcc +", f"        ora #${pg:02x}", "        bne ++", "+       lda @s+1", "        bmi +", "        jsr izt                  ; (the TIA)", "        sta @s+1", "+       lda #0", "++      sta @s+2", "        pla", "        plp"]
     if pg == 0xD0:
         L += ["        sei", "        dec $01", f"@s      !byte ${op - 4:02x}, 0, 0", "        php", "        inc $01", "        plp", "        cli"]
     else:
         L += [f"@s      !byte ${op - 4:02x}, 0, 0"]
     return L + ["        rts"]
+
+
+def izx_stub(g, b, op, z):
+    """(zp,x) reads: the pointer in the RAM, then as izy_stub"""
+    L = [f"IX_{op:02x}_{z:02x}", "        php", "        pha", "        cld", "        stx @x+1", "        txa", "        clc", f"        adc #${z:02x}",
+         "        tax", "        lda $00,x", "        sta @s+1", "        inx", "        lda $00,x", "@x      ldx #0",
+         "        and #$1f", "        cmp #$10", "        bcc +", f"        ora #${g.pg[b]:02x}", "        bne ++", "+       lda @s+1", "        bmi +",
+         "        jsr izt                  ; (the TIA)", "        sta @s+1", "+       lda #0", "++      sta @s+2", "        pla", "        plp"]
+    s = [f"@s      !byte ${op | 0x0C:02x}, 0, 0"]
+    if g.pg[b] == 0xD0:
+        s = ["        sei", "        dec $01"] + s + ["        php", "        inc $01", "        plp", "        cli"]
+    return L + s + ["        rts"]
 
 
 def convert(g, b, addrs, part):
@@ -262,6 +279,8 @@ def convert(g, b, addrs, part):
     txt = "\n".join(recomp.compact_io(out)) + "\n"
     for op, z in sorted(set(re.findall(r'jsr IZ_(\w\w)_(\w\w)\b', txt))):
         txt += "\n".join(izy_stub(g, b, int(op, 16), int(z, 16))) + "\n"
+    for op, z in sorted(set(re.findall(r'jsr IX_(\w\w)_(\w\w)\b', txt))):
+        txt += "\n".join(izx_stub(g, b, int(op, 16), int(z, 16))) + "\n"
     for op, ad in sorted(set(re.findall(r'jsr NIR_(\w\w)_(\w{4})\b', txt))):
         txt += f"NIR_{op}_{ad}\n        +NIOR ${op}, ${ad}\n        rts\n"
     for op, off in sorted(set(re.findall(r'jsr SCW_(\w\w)_(\w\w)\b', txt))):
@@ -282,7 +301,7 @@ def convert(g, b, addrs, part):
         txt += f"XC_{k}{v}\n        php\n        pha\n        cld\n        {'txa' if k == 'x' else 'tya'}\n        clc\n"
         txt += f"        adc {'' if k == 'z' else '#'}${v}\n        bcc +\n        lda #1\n        jsr addc\n+       pla\n        plp\n        rts\n"
     txt = re.sub(r'\bL_([0-9a-f]{4})\b', rf'N{b}_\1', txt)
-    txt = re.sub(r'\b(T|IOS|IZ|NIR|SCW|XC)_(\w+)\b', rf'{part}{b}\1_\2', txt)
+    txt = re.sub(r'\b(T|IOS|IZ|IX|NIR|SCW|XC)_(\w+)\b', rf'{part}{b}\1_\2', txt)
     return txt, [a for a in hot if a in st]
 
 

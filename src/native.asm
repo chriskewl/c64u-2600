@@ -91,7 +91,27 @@ nexit   php
         and #$1f
         ora bk_hi,x              ; (where this bank thinks it is)
         sta ipc+1
+        lda ionew
+        bne +
         jmp inewpc0
++       dec ionew
+        lda jvec
+        clc
+        adc #3
+        sta ionel
+        lda jvec+1
+        adc #0
+        sta ioneh
+        jsr isel
+        jsr imapc
+        lda #$80
+        sta ione
+        jmp iloop
+; nione: as nexit, for just one instruction: the native code goes on after the address
+nione   php
+        inc ionew
+        jmp nexit + 1
+ionew   !byte 0
 
 ; ncall: JSR ncall, then: cycles, the address to push, where its code is
 ncall   php

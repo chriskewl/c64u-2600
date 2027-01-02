@@ -902,6 +902,14 @@ r_timer jsr timer
 +       lda tvalv
         jmp r_riod
 
+!ifdef MULTI {
+; izt: a pointer into the TIA: read register A (tools/multi.py: izy_stub)
+izt     and #$3f
+        ora #$80
+        jsr ioread
+        lda #tval
+        rts
+}
 ioread_x
         cld
         sta eff

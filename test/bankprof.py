@@ -5,7 +5,7 @@ instructions that must stay in the interpreter. For tools/multi.py. by Chris Kew
 usage: bankprof.py ROM OUT.json SEEDS FRAMES LINES-A-FRAME
 Runs in pypy3. OUT.json: count {bank: {address: times}}, enter {bank: {address: times}}
 (reached by RTS, JMP (), a bank switch or from RAM), slow {bank: [address]} (reads or writes through
-a pointer that hit the TIA, the RIOT or a bank switch; an index that left the RAM), hi {bank: high 3 bits of its addresses},
+a pointer that hit the RIOT or a bank switch, or wrote the TIA; an index that left the RAM), hi {bank: high 3 bits of its addresses},
 ram (instructions run from RAM), cross {bank: [address]} (indexed reads that
 went across a page, a cycle more), vec and reads {bank: times it read its last 6 bytes, or any, as data}"""
 import json
@@ -36,6 +36,7 @@ class Prof:
         self.ram = 0
         self.cross = [set() for _ in range(n)]      # instructions whose indexed read went across a page
         self.odd = {}
+        self.tia = {}               # TIA registers read through a pointer
         self.next = None            # (bank, address) a plain jump, branch or the next instruction leads to
 
     def step(self, cpu, mem):
@@ -105,8 +106,18 @@ class Prof:
                 self.reads[b] += 1
                 if e >= 0x1FFA:
                     self.vec[b] += 1
-            if md != 'abs' and (hot or (not e & 0x1000 and (not e & 0x80 or e & 0x200) and md in ('izx', 'izy'))):
+            if md != 'abs' and hot:
                 self.slow[b].add(a)
+            elif md in ('izx', 'izy'):
+                if md == 'izx' and not (lo + cpu.x) & 128:
+                    self.slow[b].add(a)
+                elif not e & 0x1000 and e & 0x80 and e & 0x200:
+                    self.slow[b].add(a)
+                elif not e & 0x1080:
+                    if m in recomp.STORES:
+                        self.slow[b].add(a)
+                    else:
+                        self.tia[e & 15] = self.tia.get(e & 15, 0) + 1
         self.next = nx
 
 
@@ -123,7 +134,7 @@ def main():
     for sd in range(1, seeds + 1):
         ref2600.run(rom, 10**12, 76 * lpf * frames, script=scripts.make(sd, frames + 100), lpf=lpf, prof=P)
     json.dump(dict(count=P.count, enter=P.enter, slow=[sorted(x) for x in P.slow], ram=P.ram, cross=[sorted(x) for x in P.cross],
-                   hi=[max(h, key=h.get) if h else 7 for h in P.hi], vec=P.vec, reads=P.reads, odd=P.odd), open(sys.argv[2], 'w'))
+                   hi=[max(h, key=h.get) if h else 7 for h in P.hi], vec=P.vec, reads=P.reads, odd=P.odd, tia=P.tia), open(sys.argv[2], 'w'))
 
 
 if __name__ == '__main__':
